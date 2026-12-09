@@ -3,6 +3,10 @@
 import { ROUTES, GROUPS, parseHash, nowRouteIds } from './routes.mjs';
 import { renderHome } from './home.mjs';
 import { measureNav } from './perf.mjs';
+import { makeForecastOpener } from './forecast-open.mjs';
+import { sweepCharts } from './cdn.mjs';
+
+const openForecast = makeForecastOpener();
 
 const subs = [];
 let current = null;
@@ -29,6 +33,12 @@ function renderMenu() {
   const tail = ROUTES.filter(r => r.kind === 'link').map(item).join('');
   const menu = document.getElementById('hubMenu');
   menu.innerHTML = top + groups + '<div class="hub-group">' + tail + '</div>';
+  // 예상 메뉴에 마우스가 잠깐(150ms) 머물거나 키보드 초점이 가면 그 화면 데이터를 미리 받는다(지나가기만 하면 받지 않음)
+  let hoverTimer = null;
+  const forecastOf = e => { const a = e.target.closest && e.target.closest('[data-route]'); const r = a && ROUTES.find(x => x.id === a.dataset.route); return r && r.kind === 'forecast' ? r : null; };
+  menu.addEventListener('pointerover', e => { const r = forecastOf(e); clearTimeout(hoverTimer); if (r) hoverTimer = setTimeout(() => openForecast.prefetch(r), 150); });
+  menu.addEventListener('pointerout', () => clearTimeout(hoverTimer));
+  menu.addEventListener('focusin', e => { const r = forecastOf(e); if (r) openForecast.prefetch(r); });
   const det = menu.querySelector('details[data-group="detail"]');
   markNow();
   if (det) det.addEventListener('toggle', () => { try { localStorage.setItem('hub.detailOpen', det.open ? '1' : '0'); } catch (e) { /* 기억 못 해도 됨 */ } });
@@ -64,8 +74,23 @@ function route() {
     return;
   }
   host.hidden = true; view.hidden = false;
+  if (r.kind === 'forecast') {
+    // 화면마다 새 상자에 그린다: 빨리 다른 메뉴로 넘어가면 늦게 끝난 계산은 떨어진 상자에 그려져 보이지 않는다
+    const box = document.createElement('div');
+    view.replaceChildren(box);
+    sweepCharts(); // 떠난 예상 화면의 차트 정리
+    window.scrollTo(0, 0);
+    openForecast(r, box, m).catch(e => {
+      console.error(e);
+      box.innerHTML = `<div class="hub-card"><h2>${esc(r.label)}</h2><p>화면을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>`
+        + `<p><a class="hub-btn" href="${esc(r.old)}" target="_blank" rel="noopener">옛 화면 열기</a></p></div>`;
+      m.done();
+    });
+    return;
+  }
   if (r.kind === 'old') showOld(view, r);
   else renderHome(view);
+  sweepCharts();
   window.scrollTo(0, 0);
   m.done();
 }
