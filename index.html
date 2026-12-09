@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WM DB 분배 허브</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script>
+// 분배·자세히·설정 주소로 바로 열면 목표 도구 파일을 첫 순간부터 한꺼번에 받기 시작한다(다른 PC·느린 망 대비). 목록은 loader.mjs TARGET_ASSETS와 같아야 한다(테스트로 확인).
+(function(){var h='';try{h=decodeURIComponent(location.hash);}catch(e){}
+if(!/^#\/(dist|detail|settings)\//.test(h))return;
+var A=["src/target/markup.html","src/target/target.css","src/target/afdist.css","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js","src/lib/layout.js","src/lib/classify.js","src/lib/post.js","src/lib/autofeed.js","src/lib/booking.js","src/lib/naver.js","src/lib/inputs.js","src/lib/oneclick.js","src/lib/pricing.js","src/lib/export.js","src/lib/prevcontract.js","src/lib/reports.js","src/lib/xlsxpatch.js","src/lib/coeff.js","src/lib/outputs.js","src/lib/prevsheet.js","src/lib/afternoon.js","src/lib/special.js","src/lib/uilogic.js","src/lib/store.js","src/lib/fsaccess.js","src/lib/sync.js","src/target/ui-core.js","src/target/ui-settings.js","src/target/ui-input.js","src/target/ui-output.js","src/target/ui-coeff.js","src/target/ui-today.js","src/target/afdist.js"];/*HUB_ASSETS*/
+for(var i=0;i<A.length;i++){var l=document.createElement('link');l.rel='preload';l.href=A[i];
+l.as=/\.css$/.test(A[i])?'style':/\.html$/.test(A[i])?'fetch':'script';if(l.as==='fetch')l.crossOrigin='anonymous';document.head.appendChild(l);}})();
+</script>
+<link rel="stylesheet" href="src/app/tokens.css">
+<link rel="stylesheet" href="src/app/hub.css">
+<link rel="modulepreload" href="src/app/shell.mjs">
+<link rel="modulepreload" href="src/app/routes.mjs">
+<link rel="modulepreload" href="src/app/home.mjs">
+<link rel="modulepreload" href="src/app/perf.mjs">
+<link rel="modulepreload" href="src/target/loader.mjs">
+</head>
+<body data-hub-group="home">
+<aside class="hub-side" id="hubSide">
+  <a class="hub-brand" href="#/home">WM DB 분배 허브</a>
+  <div id="hubMenu"></div>
+</aside>
+<div class="hub-body">
+  <div id="hubView"></div>
+  <div id="targetHost" hidden></div>
+</div>
+<script type="module">
+import { start, onRoute, markMenu, currentRoute } from './src/app/shell.mjs';
+import { targetToHash, parseHash } from './src/app/routes.mjs';
+import { install, prefetchTarget } from './src/target/loader.mjs';
+install({ onRoute, markMenu, targetToHash, parseHash, currentRoute });
+start();
+prefetchTarget();
+</script>
+</body>
+</html>

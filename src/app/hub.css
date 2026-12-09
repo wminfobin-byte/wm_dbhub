@@ -1,0 +1,46 @@
+/* 허브 틀(좌측 메뉴·본문) 모양. 색·글꼴 값은 tokens.css. 목표 도구 CSS가 header·nav·main을 전역으로 꾸미므로 틀은 그 태그를 쓰지 않고 hub- 이름만 쓴다. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--fs-body); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+.hub-side { position: fixed; top: 0; left: 0; bottom: 0; width: var(--hub-side); overflow-y: auto; background: var(--card); border-right: 1px solid var(--line); padding: 14px 10px 24px; z-index: 20; }
+.hub-brand { display: block; font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; padding: 4px 10px 12px; }
+.hub-group { margin-top: 16px; }
+/* 그룹 이름은 위에, 하는 때(매주·매일)는 그 아래 작게 */
+.hub-gl { display: block; font-size: 12px; color: var(--ink); padding: 2px 12px 4px; font-weight: 700; list-style: none; cursor: default; }
+.hub-gl small { display: block; font-size: 11px; color: var(--sub); font-weight: 400; margin-top: -1px; }
+/* 목표 도구 CSS의 전역 details·summary 모양을 메뉴에서는 지운다 */
+.hub-side details.hub-group, .hub-side details.hub-group[open] { margin: 10px 0 0; border: 0; border-radius: 0; padding: 0; background: transparent; }
+.hub-side summary.hub-gl { color: var(--sub); font-weight: 500; }
+.hub-side details.hub-group[open] > summary.hub-gl { color: var(--ink); font-weight: 700; }
+details.hub-group > summary.hub-gl { cursor: pointer; }
+details.hub-group > summary.hub-gl::-webkit-details-marker { display: none; }
+details.hub-group > summary.hub-gl::before { content: '▸ '; }
+details.hub-group[open] > summary.hub-gl::before { content: '▾ '; }
+/* 메뉴 한 줄: 이름 왼쪽, 하는 때 오른쪽. 현재 메뉴는 왼쪽 굵은 선 + 옅은 파랑(본문의 파란 버튼과 눈길을 다투지 않게) */
+.hub-item { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; border-left: 3px solid transparent; border-radius: 0 6px 6px 0; padding: 6px 10px 6px 9px; cursor: pointer; text-decoration: none; }
+.hub-il { flex: 1; min-width: 0; }
+.hub-when { font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.hub-item:hover { background: var(--bg); }
+.hub-item:focus-visible { outline: 2px solid var(--pri); outline-offset: -2px; }
+.hub-item.now { background: #f4f6fd; }
+.hub-item.now .hub-when { color: var(--pri); font-weight: 700; }
+.hub-item.on, .hub-item.on:hover { border-left-color: var(--pri); background: var(--pri-soft); color: var(--pri); font-weight: 700; }
+.hub-item.home { font-weight: 700; }
+.hub-body { margin-left: var(--hub-side); min-height: 100vh; }
+#hubView { padding: 24px 28px 64px; }
+#hubView[hidden], #targetHost[hidden] { display: none; }
+.hub-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; max-width: 640px; }
+.hub-card h2 { font-size: 17px; margin: 0 0 12px; }
+.hub-links { list-style: none; margin: 0; padding: 0; }
+.hub-links li { margin: 6px 0; }
+.hub-links a { color: var(--pri); text-decoration: none; font-size: 14px; }
+.hub-links a:hover { text-decoration: underline; }
+.hub-btn { font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--pri); background: var(--pri); color: #fff; cursor: pointer; }
+.hub-muted { color: var(--sub); }
+.hub-err { color: var(--bad); }
+/* 목표 도구 화면 안에서 허브가 대신하는 것 숨기기 */
+#targetHost #tabs, #targetHost #homeTitle, #targetHost .toplinks a[href="help.html"] { display: none !important; }
+body[data-hub-group="settings"] #targetHost .toprow, body[data-hub-group="settings"] #targetHost #topOut { display: none !important; }
+@media (max-width: 720px) {
+  .hub-side { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .hub-body { margin-left: 0; }
+}

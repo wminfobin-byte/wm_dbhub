@@ -1,0 +1,23 @@
+/* 이 파일이 하는 일: 허브 전체가 함께 쓰는 디자인 값(색·글꼴·글씨 크기·둥글기·그림자·차트 데이터 색). 설계 5-1장.
+   기준은 일일 목표 광고비 화면 값이다(target.css :root와 같아야 함 — tests/tokens.test.mjs).
+   대시보드 메뉴를 옮길 때 그쪽 색은 직접 쓰지 말고 여기 이름을 쓴다.
+   읽고 쓰는 저장소 키: 없음 / 부르는 감시 프로그램 파일: 없음 */
+:root {
+  /* 바탕·글자·선 */
+  --bg: #f3f5f9; --card: #fff; --ink: #111827; --sub: #6b7280; --line: #e5e7eb; --line2: #eef0f4;
+  /* 강조와 의미 색: 좋음·주의·나쁨 */
+  --pri: #2f5bea; --pri-d: #2349c7; --pri-soft: #eef2ff; --ok: #15803d; --ok-soft: #ecfdf3;
+  --warn: #a15c07; --warn-soft: #fff8eb; --bad: #c0262d; --bad-soft: #fef1f1;
+  --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  --shadow-lg: 0 4px 12px rgba(16,24,40,.08);
+  --r: 12px;
+  /* 글꼴·글씨 크기(업무 도구 화면 규칙: 본문 13px, 표 14px) */
+  --font: 'Noto Sans KR', sans-serif;
+  --fs-body: 13px; --fs-table: 14px; --fs-small: 12px; --fs-title: 17px;
+  /* 차트 데이터 색: DB 유입 예상 대시보드에서 쓰던 색 그대로(눈에 익은 색) */
+  --db-en: #2563eb; --db-ja: #0d9488; --db-zh: #0891b2; --db-es: #06b6d4; --db-fr: #67e8f9; --db-tz: #8b5cf6;
+  --db-2nd: #0d9488; --db-timeboard: #f59e0b; --db-special: #f97316;
+  --media-gfa: #10b981; --media-kakao: #f59e0b; --media-meta: #6366f1; --media-gdn: #ef4444; --media-daangn: #14b8a6; --media-etc: #94a3b8;
+  /* 허브 틀 */
+  --hub-side: 200px;
+}
