@@ -1,45 +1,68 @@
 // 자동 생성 파일 — 고치지 말 것. tools/extract-forecast.cjs가 옛 wmdbpick/index.html 함수 원문을 그대로 옮긴다.
-// 이 파일이 하는 일: 옛 대시보드 계산·DB 예상 화면 HTML을 전역 없이 돌린다. makeEngine(env) → 옛 함수들.
+// 이 파일이 하는 일: 옛 대시보드 계산·DB 예상·차주 예상 화면 HTML을(를) 전역 없이 돌린다. makeEngine(env) → 옛 함수들.
 //   env = 옛 전역 이름 그대로의 데이터·설정 + today, document(가짜 화면), Chart(설정을 받아 둘 생성자), Date(테스트에서 고정).
-// 읽고 쓰는 저장소 키: 없음(저장 함수는 빈 함수)
+// 읽고 쓰는 저장소 키: IDB는 직접 안 씀(idbPut → env.onPut, 허브 쓰기 모듈이 씀).
+//   localStorage(env.localStorage가 있으면 그것): gh_token 읽기·쓰기, lastSyncTime 읽기·쓰기, localDirty 지우기 — 동기화(saveToGitHub)만.
+//   네트워크: saveToGitHub가 GitHub data.json을 읽고 PUT으로 올린다(허브 [동기화]·5분 자동 동기화에서만 부름).
 // 부르는 감시 프로그램 파일: 없음
 /* eslint-disable */
-export const ENGINE_FUNCTIONS = ["PTH","_aggClone","_aggMemoGet","_aggSeries","_countStaffOnDate","_raw_getBatchDOWDateCounts","_raw_getDOWAverageByType","_raw_getDowLangMediaByWeek","_raw_getGlobalDOWDateCounts","_raw_getMediaDOWTable","_raw_getMediaDOWTableByPeriod","_raw_getSmartMediaDOWTable","_raw_getSmartMediaDOWTableByPeriod","applyCarryover","applyManualAdjust","buildActualGroupDist","buildActualInflowTables","buildPackageMediaWS","buildPredRow","buildPredSection","buildScheduleTooltips","buildScheduleTooltipsByDBType","buildScheduleTooltipsByGroup","classifyAgeGroup","classifyDBGroup","classifyMedia","classifyMediaForAnalysis","classifyPackage","classifyStaffDB","classifyStaffGroup","downloadPackageMediaExcel","effDow","ensureAgg","extractPackage","fn","fnd","formatDate","formatHour","formatWeekRangeLabel","getActiveSchedules","getActualInflowSummary","getAdjustDayRatios","getAdjustDayRatiosMulti","getAgeDailyTable","getBatchDOWDateCounts","getDBTypeBreakdown","getDOWAverageByType","getDailyForecast","getDailySummary","getDowLangMediaByWeek","getGlobalDOWDateCounts","getLastInflowDateStr","getMediaDOWTable","getMediaDOWTableByPeriod","getMediaDOWTotal","getMediaGroupBreakdown","getNextWeekDates","getNextWeekRange","getOverlapDateHours","getPackageMediaBreakdown","getPredDateLabels","getPredictionForDates","getRecentWeekRange","getScheduleDistDate","getScheduleOrigWeekIdx","getScheduleWeekIdx","getSmartMediaDOWTable","getSmartMediaDOWTableByPeriod","getSmartMediaDOWTableByPeriodForGroup","getSmartMediaDOWTableForGroup","getSpecialTimeAverage","getWeekStart","getWorkingSecStaffForDate","getWorkingStaffByGroupForDate","getWorkingStaffForDate","hasAnyAdjust","hasGroupAdjust","hasTableData","isOverlap","isPredHoliday","isTimeboard","isWeekdayHoliday","isWorkDay","isWorkingStatus","makeTH","offDispFactor","predFullLastDs","predWeekAnchor","recBatchHoli","recInflowHoli","refreshPredictions","removeOutliers","renderChart","renderDiffCell","renderShareCharts","round5","smartMediaDOW","smartMediaDOWByPeriod","smartPredict","updateAdjustBadge","updateShareTab","updateTierPrediction","updateTotalPrediction","wkInfo","wkOverride","wkToday","wsAllPeople","wsFileDate","wsGroupOf","wsHistAt","wsHsCalc","wsHsDays","wsHsPeople","wsIsHoliday","wsName","wsParseVal","wsPersist","wsRosterKey","wsUpdateRoster","ysAllocate","ysBuildPlan","ysInputs","ysIsHol","ysLearnQty","ysShares","ysStaffing","ysSum"];
-export const ENGINE_STATE = ["KR_HOLI_SET","actualInflowData","allData","allDataFull","attendanceData","attendanceFiles","attendanceMonth","holidayClosed","manualAdjust","predCutoff","predDropLast","predMode","schedules","tierConfig","weekAdj","workingDayToggle","wsAttArchive","wsHist","wsHoliExtra","wsOverrides","wsRoster","yesangLearn"];
+export const ENGINE_FUNCTIONS = ["PTH","_aggClone","_aggMemoGet","_aggSeries","_countStaffOnDate","_raw_getBatchDOWDateCounts","_raw_getDOWAverageByType","_raw_getDowLangMediaByWeek","_raw_getGlobalDOWDateCounts","_raw_getMediaDOWTable","_raw_getMediaDOWTableByPeriod","_raw_getSmartMediaDOWTable","_raw_getSmartMediaDOWTableByPeriod","addSchedule","applyCarryover","applyManualAdjust","applyNumFormat","applyPredCutoff","bkAdCost","bkClassify","bkClose","bkDs","bkExisting","bkIsBox","bkManual","bkNum","bkParseSheet","bkReadBorders","bkRegister","bkRender","bkRows","bkSel","bkSelAll","bkTypeOf","bkUpload","buildActualGroupDist","buildActualInflowTables","buildPackageMediaWS","buildPredRow","buildPredSection","buildScheduleTooltips","buildScheduleTooltipsByDBType","buildScheduleTooltipsByGroup","calcSchedule","cancelEdit","classifyAgeGroup","classifyDBGroup","classifyDBType","classifyMedia","classifyMediaForAnalysis","classifyPackage","classifyStaffDB","classifyStaffGroup","clearAllSchedules","clearDirty","downloadPackageMediaExcel","downloadPredExcel","downloadYesangExcel","editSchedule","effDow","ensureAgg","extractPackage","fetchRemoteSyncTs","fn","fnd","formatDate","formatHour","formatWeekRangeLabel","getActiveSchedules","getActualInflowSummary","getAdjustDayRatios","getAdjustDayRatiosMulti","getAgeDailyTable","getBatchDOWDateCounts","getDBTypeBreakdown","getDOWAverageByType","getDailyForecast","getDailySummary","getDowLangMediaByWeek","getGHToken","getGlobalDOWDateCounts","getLastInflowDateStr","getMediaDOWTable","getMediaDOWTableByPeriod","getMediaDOWTotal","getMediaGroupBreakdown","getNextWeekDates","getNextWeekRange","getOverlapDateHours","getPackageMediaBreakdown","getPredDateLabels","getPredictionForDates","getRecentWeekRange","getRemoteSyncTs","getScheduleDistDate","getScheduleOrigWeekIdx","getScheduleWeekIdx","getSmartMediaDOWTable","getSmartMediaDOWTableByPeriod","getSmartMediaDOWTableByPeriodForGroup","getSmartMediaDOWTableForGroup","getSpecialTimeAverage","getSpecialTimeAvgByTypeByDayType","getWeekStart","getWorkingSecStaffForDate","getWorkingStaffByGroupForDate","getWorkingStaffForDate","gzipCompress","gzipDecompress","hasAnyAdjust","hasGroupAdjust","hasTableData","idbPut","invalidateAgg","invalidateWeekCache","isOverlap","isPredHoliday","isSpecialMedia","isTimeboard","isWeekdayHoliday","isWeekendOrHoliday","isWorkDay","isWorkingStatus","loadFromJSON","makeSchedule","makeTH","markDirty","offDispFactor","populateHourSelector","predCutoffHTML","predCutoffSelHTML","predDayBefore","predDsLabel","predEffCutoff","predFullLastDs","predMD","predWeekAnchor","predWeekOf","recBatchHoli","recInflowHoli","refreshPredictions","removeOutliers","removeSchedule","renderChart","renderDiffCell","renderManualAdjustUI","renderShareCharts","renderTierConfigUI","resetManualAdjust","round5","saveHolidayClosed","saveManualAdjust","saveSchedules","saveTierConfig","saveToGitHub","saveWorkingDays","setAdjustLevel","setAdjustOffset","setGHToken","setPredCutoff","setPredDropLast","setPredMode","slimRecord","smartMediaDOW","smartMediaDOWByPeriod","smartPredict","sortSchedules","syncSecWeights","toggleOldSchedules","toggleWorkingDay","updateAdjustBadge","updateAll","updateDirtyBadge","updateLastSyncTime","updateModalUI","updatePctTotal","updatePrediction","updateScheduleUI","updateShareTab","updateTierPrediction","updateTotalPrediction","wkClearHold","wkHoldUpload","wkInfo","wkOverride","wkPanelHTML","wkSave","wkSetHold","wkSetRatio","wkSetStrength","wkToday","wkYesterday","wsAllPeople","wsEsc","wsFileDate","wsGroupOf","wsHistAt","wsHsCalc","wsHsDays","wsHsPeople","wsIsHoliday","wsLoadScript","wsName","wsParseVal","wsPersist","wsRosterKey","wsUpdateRoster","ysAllocate","ysBuildPlan","ysInputs","ysIsHol","ysLearnFromSheet","ysLearnQty","ysLearnReset","ysLearnUpload","ysRenderLearnBox","ysSerial","ysShares","ysStaffing","ysSum"];
+export const ENGINE_STATE = ["KR_HOLI_SET","actualInflowData","actualInflowFiles","allData","allDataFull","attendanceData","attendanceFiles","attendanceMonth","holidayClosed","isLoggedIn","localDirty","manualAdjust","predCutoff","predDropLast","predMode","schedules","tierConfig","uploadedFiles","weekAdj","workingDayToggle","wsAttArchive","wsCenters","wsHist","wsHoliExtra","wsManagers","wsMgrDir","wsOverrides","wsRoster","yesangLearn"];
 export const ENGINE_PURE = ["_aggClone","_aggMemoGet","_raw_getBatchDOWDateCounts","_raw_getDOWAverageByType","_raw_getDowLangMediaByWeek","_raw_getGlobalDOWDateCounts","_raw_getMediaDOWTable","_raw_getMediaDOWTableByPeriod","buildPackageMediaWS","classifyDBGroup","classifyMedia","classifyMediaForAnalysis","classifyPackage","downloadPackageMediaExcel","extractPackage","fn","formatDate","formatWeekRangeLabel","getBatchDOWDateCounts","getDBTypeBreakdown","getDOWAverageByType","getDailyForecast","getDailySummary","getDowLangMediaByWeek","getGlobalDOWDateCounts","getMediaDOWTable","getMediaDOWTableByPeriod","getMediaGroupBreakdown","getOverlapDateHours","getPackageMediaBreakdown","getRecentWeekRange","getSpecialTimeAverage","getWeekStart","hasTableData","isOverlap","isTimeboard","recBatchHoli","recInflowHoli","removeOutliers","round5","smartPredict"];
 export function makeEngine(env) {
-  var window = { _wkTodayOverride: env.today };
+  var window = { _wkTodayOverride: env.today, scrollY: 0, scrollTo: function () {} }; // 옛 근무현황은 다시 그릴 때 스크롤을 지킨다(허브 화면이 따로 함)
   var document = env.document;
   var Date = env.Date || globalThis.Date;
   var Chart = env.Chart;
   var ChartDataLabels = env.ChartDataLabels;
+  function __g(n) { var v = globalThis[n]; return typeof v === 'function' && /^[a-z]/.test(n) ? v.bind(globalThis) : v; }
+  var fetch = env.fetch !== undefined ? env.fetch : __g('fetch');
+  var localStorage = env.localStorage !== undefined ? env.localStorage : __g('localStorage');
+  var confirm = env.confirm !== undefined ? env.confirm : __g('confirm');
+  var alert = env.alert !== undefined ? env.alert : __g('alert');
+  var prompt = env.prompt !== undefined ? env.prompt : __g('prompt');
+  var XLSX = env.XLSX !== undefined ? env.XLSX : __g('XLSX');
+  var ExcelJS = env.ExcelJS !== undefined ? env.ExcelJS : __g('ExcelJS');
+  var FileReader = env.FileReader !== undefined ? env.FileReader : __g('FileReader');
+  var html2canvas = env.html2canvas !== undefined ? env.html2canvas : __g('html2canvas');
+  var JSZip = env.JSZip !== undefined ? env.JSZip : __g('JSZip');
   var KR_HOLI_SET = env.KR_HOLI_SET !== undefined ? env.KR_HOLI_SET : new Set(["2024-01-01","2024-02-09","2024-02-10","2024-02-11","2024-02-12","2024-03-01","2024-04-10","2024-05-01","2024-05-05","2024-05-06","2024-05-15","2024-06-06","2024-08-15","2024-09-16","2024-09-17","2024-09-18","2024-10-01","2024-10-03","2024-10-09","2024-12-25","2025-01-01","2025-01-27","2025-01-28","2025-01-29","2025-01-30","2025-03-01","2025-03-03","2025-05-01","2025-05-05","2025-05-06","2025-06-03","2025-06-06","2025-08-15","2025-10-03","2025-10-05","2025-10-06","2025-10-07","2025-10-08","2025-10-09","2025-12-25","2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-03-01","2026-03-02","2026-05-01","2026-05-05","2026-05-24","2026-05-25","2026-06-03","2026-06-06","2026-07-17","2026-08-15","2026-08-17","2026-09-24","2026-09-25","2026-09-26","2026-10-03","2026-10-05","2026-10-09","2026-12-25","2027-01-01","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-03-01","2027-05-01","2027-05-05","2027-05-13","2027-06-06","2027-07-17","2027-08-15","2027-08-16","2027-09-14","2027-09-15","2027-09-16","2027-10-03","2027-10-04","2027-10-09","2027-10-11","2027-12-25","2027-12-27"]);
   var actualInflowData = env.actualInflowData !== undefined ? env.actualInflowData : [];
+  var actualInflowFiles = env.actualInflowFiles !== undefined ? env.actualInflowFiles : [];
   var allData = env.allData !== undefined ? env.allData : [];
   var allDataFull = env.allDataFull !== undefined ? env.allDataFull : [];
   var attendanceData = env.attendanceData !== undefined ? env.attendanceData : [];
   var attendanceFiles = env.attendanceFiles !== undefined ? env.attendanceFiles : [];
   var attendanceMonth = env.attendanceMonth !== undefined ? env.attendanceMonth : "";
   var holidayClosed = env.holidayClosed !== undefined ? env.holidayClosed : {};
+  var isLoggedIn = env.isLoggedIn !== undefined ? env.isLoggedIn : false;
+  var localDirty = env.localDirty !== undefined ? env.localDirty : false;
   var manualAdjust = env.manualAdjust !== undefined ? env.manualAdjust : {"영어":{"level":0,"offset":0},"일본어":{"level":0,"offset":0},"중국어":{"level":0,"offset":0},"스페인어":{"level":0,"offset":0},"프랑스어":{"level":0,"offset":0},"톡이즈":{"level":0,"offset":0}};
   var predCutoff = env.predCutoff !== undefined ? env.predCutoff : "";
   var predDropLast = env.predDropLast !== undefined ? env.predDropLast : false;
   var predMode = env.predMode !== undefined ? env.predMode : "next";
   var schedules = env.schedules !== undefined ? env.schedules : [];
   var tierConfig = env.tierConfig !== undefined ? env.tierConfig : {"weights":[1.78,5.67,13.69,28.18,14.69,35.98],"groups":{"A":{"tiers":[0,1,2,3,4,5],"basis":[4,7,13,18,0,0]},"B":{"tiers":[0,1,2,3,4,5],"basis":[0,4,11,22,3,0]},"C":{"tiers":[0,1,2,3,4,5],"basis":[0,0,0,4,12,34]},"D":{"tiers":[0,1,2,3,4,5],"basis":[0,0,0,0,0,0]}},"secUpper":20,"secLower":25,"secWeightUpper":46,"secWeightLower":54};
+  var uploadedFiles = env.uploadedFiles !== undefined ? env.uploadedFiles : [];
   var weekAdj = env.weekAdj !== undefined ? env.weekAdj : {"ratioOn":true,"strength":50,"hold":{}};
   var workingDayToggle = env.workingDayToggle !== undefined ? env.workingDayToggle : [true,false,true,true,true,true,true];
   var wsAttArchive = env.wsAttArchive !== undefined ? env.wsAttArchive : {};
+  var wsCenters = env.wsCenters !== undefined ? env.wsCenters : null;
   var wsHist = env.wsHist !== undefined ? env.wsHist : {"people":{},"max":""};
   var wsHoliExtra = env.wsHoliExtra !== undefined ? env.wsHoliExtra : {};
+  var wsManagers = env.wsManagers !== undefined ? env.wsManagers : {};
+  var wsMgrDir = env.wsMgrDir !== undefined ? env.wsMgrDir : {};
   var wsOverrides = env.wsOverrides !== undefined ? env.wsOverrides : {};
   var wsRoster = env.wsRoster !== undefined ? env.wsRoster : {"month":"","people":{}};
   var yesangLearn = env.yesangLearn !== undefined ? env.yesangLearn : null;
   var _aggMemo = {};
   var _barDL = {"datalabels":{"display":function(ctx){return ctx.dataset.data[ctx.dataIndex]>0;},"color":"#fff","font":{"size":10,"weight":"bold"},"anchor":"center","align":"center","formatter":function(v){return v?v.toLocaleString():'';}}};
+  var _bkPreview = null;
   var _dlAvail = true;
+  var _fileListOpen = false;
   var _nwCacheKey = "";
   var _nwdCache = null;
+  var _nwrCache = null;
   var _pieDL = {"datalabels":{"display":function(ctx){return ctx.dataset.data[ctx.dataIndex]>0;},"color":"#fff","font":{"size":11,"weight":"bold"},"formatter":function(v){return v?v.toLocaleString():'';}}};
   var _wkCache = null;
   var ADJUST_CATS = ["영어","일본어","중국어","스페인어","프랑스어","톡이즈"];
@@ -51,6 +74,9 @@ export function makeEngine(env) {
   var ANALYSIS_LANGS = ["영어","제2외국어","톡이즈"];
   var ANALYSIS_LANGS_SUB = ["일본어","중국어","스페인어","프랑스어"];
   var ANALYSIS_MEDIA = ["GFA","카카오","메타","GDN","당근","일반"];
+  var BK_AGENCY = {"tb":0.8,"sp":0.85};
+  var BK_FREE_RATE = 0.5;
+  var BK_LIST_RATE = 0.7;
   var charts = {};
   var COLORS = {"영어":"#2563eb","일본어":"#0d9488","중국어":"#0891b2","스페인어":"#06b6d4","프랑스어":"#67e8f9","톡이즈":"#8b5cf6","제2외국어":"#0d9488","타임보드":"#f59e0b","스페셜":"#f97316"};
   var DAY_NAMES = ["일","월","화","수","목","금","토"];
@@ -68,6 +94,10 @@ export function makeEngine(env) {
         ctx.fillText('전체',cx,cy+10);
         ctx.restore();
     }};
+  var editingScheduleId = null;
+  var GH_OWNER = "wminfobin-byte";
+  var GH_PATH = "data.json";
+  var GH_REPO = "wmdbpick";
   var GROUP_WEIGHT = {"A":1,"B":1,"C":1,"D":0.7};
   var lastPredData = {};
   var MEDIA_COLORS = {"GFA":"#10b981","카카오":"#f59e0b","메타":"#6366f1","GDN":"#ef4444","당근":"#14b8a6","일반":"#94a3b8"};
@@ -75,6 +105,7 @@ export function makeEngine(env) {
   var PKG_COLS = ["더위크","결합","일본어","중국어","스페인어","프랑스어","톡이즈"];
   var PKG_MEDIA_ROWS = ["GFA","카카오","메타","GDN","당근"];
   var SEC_LANG_TYPES = ["일본어","중국어","스페인어","프랑스어"];
+  var showOldSchedules = false;
   var stackTotalPlugin = {"id":"stackTotal","afterDatasetsDraw":function(chart){
         if(chart.config.type!=='bar')return;
         var ctx=chart.ctx;ctx.save();
@@ -99,6 +130,7 @@ export function makeEngine(env) {
   var YS_ELIG = {"wk":{"A":[0,1,2,3,4,5],"B":[1,2,3,4,5],"C":[3,4,5],"D":[4,5]},"hol":{"A":[0,1,2,3,4,5],"B":[1,2,3,4,5],"C":[2,3,4,5],"D":[2,3,4,5]}};
   var YS_GRADES = ["A","B","C","D"];
   var YS_LANGS = ["영어","일본어","중국어","스페인어","프랑스어"];
+  var YS_LEARN_WEEKS = 8;
   var YS_SHARE_DEFAULT = {"A":[8.7,6.2,25.9,26.5,13,19.7],"B":[0,3.8,24.6,37.7,14,19.9],"C":[0,0,0,11,26.9,62.1],"D":[0,0,0,0,30.2,69.8]};
 function PTH(){return makeTH('매체',getPredDateLabels());}
 function _aggClone(o){if(o===null||typeof o!=='object')return o;if(Array.isArray(o))return o.map(_aggClone);if(o instanceof Date)return new Date(o.getTime());var r={};for(var k in o)if(Object.prototype.hasOwnProperty.call(o,k))r[k]=_aggClone(o[k]);return r;}
@@ -156,6 +188,20 @@ function _raw_getMediaDOWTable(f){var gc=getGlobalDOWDateCounts(),s={};MEDIA_TYP
 function _raw_getMediaDOWTableByPeriod(f,p){var gc=getBatchDOWDateCounts(p),s={};MEDIA_TYPES.forEach(function(m){s[m]={};WEEK_ORDER.forEach(function(d){s[m][d]=0;});});allData.forEach(function(d){if(d.isTimeboard||d.isSpecial||d.dbType!==f||d.batchPeriod!==p||recBatchHoli(d))return;if(s[d.media])s[d.media][d.batchDayOfWeek]++;});var r={};MEDIA_TYPES.forEach(function(m){r[m]={};WEEK_ORDER.forEach(function(d){r[m][d]=Math.round(s[m][d]/gc[d]);});});return r;}
 function _raw_getSmartMediaDOWTable(f){ensureAgg();var plain=getMediaDOWTable(f);var r={};MEDIA_TYPES.forEach(function(m){r[m]={};WEEK_ORDER.forEach(function(d,i){if(!workingDayToggle[i]){r[m][d]=plain[m][d];return;}var b=aggCache.byDtMedia[f]&&aggCache.byDtMedia[f][m]&&aggCache.byDtMedia[f][m][d];r[m][d]=smartPredict(_aggSeries(b));});[1,2,3,4,5].forEach(function(d){r[m]['H'+d]=r[m][d]*0.5;});});return r;}
 function _raw_getSmartMediaDOWTableByPeriod(f,p){ensureAgg();var plain=getMediaDOWTableByPeriod(f,p);var r={};MEDIA_TYPES.forEach(function(m){r[m]={};WEEK_ORDER.forEach(function(d,i){if(!workingDayToggle[i]){r[m][d]=plain[m][d];return;}var b=aggCache.byDtMediaPeriod[f]&&aggCache.byDtMediaPeriod[f][m]&&aggCache.byDtMediaPeriod[f][m][p]&&aggCache.byDtMediaPeriod[f][m][p][d];r[m][d]=smartPredict(_aggSeries(b));});[1,2,3,4,5].forEach(function(d){r[m]['H'+d]=r[m][d]*0.5;});});return r;}
+function addSchedule(){
+    var data=calcSchedule();if(!data)return;
+    if(editingScheduleId!==null){
+        // 수정 모드: 기존 항목 업데이트
+        var idx=schedules.findIndex(function(s){return s.id===editingScheduleId;});
+        if(idx>=0){data.id=editingScheduleId;schedules[idx]=data;}
+        cancelEdit();
+    }else{
+        data.id=Date.now();
+        schedules.push(data);
+    }
+    sortSchedules();saveSchedules();
+    updateScheduleUI();refreshPredictions();
+}
 function applyCarryover(dailyVals){
     var result=dailyVals.slice();
     var carry=0;
@@ -204,6 +250,143 @@ function applyManualAdjust(dailyVals,cat){
         }
     }
     return scaled.map(function(v){return Math.max(0,round5(v));});
+}
+function applyNumFormat(ws){if(!ws||!ws['!ref'])return ws;var range=XLSX.utils.decode_range(ws['!ref']);for(var R=range.s.r;R<=range.e.r;R++){for(var C=range.s.c;C<=range.e.c;C++){var addr=XLSX.utils.encode_cell({r:R,c:C});var cell=ws[addr];if(cell&&typeof cell.v==='number'&&!isNaN(cell.v)){cell.t='n';cell.z='#,##0';}}}return ws;}
+function applyPredCutoff(){var c=predEffCutoff();allData=c?allDataFull.filter(function(d){return d.dateStr<=c;}):allDataFull;if(!allData.length)allData=allDataFull;/* 기준일이 보관 데이터보다 앞서면 전체 */invalidateAgg();_wkCache=null;if(typeof invalidateWeekCache==='function')invalidateWeekCache();}
+function bkAdCost(s){var c=s.cls==='특수'?(s.manualMan>0?s.manualMan*10000:null):s.cost;return c==null?null:Math.round(c*BK_AGENCY[s.kind]/10000);}
+function bkClassify(kind,ds,h,cell,wk,we,box){
+    var v=cell.v,note=cell.c?cell.c.map(function(x){return x.t||'';}).join('\n').replace(/\s+/g,' ').trim():'';
+    var hol=isWeekendOrHoliday(ds),dayLp=hol?we:wk;
+    var s={kind:kind,date:ds,hour:h,cellAmount:v,note:note,cls:'',listPrice:dayLp,discountPct:null,cost:null,check:false,why:''},pm;
+    if(v<100){s.cls='무상';if(dayLp)s.cost=dayLp*BK_FREE_RATE;else{s.check=true;s.why=(hol?'주말':'평일')+' 정가 없음';}} // 무상 = 그날 유형 정가(평일 / 주말·공휴일) × 0.5
+    else if((pm=note.match(/미판\s*(\d+)\s*%/))){s.cls='미판';s.discountPct=+pm[1];s.cost=v;
+        if(v===wk||v===we){s.check=true;s.why='미판인데 정가 금액';}
+        else if(dayLp&&Math.abs(v-dayLp*(1-s.discountPct/100))>1){s.check=true;s.why='메모 '+s.discountPct+'%와 금액 불일치 (정가 '+fn(dayLp)+')';}}
+    else if(/프로모션|보상/.test(note)){s.cls='특수';s.check=true;s.why='특수 — 금액 직접 입력';}
+    else if(box){s.cls='미판';s.cost=v;if(v===wk||v===we){s.check=true;s.why='박스(미판)인데 정가 금액';}}
+    else{s.cls='정가';
+        if(v===wk)s.listPrice=wk;else if(v===we)s.listPrice=we;
+        else{s.check=true;s.why='정가표('+fn(dayLp)+')와 다른 금액 — 정가표 기준';}
+        s.cost=s.listPrice?s.listPrice*BK_LIST_RATE:null;if(!s.listPrice){s.check=true;s.why='정가표 없음';}}
+    return s;
+}
+function bkClose(){_bkPreview=null;bkRender();}
+function bkDs(v){if(typeof v!=='number')return null;var p=XLSX.SSF.parse_date_code(v);if(!p||p.y<=2000)return null;return p.y+'-'+String(p.m).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');}
+function bkExisting(s){return schedules.find(function(x){return x.type===bkTypeOf(s.kind)&&x.schedDate===s.date&&x.hour===s.hour;});}
+function bkIsBox(b){var t=/^(medium|thick)$/;return !!b&&t.test(b.left||'')&&t.test(b.top||'')&&t.test(b.right||'');}
+function bkManual(i,v){var s=_bkPreview&&_bkPreview.slots[i];if(!s)return;s.manualMan=parseFloat(v)||0;var el=document.getElementById('bkAd'+i),ad=bkAdCost(s);if(el)el.textContent=ad!=null?fn(ad):'-';}
+function bkNum(c){return c&&typeof c.v==='number'?c.v:0;}
+function bkParseSheet(ws,kind,inWin,borderOf,warns){
+    var R=bkRows(ws),out=[];
+    var c0=kind==='tb'?34:3,c1=kind==='tb'?64:33;
+    Object.keys(R).map(Number).sort(function(a,b){return a-b;}).forEach(function(r){
+        var row=R[r],hdr;
+        if(kind==='tb'){var t=row[34];if(!t||typeof t.v!=='string'||!/^\s*\d{1,2}월/.test(t.v))return;hdr=r+1;}
+        else{var a=row[0];if(!a||a.v!=='날짜/시간')return;hdr=r;}
+        var H=R[hdr]||{},dates={},any=false;
+        for(var c=c0;c<=c1;c++){var ds=H[c]?bkDs(H[c].v):null;if(ds){dates[c]=ds;any=true;}}
+        if(!any)return;
+        for(var h=0;h<24;h++){
+            var hr=R[hdr+1+h]||{},wk=bkNum(hr[1]),we=hr[2]?bkNum(hr[2]):wk;
+            Object.keys(dates).forEach(function(cs){
+                var c=+cs,ds=dates[c];if(!inWin(ds,h))return;
+                var cell=hr[c];if(!cell)return;
+                if(typeof cell.v==='string'){if(cell.v.trim())warns.push(ds+' '+h+'시 '+(kind==='tb'?'TB':'SP')+' 텍스트 칸 건너뜀: '+cell.v.trim());return;}
+                if(typeof cell.v!=='number'||!cell.v)return;
+                var box=kind==='tb'&&borderOf?bkIsBox(borderOf(XLSX.utils.encode_cell({r:hdr+1+h,c:c}))):false;
+                out.push(bkClassify(kind,ds,h,cell,wk,we,box));
+            });
+        }
+    });
+    return out;
+}
+async function bkReadBorders(buf,sheetName){
+    if(!window.JSZip)await wsLoadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+    var zip=await JSZip.loadAsync(buf);
+    var wbx=await zip.file('xl/workbook.xml').async('string'),rels=await zip.file('xl/_rels/workbook.xml.rels').async('string');
+    var sh=(wbx.match(/<sheet\s[^>]*>/g)||[]).find(function(t){return t.indexOf('name="'+sheetName+'"')>=0;});if(!sh)return null;
+    var rid=sh.match(/r:id="([^"]+)"/)[1];
+    var rel=(rels.match(/<Relationship\s[^>]*>/g)||[]).find(function(t){return t.indexOf('Id="'+rid+'"')>=0;});if(!rel)return null;
+    var target=rel.match(/Target="([^"]+)"/)[1].replace(/^\/?(xl\/)?/,'');
+    var xml=await zip.file('xl/'+target).async('string');
+    var sheetStyle={},re=/<c\s([^>]*?)\/?>/g,m;
+    while((m=re.exec(xml))){var r=m[1].match(/\br="([A-Z]+\d+)"/),s=m[1].match(/\bs="(\d+)"/);if(r&&s)sheetStyle[r[1]]=+s[1];}
+    var sx=await zip.file('xl/styles.xml').async('string');
+    var borders=[],bm=sx.match(/<borders\b[^>]*>([\s\S]*?)<\/borders>/);
+    if(bm){var rb=/<border\b([^>]*?)(\/>|>([\s\S]*?)<\/border>)/g;while((m=rb.exec(bm[1]))){var inner=m[3]||'',o={};['left','top','right','bottom'].forEach(function(k){var mm=inner.match(new RegExp('<'+k+'\\b([^>]*)'));var st=mm&&mm[1].match(/style="([^"]+)"/);o[k]=st?st[1]:'';});borders.push(o);}}
+    var xfs=[],xm=sx.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/);
+    if(xm){var rx=/<xf\b([^>]*)/g;while((m=rx.exec(xm[1]))){var b=m[1].match(/borderId="(\d+)"/);xfs.push(borders[b?+b[1]:0]||{});}}
+    return function(ref){return xfs[sheetStyle[ref]||0]||{};};
+}
+function bkRegister(){
+    var P=_bkPreview;if(!P)return;
+    var sel=P.slots.filter(function(s){return s.sel;});if(!sel.length){alert('등록할 슬롯을 선택해주세요.');return;}
+    var noCost=sel.filter(function(s){return bkAdCost(s)==null;});
+    if(noCost.length){alert('광고비를 알 수 없는 슬롯이 있습니다 (특수는 금액 입력 필요):\n'+noCost.map(function(s){return s.date+' '+formatHour(s.hour)+' '+s.cls;}).join('\n'));return;}
+    var add=0,upd=0,base=Date.now(),pcts={};DB_TYPES.forEach(function(dt){pcts[dt]=dt==='영어'?100:0;});
+    sel.forEach(function(s,i){
+        var ad=bkAdCost(s),ex=bkExisting(s);
+        if(ex){ex.adCost=ad;upd++;}
+        else{var d=makeSchedule({type:bkTypeOf(s.kind),schedDate:s.date,hour:s.hour,pcts:Object.assign({},pcts),manualDB:0,adCost:ad});d.id=base+i;d.needPct=true;schedules.push(d);add++;}
+    });
+    sortSchedules();saveSchedules();updateScheduleUI();refreshPredictions();
+    _bkPreview=null;bkRender();
+    alert('부킹 스케줄 등록: 신규 '+add+'건 (영어 100% — 비중 확인 필요), 광고비 갱신 '+upd+'건');
+}
+function bkRender(){
+    var box=document.getElementById('bkPreview'),P=_bkPreview;if(!box)return;if(!P){box.innerHTML='';return;}
+    var w=P.week,lab=function(ds){var d=new Date(ds+'T00:00:00');return(d.getMonth()+1)+'/'+d.getDate()+'('+DAY_NAMES[d.getDay()]+')';};
+    var nTb=P.slots.filter(function(s){return s.kind==='tb';}).length,nSp=P.slots.length-nTb,nChk=P.slots.filter(function(s){return s.check;}).length;
+    var h='<div style="border:1px solid #c8e6c9;background:#f9fdf9;border-radius:8px;padding:12px;margin-bottom:14px;">';
+    h+='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:0.85rem;"><b>'+wsEsc(P.file)+'</b><span style="color:#555;">차주 '+lab(w[0])+' ~ '+lab(w[6])+' · 타임보드 '+nTb+' · 스페셜 '+nSp+(nChk?' · <span style="color:#c62828;font-weight:600;">확인 필요 '+nChk+'</span>':'')+'</span>'
+        +'<span style="flex:1"></span><button onclick="bkRegister()" style="padding:6px 14px;background:#1a237e;color:#fff;border:none;border-radius:6px;font-size:0.8rem;cursor:pointer;">선택한 슬롯 스케줄로 등록</button><button onclick="_bkPreview=null;bkRender()" style="padding:6px 12px;background:#9e9e9e;color:#fff;border:none;border-radius:6px;font-size:0.8rem;cursor:pointer;">닫기</button></div>';
+    if(!P.slots.length)h+='<div style="color:#777;font-size:0.82rem;padding:6px 0;">차주에 해당하는 부킹 칸이 없습니다.</div>';
+    else{
+        h+='<div class="table-wrap"><table style="font-size:0.8rem;"><thead><tr><th><input type="checkbox" onclick="bkSelAll(this.checked)"'+(P.slots.every(function(s){return s.sel;})?' checked':'')+'></th><th>유형</th><th>날짜</th><th>시간</th><th>구분</th><th class="num">칸 금액</th><th class="num">정가</th><th class="num">광고비(만원)</th><th>등록</th><th>비고</th></tr></thead><tbody>';
+        P.slots.forEach(function(s,i){
+            var ad=bkAdCost(s),ex=bkExisting(s);
+            var cls=s.cls+(s.discountPct!=null?' '+s.discountPct+'%':'');
+            var adCell=s.cls==='특수'?'<input type="number" min="0" placeholder="원금 만원" value="'+(s.manualMan||'')+'" oninput="bkManual('+i+',this.value)" style="width:80px;padding:2px 4px;border:1px solid #e57373;border-radius:4px;"> → <span id="bkAd'+i+'">'+(ad!=null?fn(ad):'-')+'</span>':(ad!=null?fn(ad):'-');
+            var reg=ex?'<span style="color:#1565c0;">광고비만 갱신'+(ex.adCost?' ('+fn(ex.adCost)+'→)':'')+'</span>':'<span style="color:#2e7d32;">신규 (영어 100%)</span>';
+            h+='<tr style="'+(s.check?'background:#ffebee;':'')+'"><td><input type="checkbox" onchange="bkSel('+i+',this.checked)"'+(s.sel?' checked':'')+'></td>'
+                +'<td><span class="badge '+(s.kind==='tb'?'badge-blue':'badge-orange')+'">'+(s.kind==='tb'?'타임보드':'스페셜')+'</span></td>'
+                +'<td>'+lab(s.date)+'</td><td>'+formatHour(s.hour)+'</td><td>'+cls+'</td>'
+                +'<td class="num">'+(s.cellAmount<100?s.cellAmount:fn(s.cellAmount))+'</td><td class="num">'+(s.listPrice?fn(s.listPrice):'-')+'</td><td class="num">'+adCell+'</td><td>'+reg+'</td>'
+                +'<td style="font-size:0.74rem;color:#666;">'+(s.why?'<span style="color:#c62828;font-weight:600;">'+wsEsc(s.why)+'</span> ':'')+wsEsc(s.note)+'</td></tr>';
+        });
+        h+='</tbody></table></div>';
+        if(nChk)h+='<div style="font-size:0.74rem;color:#c62828;margin-top:6px;">빨간 줄은 확인 필요 — 내용을 보고 체크하면 그 광고비로 등록합니다. 특수는 금액(대행비 전 원금, 만원)을 넣어야 등록됩니다.</div>';
+    }
+    if(P.warns.length)h+='<details style="margin-top:6px;font-size:0.74rem;color:#777;"><summary>경고 '+P.warns.length+'건</summary>'+P.warns.map(function(x){return'<div>'+wsEsc(x)+'</div>';}).join('')+'</details>';
+    h+='</div>';box.innerHTML=h;
+}
+function bkRows(ws){var R={};Object.keys(ws).forEach(function(k){if(k.charAt(0)==='!')return;var a=XLSX.utils.decode_cell(k);(R[a.r]||(R[a.r]={}))[a.c]=ws[k];});return R;}
+function bkSel(i,v){if(_bkPreview)_bkPreview.slots[i].sel=v;}
+function bkSelAll(v){if(!_bkPreview)return;_bkPreview.slots.forEach(function(s){s.sel=v;});bkRender();}
+function bkTypeOf(k){return k==='tb'?'timeboard':'special';}
+async function bkUpload(src){
+    var files=src&&src.files?Array.prototype.slice.call(src.files):(src||[]);if(src&&src.files)src.value='';
+    var f=files[0];if(!f)return;
+    var box=document.getElementById('bkPreview');
+    box.innerHTML='<div style="padding:10px;color:#555;font-size:0.85rem;">'+wsEsc(f.name)+' 읽는 중… (파일이 커서 몇 초 걸립니다)</div>';
+    await new Promise(function(r){setTimeout(r,30);});
+    try{
+        var buf=await f.arrayBuffer();
+        var wb=XLSX.read(buf,{type:'array',sheets:['월별 부킹현황','스페셜DA'],cellFormula:false,cellHTML:false,cellText:false,cellStyles:false});
+        var warns=[],wd=getNextWeekDates();
+        var inWin=function(ds,h){var dd=ds;if(h>=DIST_CUTOFF_HOUR){var d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+1);dd=formatDate(d);}return wd.indexOf(ds)>=0||wd.indexOf(dd)>=0;};
+        var slots=[];
+        if(wb.Sheets['월별 부킹현황']){
+            var borderOf=null;try{borderOf=await bkReadBorders(buf,'월별 부킹현황');}catch(e){warns.push('테두리(미판 박스)를 읽지 못함 — 메모 없는 미판은 정가로 잡힐 수 있음');}
+            slots=slots.concat(bkParseSheet(wb.Sheets['월별 부킹현황'],'tb',inWin,borderOf,warns));
+        }else warns.push('"월별 부킹현황" 시트를 찾을 수 없음');
+        if(wb.Sheets['스페셜DA'])slots=slots.concat(bkParseSheet(wb.Sheets['스페셜DA'],'sp',inWin,null,warns));
+        else warns.push('"스페셜DA" 시트를 찾을 수 없음');
+        slots.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.hour-b.hour||(a.kind<b.kind?1:-1);});
+        slots.forEach(function(s){s.sel=!s.check;});
+        _bkPreview={file:f.name,slots:slots,warns:warns,week:wd};
+        bkRender();
+    }catch(e){console.error(e);box.innerHTML='<div style="padding:10px;color:#c62828;font-size:0.85rem;">부킹 파일을 읽지 못했습니다: '+wsEsc(e.message||String(e))+'</div>';}
 }
 function buildActualGroupDist(acS,todayStr){
     var gh='';
@@ -498,6 +681,13 @@ function buildScheduleTooltipsByGroup(schedType, dbTypes){
     for(var i=0;i<7;i++){if(tips[i].length){var summary=[];if(dayTotal[i])summary.push('일합계: '+fn(dayTotal[i])+'건');if(dayCost[i])summary.push('광고비 합계: '+dayCost[i].toLocaleString()+'만원');if(summary.length)tips[i].push('━ '+summary.join(' | '));}}
     return tips;
 }
+function calcSchedule(){var type=document.getElementById('schedType').value;var schedDate=document.getElementById('schedDate').value;if(!schedDate){alert('날짜를 선택해주세요.');return null;}var hour=document.getElementById('schedHour').value!==''?parseInt(document.getElementById('schedHour').value):null;var me=document.getElementById('schedMedia'),mt=me&&me.value?String(me.value):'',media=null;if(env.parseMedia&&mt.trim()){var pm=env.parseMedia(mt);if(pm.error){alert('매체 코드·비중: '+pm.error);return null;}media=pm.media;}var pcts={},pt=0;if(media){var mp=env.pctsFromMedia(media);DB_TYPES.forEach(function(dt){pcts[dt]=mp[dt]||0;pt+=pcts[dt];});}else DB_TYPES.forEach(function(dt){var v=parseInt(document.getElementById('pct_'+dt).value)||0;pcts[dt]=v;pt+=v;});if(pt!==100){alert('비중 합계가 100%여야 합니다 (현재: '+pt+'%)');return null;}var manualDB=parseInt(document.getElementById('manualDB').value);var adCost=parseInt(document.getElementById('adCost').value)||0;var s=makeSchedule({type:type,schedDate:schedDate,hour:hour,pcts:pcts,manualDB:manualDB,adCost:adCost});if(media)s.media=media;return s;}
+function cancelEdit(){
+    editingScheduleId=null;
+    var btn=document.getElementById('schedAddBtn');
+    btn.textContent='추가';btn.style.background='#1a237e';
+    document.getElementById('schedCancelBtn').style.display='none';
+}
 function classifyAgeGroup(raw){
     if(raw===null||raw===undefined||raw==='')return'미상';
     var s=String(raw).trim();
@@ -513,6 +703,7 @@ function classifyAgeGroup(raw){
     return'00대';
 }
 function classifyDBGroup(dt){if(dt==='톡이즈')return'톡이즈';if(SEC_LANG_TYPES.indexOf(dt)>=0)return'제2외국어';return'영어';}
+function classifyDBType(mc){if(!mc)return'영어';var c=mc.toLowerCase();if(c.includes('talkis'))return'톡이즈';if(c.includes('jhp')||c.includes('japer'))return'일본어';if(c.includes('chp')||c.includes('chn')||c.includes('cnper'))return'중국어';if(c.includes('shp')||c.includes('esper'))return'스페인어';if(c.includes('fhp')||c.includes('frper'))return'프랑스어';return'영어';}
 function classifyMedia(mc){if(!mc)return'일반';var c=mc.toLowerCase();if(c.includes('naver_tb'))return'타임보드';if(c.includes('naver_sp'))return'스페셜';if(c.includes('gfa'))return'GFA';if(c.includes('kakao'))return'카카오';if(c.includes('facebook')||c.includes('insta')||c.includes('meta'))return'메타';if(c.includes('gdn'))return'GDN';if(c.includes('daan'))return'당근';return'일반';}
 function classifyMediaForAnalysis(mc){
     var m=classifyMedia(mc);
@@ -526,12 +717,180 @@ function classifyPackage(mc,dbType){
 }
 function classifyStaffDB(p){var d=(p.department||'').trim();if(d.includes('제2외국어'))return'제2외국어';if(d.includes('톡이즈'))return'톡이즈';if(d.includes('뇌새김')){var g=(p.group||'').trim();if(g.includes('톡이즈'))return'톡이즈';if(g.includes('제2')||g.includes('2외')||g.includes('일본')||g.includes('중국'))return'제2외국어';var sg=classifyStaffGroup(p);if(sg==='H')return null;if(sg)return'영어';}return null;}
 function classifyStaffGroup(p){var g=(p.group||'').trim().toUpperCase();if(!g)return null;if(g.includes('H'))return'H';if(g.includes('A'))return'A';if(g.includes('B'))return'B';if(g.includes('C'))return'C';if(g.includes('D'))return'D';if(g.includes('N'))return'C';return null;}
+function clearAllSchedules(){if(!schedules.length||!confirm('모든 스케줄을 삭제하시겠습니까?'))return;schedules=[];saveSchedules();updateScheduleUI();refreshPredictions();}
+function clearDirty(){localDirty=false;try{localStorage.removeItem('localDirty');}catch(e){}updateDirtyBadge();}
 function downloadPackageMediaExcel(){
     var pm=buildPackageMediaWS();
     if(!pm){alert('집계할 데이터가 없습니다.');return;}
     var wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,pm.ws,'패키지별 매체별 DB 유입');
     XLSX.writeFile(wb,'패키지별_매체별_DB유입_'+pm.range.startStr+'_'+pm.range.endStr+'.xlsx');
+}
+function downloadPredExcel(){
+    var wb=XLSX.utils.book_new(),nw=getNextWeekRange(),pdl=getPredDateLabels();
+    var wl=formatDate(nw.start)+' ~ '+formatDate(nw.end);
+    var hdr=['매체'].concat(pdl).concat(['합계']);
+
+    // Sheet 1: 차주 매체별 예상 (수동 조정 반영)
+    var pr=[];
+    var adjNoteSeg=[];
+    ADJUST_CATS.forEach(function(cat){
+        var a=manualAdjust[cat];if(!a)return;
+        if(a.level===0&&!a.offset)return;
+        var seg=cat+' ';
+        if(a.level!==0){var L=ADJUST_LEVELS.find(function(x){return x.v===a.level;});if(L)seg+=L.pct;}
+        if(a.offset){seg+=(a.level!==0?' ':'')+(a.offset>0?'+':'')+a.offset+'개';}
+        adjNoteSeg.push(seg);
+    });
+    if(adjNoteSeg.length)pr.push(['⚡ 수동 조정 반영: '+adjNoteSeg.join(' / ')]);
+    [{t:'영어',d:'영어',a:'영어'},{t:'제2외국어',d:SEC_LANG_TYPES,a:null},{t:'일본어',d:'일본어',a:'일본어'},{t:'중국어',d:'중국어',a:'중국어'},{t:'스페인어',d:'스페인어',a:'스페인어'},{t:'프랑스어',d:'프랑스어',a:'프랑스어'},{t:'톡이즈',d:'톡이즈',a:'톡이즈'}].forEach(function(item){
+        var dts=Array.isArray(item.d)?item.d:[item.d];
+        var tAM=smartMediaDOWByPeriod(dts,'오전');
+        var tPM=smartMediaDOWByPeriod(dts,'오후');
+        var tAll=smartMediaDOW(dts);
+        if(!hasTableData(tAll))return;
+        var ratios=dts.length>1?getAdjustDayRatiosMulti(dts):getAdjustDayRatios(dts,item.a);
+        pr.push([item.t+' - 차주 매체별 예상']);pr.push(hdr);
+        var am=WEEK_ORDER.map(function(){return 0;}),pm=WEEK_ORDER.map(function(){return 0;});
+        MEDIA_TYPES.forEach(function(m){var vs=WEEK_ORDER.map(function(d,i){var r=ratios[i],ed=effDow(i);if(!isWorkDay(i)){var v=round5(tAll[m][ed]*r*offDispFactor(i));am[i]+=v;return v;}var v=round5(tAM[m][ed]*r);am[i]+=v;return v;});pr.push([m].concat(vs).concat([vs.reduce(function(a,b){return a+b;},0)]));});
+        pr.push(['오전 합계'].concat(am).concat([am.reduce(function(a,b){return a+b;},0)]));
+        MEDIA_TYPES.forEach(function(m){WEEK_ORDER.forEach(function(d,i){if(isWorkDay(i))pm[i]+=round5(tPM[m][effDow(i)]*ratios[i]);});});
+        pr.push(['오후 추가'].concat(pm).concat([pm.reduce(function(a,b){return a+b;},0)]));
+        var tv=WEEK_ORDER.map(function(_,i){return am[i]+pm[i];});
+        pr.push(['총 합계'].concat(tv).concat([tv.reduce(function(a,b){return a+b;},0)]));pr.push([]);
+    });
+    // 타임보드/스페셜 시간표 (시간×요일 격자)
+    var activeScheds=getActiveSchedules();
+    if(activeScheds.length){
+        pr.push(['타임보드 / 스페셜 집행 계획']);
+        var ttHdr=['시간'].concat(pdl);pr.push(ttHdr);
+        var grid={};
+        activeScheds.forEach(function(s){var hr=s.hour!==null?s.hour:0;var di=getScheduleOrigWeekIdx(s);if(di===-1)return;if(!grid[hr])grid[hr]={};if(!grid[hr][di])grid[hr][di]=[];grid[hr][di].push(s);});
+        var dayTotals=WEEK_ORDER.map(function(){return 0;}),dayCosts=WEEK_ORDER.map(function(){return 0;});
+        for(var hr=0;hr<=23;hr++){
+            var row=[formatHour(hr)+(hr===DIST_CUTOFF_HOUR?' [CUT]':'')];
+            for(var di=0;di<7;di++){
+                var items=grid[hr]&&grid[hr][di]?grid[hr][di]:[];
+                if(!items.length){row.push('');}
+                else{var parts=[];items.forEach(function(it){var label=it.type==='timeboard'?'TB':'SP';if(it.breakdown){DB_TYPES.forEach(function(dt){var v=it.breakdown[dt]||0;if(v>0)parts.push(label+' '+dt+' '+fn(v));});}else{parts.push(label+' '+fn(it.totalPredicted));}dayTotals[di]+=it.totalPredicted;if(it.adCost)dayCosts[di]+=it.adCost;});row.push(parts.join(' / '));}
+            }
+            pr.push(row);
+        }
+        pr.push(['합계'].concat(dayTotals.map(function(v){return v||'-';})));
+        var hasAnyCost=activeScheds.some(function(s){return s.adCost>0;});
+        if(hasAnyCost)pr.push(['광고비(만원)'].concat(dayCosts.map(function(v){return v?v:'-';})));
+        pr.push([]);
+    }
+    XLSX.utils.book_append_sheet(wb,applyNumFormat(XLSX.utils.aoa_to_sheet(pr)),'차주 매체별 예상');
+
+    // Sheet 2: 계열별 예상 유입
+    if(lastPredData.tierDailyEng){
+        var ti=[['계열별 예상 유입 수량 ('+wl+')'],['계열','비중'].concat(pdl).concat(['합계'])];
+        TIERS.forEach(function(t,i){var vs=lastPredData.tierDailyEng[i];ti.push([t,tierConfig.weights[i]+'%'].concat(vs).concat([vs.reduce(function(a,b){return a+b;},0)]));});
+        ti.push(['영어 합계',''].concat(lastPredData.engEffective).concat([lastPredData.engEffective.reduce(function(a,b){return a+b;},0)]));
+        ti.push([]);ti.push(['제2외국어']);
+        ti.push(['상위',''].concat(lastPredData.secUpperVals).concat([lastPredData.secUpperVals.reduce(function(a,b){return a+b;},0)]));
+        ti.push(['하위',''].concat(lastPredData.secLowerVals).concat([lastPredData.secLowerVals.reduce(function(a,b){return a+b;},0)]));
+        ti.push(['제2외 합계',''].concat(lastPredData.secEffective).concat([lastPredData.secEffective.reduce(function(a,b){return a+b;},0)]));
+        XLSX.utils.book_append_sheet(wb,applyNumFormat(XLSX.utils.aoa_to_sheet(ti)),'계열별 예상 유입');
+    }
+
+    // Sheet 3: 등급별 / 계열별 1인 분배 예상
+    if(attendanceData.length&&lastPredData.tierDailyEng){
+        var gi=[['등급별 / 계열별 1인 분배 예상 ('+wl+')']];
+        var wd2=getNextWeekDates();
+        var ys=lastPredData.ys||ysBuildPlan();
+        // 등급별 영어 (학습 규칙 기반 — 주간 예상표와 같은 값)
+        YS_GRADES.forEach(function(g){
+            var staffPD=ys.st.n[g];
+            gi.push([]);gi.push([g+'등급']);
+            gi.push(['계열'].concat(pdl.map(function(l,i){return l.replace(/\)$/,', '+staffPD[i]+'명)');})).concat(['합계']));
+            var grpTotal=WEEK_ORDER.map(function(){return 0;});
+            [0,1,2,3,4,5].filter(function(t){return YS_ELIG.wk[g].indexOf(t)>=0||YS_ELIG.hol[g].indexOf(t)>=0;}).forEach(function(tidx){
+                var ppVals=ys.pp[g][tidx].slice();ppVals.forEach(function(v,di){grpTotal[di]+=v;});
+                gi.push([TIERS[tidx]].concat(ppVals).concat([ysSum(ppVals)]));
+            });
+            gi.push(['합계'].concat(grpTotal).concat([ysSum(grpTotal)]));
+        });
+        // 제2외국어
+        var secStaff=ys.st.n['제2외국어'];
+        gi.push([]);gi.push(['제2외국어']);
+        gi.push(['구분'].concat(pdl.map(function(l,i){return l.replace(/\)$/,', '+secStaff[i]+'명)');})).concat(['합계']));
+        [['상위 (0~2계열)',ys.sec.up],['하위 (3~5계열)',ys.sec.low]].forEach(function(x){gi.push([x[0]].concat(x[1]).concat([ysSum(x[1])]));});
+        var secPPT=WEEK_ORDER.map(function(_,di){return ys.sec.up[di]+ys.sec.low[di];});
+        gi.push(['합계'].concat(secPPT).concat([secPPT.reduce(function(a,b){return a+b;},0)]));
+        // 톡이즈
+        var talkStaff=wd2.map(function(ds){return getWorkingStaffForDate(ds,'톡이즈')||0;});
+        var talkEff=lastPredData.talkEffective||WEEK_ORDER.map(function(){return 0;});
+        gi.push([]);gi.push(['톡이즈']);
+        gi.push(['구분'].concat(pdl.map(function(l,i){return l.replace(/\)$/,', '+talkStaff[i]+'명)');})).concat(['합계']));
+        var talkPP=WEEK_ORDER.map(function(_,di){return(talkStaff[di]&&talkStaff[di]>0)?Math.round(talkEff[di]/talkStaff[di]):0;});
+        gi.push(['톡이즈 1인'].concat(talkPP).concat([talkPP.reduce(function(a,b){return a+b;},0)]));
+        XLSX.utils.book_append_sheet(wb,applyNumFormat(XLSX.utils.aoa_to_sheet(gi)),'등급별 1인 분배');
+    }
+
+    // Sheet 4: 최근 한주간 패키지별 매체별 DB 유입 (유입분석 탭과 동일)
+    var pmSheet=buildPackageMediaWS();
+    if(pmSheet)XLSX.utils.book_append_sheet(wb,pmSheet.ws,'패키지별 매체별 DB 유입');
+
+    XLSX.writeFile(wb,'DB_차주예상_'+formatDate(new Date())+'.xlsx');
+}
+async function downloadYesangExcel(){
+    try{
+        if(!allData.length){alert('DB 데이터가 없습니다');return;}
+        var P=ysBuildPlan();
+        if(P.st.missing.length&&!confirm('근태파일에 없는 날짜가 있어 인원표 일부가 비어 있습니다: '+P.st.missing.join(', ')+'\n그래도 받을까요?'))return;
+        if(!window.ExcelJS)await wsLoadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+        var res=await fetch('yesang_template.xlsx?v=7');if(!res.ok)throw new Error('양식 파일(yesang_template.xlsx)을 불러오지 못했습니다');
+        var wb=new ExcelJS.Workbook();await wb.xlsx.load(await res.arrayBuffer());
+        var ws=wb.getWorksheet('DB 예상안');
+        var put=function(a,v){ws.getCell(a).value=(v===undefined||v===null||v==='')?null:v;},nz=function(v){return v?v:null;};
+        var DC='BCDEFGH',CEN='BCDEFG',OFFC='PQRSTU',PC=['M','O','Q','S','U','W','Y'],rowsG=YS_GRADES.concat(['제2외국어']);
+        put('B3',ysSerial(P.wd[0]));
+        for(var h=0;h<24;h++)for(var i=0;i<7;i++)put(DC[i]+(5+h),nz(P.tbHour[h]&&P.tbHour[h][i]));
+        // 서식 객체를 여러 칸이 같이 쓰므로 복사한 뒤 색을 바꿈 (안 그러면 같은 서식 칸 전부가 칠해짐)
+        P.secTbCells.forEach(function(x){var c=ws.getCell(DC[x[1]]+(5+x[0]));c.style=Object.assign({},c.style,{fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FF92D050'}}});});
+        if(P.tbSatExtra)ws.getCell('B31').value={formula:'SUM(B5:B21)+'+P.tbSatExtra}; // 지난 금요일 17시 이후 타임보드
+        for(i=0;i<7;i++){var c=DC[i];
+            put(c+'30',P.engAM[i]);put(c+'32',nz(P.spEng[i]));put(c+'33',P.pm['영어'][i]);
+            put(c+'34',P.secAM[i]);put(c+'35',nz(P.secTbAM[i]));put(c+'36',nz(P.secSp[i]));put(c+'37',nz(P.secTbPM[i]));put(c+'38',P.secPM[i]);
+        }
+        [[0,51],[1,60]].forEach(function(x){var tb=P.st.tbl[x[0]];if(!tb)return;rowsG.forEach(function(r,k){tb.c[r].forEach(function(v,ci){put(CEN[ci]+(x[1]+k),nz(v));});});});
+        [75,85,94,103,112].forEach(function(r0,k){var tb=P.st.tbl[k+2];if(!tb)return;rowsG.forEach(function(r,j){tb.c[r].forEach(function(v,ci){put(OFFC[ci]+(r0+j),nz(v));});});});
+        [['영어',84,92],['일본어',108,116],['중국어',120,128],['스페인어',132,140],['프랑스어',144,152]].forEach(function(x){
+            P.media[x[0]].forEach(function(row,mi){row.forEach(function(v,i){put(DC[i]+(x[1]+mi),v);});});
+            P.pm[x[0]].forEach(function(v,i){put(DC[i]+x[2],v);});
+        });
+        put('K5',P.st.K.A);put('K12',P.st.K.B);put('K19',P.st.K.C);put('K26',P.st.K.D);put('K33',P.st.K['제2외국어']);
+        [['A',5],['B',12],['C',19],['D',26]].forEach(function(x){for(var s=0;s<6;s++)PC.forEach(function(c,i){put(c+(x[1]+s),nz(P.pp[x[0]][s][i]));});});
+        PC.forEach(function(c,i){put(c+'33',nz(P.sec.up[i]));put(c+'34',nz(P.sec.low[i]));});
+        P.w.forEach(function(v,s){put('AD'+(4+s),Math.round(v*10000)/10000);});
+        put('AD11',Math.round(P.secW[0]*10000)/10000);put('AD12',Math.round(P.secW[1]*10000)/10000);
+        wb.calcProperties.fullCalcOnLoad=true;
+        var buf=await wb.xlsx.writeBuffer(),mon=new Date(P.wd[2]+'T00:00:00');
+        var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+        a.download=(mon.getMonth()+1)+'월 '+mon.getDate()+'주 계산 - 예상.xlsx';document.body.appendChild(a);a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);
+    }catch(e){console.error(e);alert('예상표 다운로드 실패: '+e.message);}
+}
+function editSchedule(id){
+    var s=schedules.find(function(x){return x.id===id;});if(!s)return;
+    editingScheduleId=id;
+    document.getElementById('schedType').value=s.type;
+    document.getElementById('schedDate').value=s.schedDate||'';
+    populateHourSelector();
+    document.getElementById('schedHour').value=s.hour!==null?s.hour:'';
+    DB_TYPES.forEach(function(dt){document.getElementById('pct_'+dt).value=s.pcts[dt]||0;});
+    document.getElementById('manualDB').value=s.manualDB||'';
+    document.getElementById('adCost').value=s.adCost||0;
+    updatePctTotal();
+    // 버튼 텍스트 변경
+    var btn=document.getElementById('schedAddBtn');
+    btn.textContent='수정';btn.style.background='#e65100';
+    // 취소 버튼 표시
+    document.getElementById('schedCancelBtn').style.display='';
+    // 폼으로 스크롤
+    document.getElementById('schedDate').scrollIntoView({behavior:'smooth',block:'center'});
 }
 function effDow(i){
     return isWeekdayHoliday(i)?('H'+WEEK_ORDER[i]):WEEK_ORDER[i];
@@ -575,6 +934,20 @@ function extractPackage(mc){
     var m=c.match(/naver_(?:tb|sp)_([^_]+)/i);
     if(m)return m[1];
     return c.split('_')[0]||'unknown';
+}
+async function fetchRemoteSyncTs(){
+    try{
+        var r=await fetch('data.json?t='+Date.now(),{headers:{'Range':'bytes=0-199'},cache:'no-store'});
+        if(!r.ok)return null;
+        var txt='';
+        if(r.body&&r.body.getReader){
+            var rd=r.body.getReader(),dec=new TextDecoder();
+            while(txt.length<200){var c=await rd.read();if(c.done)break;txt+=dec.decode(c.value,{stream:true});}
+            try{rd.cancel();}catch(e){}
+        }else txt=(await r.text()).slice(0,200);
+        var m=txt.match(/^\s*\{\s*"ts"\s*:\s*"([^"]*)"/);
+        return m?m[1]:null;
+    }catch(e){return null;}
 }
 function fn(v){return typeof v==='number'&&!isNaN(v)?v.toLocaleString():v;}
 function fnd(v){return(v==null||v===''||v===0)?'-':(typeof v==='number'?v.toLocaleString():v);}
@@ -656,6 +1029,7 @@ function getDailyForecast(periodData,sortedKeys,selectedWk,dow,lang,media){
 }
 function getDailySummary(){var m={};allData.forEach(function(d){if(!m[d.dateStr]){m[d.dateStr]={date:d.inflowDate,dateStr:d.dateStr,total:0};DB_TYPES.forEach(function(t){m[d.dateStr][t]=0;});m[d.dateStr]['타임보드']=0;m[d.dateStr]['스페셜']=0;}var r=m[d.dateStr];if(d.isTimeboard)r['타임보드']++;else if(d.isSpecial)r['스페셜']++;else r[d.dbType]++;r.total++;});return Object.values(m).sort(function(a,b){return a.date-b.date;});}
 function getDowLangMediaByWeek(){return _aggMemoGet('dlmw',_raw_getDowLangMediaByWeek,true);}
+function getGHToken(){return localStorage.getItem('gh_token')||'';}
 function getGlobalDOWDateCounts(){return _aggMemoGet('gdc',_raw_getGlobalDOWDateCounts);}
 function getLastInflowDateStr(){return _aggMemoGet('lastDs',function(){var mx='';for(var i=0;i<allData.length;i++){var s=allData[i].dateStr;if(s&&s>mx&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s))mx=s;}return mx;});}
 function getMediaDOWTable(f){return _aggMemoGet('mdt|'+f,function(){return _raw_getMediaDOWTable(f);});}
@@ -772,6 +1146,16 @@ function getRecentWeekRange(){
     var startDate=new Date(lastDate);startDate.setDate(startDate.getDate()-6);
     return{start:startDate,end:lastDate,startStr:formatDate(startDate),endStr:formatDate(lastDate)};
 }
+async function getRemoteSyncTs(){
+    var ts=await fetchRemoteSyncTs();
+    if(ts!==null)return ts;
+    var resp=await fetch('data.json?t='+Date.now());
+    if(!resp.ok)return null;
+    var raw=await resp.json();
+    if(raw.ts)return raw.ts;
+    var pl=raw.z?JSON.parse(await gzipDecompress(raw.z)):raw;
+    return pl.lastSyncTime||'';
+}
 function getScheduleDistDate(s){if(!s.schedDate)return null;if(s.hour!==null&&s.hour>=DIST_CUTOFF_HOUR){var d=new Date(s.schedDate+'T00:00:00');d.setDate(d.getDate()+1);return formatDate(d);}return s.schedDate;}
 function getScheduleOrigWeekIdx(s){var wd=getNextWeekDates();return s.schedDate?wd.indexOf(s.schedDate):-1;}
 function getScheduleWeekIdx(s){var wd=getNextWeekDates();var dd=getScheduleDistDate(s);return dd?wd.indexOf(dd):-1;}
@@ -780,10 +1164,73 @@ function getSmartMediaDOWTableByPeriod(f,p){return wkOverride(_aggMemoGet('smdtp
 function getSmartMediaDOWTableByPeriodForGroup(dts,p){var r={};MEDIA_TYPES.forEach(function(m){r[m]={};WEEK_ORDER.forEach(function(d){r[m][d]=0;});[1,2,3,4,5].forEach(function(d){r[m]['H'+d]=0;});});dts.forEach(function(dt){var t=getSmartMediaDOWTableByPeriod(dt,p);MEDIA_TYPES.forEach(function(m){WEEK_ORDER.forEach(function(d){r[m][d]+=t[m][d];});[1,2,3,4,5].forEach(function(d){r[m]['H'+d]+=t[m]['H'+d];});});});return r;}
 function getSmartMediaDOWTableForGroup(dts){var r={};MEDIA_TYPES.forEach(function(m){r[m]={};WEEK_ORDER.forEach(function(d){r[m][d]=0;});[1,2,3,4,5].forEach(function(d){r[m]['H'+d]=0;});});dts.forEach(function(dt){var t=getSmartMediaDOWTable(dt);MEDIA_TYPES.forEach(function(m){WEEK_ORDER.forEach(function(d){r[m][d]+=t[m][d];});[1,2,3,4,5].forEach(function(d){r[m]['H'+d]+=t[m]['H'+d];});});});return r;}
 function getSpecialTimeAverage(type){var fn=type==='timeboard'?function(d){return d.isTimeboard;}:function(d){return d.isSpecial;};var overlap=getOverlapDateHours(type);var hm={},dh={},perDate={};allData.filter(fn).forEach(function(d){var k=d.broadcastHour!==null?d.broadcastHour:'unknown';if(isOverlap(overlap,d.dateStr,k))return;if(!hm[k]){hm[k]=0;dh[k]={};perDate[k]={};}hm[k]++;dh[k][d.dateStr]=true;if(!perDate[k][d.dateStr])perDate[k][d.dateStr]=0;perDate[k][d.dateStr]++;});var r={};Object.keys(hm).forEach(function(k){var dates=Object.keys(dh[k]);var validDates=dates.filter(function(ds){return perDate[k][ds]>3;});if(!validDates.length)validDates=dates;var validSum=validDates.reduce(function(s,ds){return s+perDate[k][ds];},0);r[k]=Math.round(validSum/validDates.length);});return r;}
+function getSpecialTimeAvgByTypeByDayType(type,isWeekend){
+    var fn=type==='timeboard'?function(d){return d.isTimeboard;}:function(d){return d.isSpecial;};
+    var overlap=getOverlapDateHours(type);
+    // DB유형별로 시간대×날짜별 건수 수집
+    var countByTypeHourDate={};
+    DB_TYPES.forEach(function(dt){countByTypeHourDate[dt]={};});
+    var totalByHourDate={};
+    allData.filter(fn).forEach(function(d){
+        if(isWeekendOrHoliday(d.dateStr)!==isWeekend)return;
+        var k=d.broadcastHour!==null?d.broadcastHour:'unknown';
+        if(isOverlap(overlap,d.dateStr,k))return;
+        if(!totalByHourDate[k])totalByHourDate[k]={};
+        if(!totalByHourDate[k][d.dateStr])totalByHourDate[k][d.dateStr]=0;
+        totalByHourDate[k][d.dateStr]++;
+        var dt=d.dbType;
+        if(!countByTypeHourDate[dt])countByTypeHourDate[dt]={};
+        if(!countByTypeHourDate[dt][k])countByTypeHourDate[dt][k]={};
+        if(!countByTypeHourDate[dt][k][d.dateStr])countByTypeHourDate[dt][k][d.dateStr]=0;
+        countByTypeHourDate[dt][k][d.dateStr]++;
+    });
+    // 시간대별 유효 날짜 판별 (전체 기준 3건 초과)
+    var validDates={};
+    Object.keys(totalByHourDate).forEach(function(k){
+        var allDates=Object.keys(totalByHourDate[k]);
+        var wd=allDates.filter(function(ds){return totalByHourDate[k][ds]>3;});
+        if(!wd.length)wd=allDates.filter(function(ds){return totalByHourDate[k][ds]>0;});
+        validDates[k]=wd;
+    });
+    // 시간대별 DB유형별 독립 평균 계산
+    var r={};
+    Object.keys(totalByHourDate).forEach(function(k){
+        var vd=validDates[k];
+        if(!vd||!vd.length){r[k]={total:0};DB_TYPES.forEach(function(t){r[k][t]=0;});return;}
+        var totalSum=vd.reduce(function(s,ds){return s+totalByHourDate[k][ds];},0);
+        r[k]={total:Math.round(totalSum/vd.length)};
+        DB_TYPES.forEach(function(dt){
+            var hd=countByTypeHourDate[dt][k];
+            if(!hd){r[k][dt]=0;return;}
+            // 해당 유형이 실제 집행된 날만 분모로 사용
+            var dtDates=vd.filter(function(ds){return hd[ds]>0;});
+            if(!dtDates.length){r[k][dt]=0;return;}
+            var dtSum=dtDates.reduce(function(s,ds){return s+hd[ds];},0);
+            r[k][dt]=Math.round(dtSum/dtDates.length);
+        });
+    });
+    return r;
+}
 function getWeekStart(ds){var d=new Date(ds+'T00:00:00'),dw=d.getDay(),df=(dw===6)?0:(dw+1);var s=new Date(d);s.setDate(d.getDate()-df);return formatDate(s);}
 function getWorkingSecStaffForDate(ds){return getWorkingStaffForDate(ds,'제2외국어');}
 function getWorkingStaffByGroupForDate(ds,grp){return _countStaffOnDate(ds,function(p){return classifyStaffGroup(p)===grp&&classifyStaffDB(p)==='영어';});}
 function getWorkingStaffForDate(ds,cat){return _countStaffOnDate(ds,function(p){return classifyStaffDB(p)===cat;});}
+async function gzipCompress(str){
+    var enc=new TextEncoder();
+    var stream=new Blob([enc.encode(str)]).stream().pipeThrough(new CompressionStream('gzip'));
+    var buf=await new Response(stream).arrayBuffer();
+    var bytes=new Uint8Array(buf);
+    // 바이트 단위 문자열 연결 대신 32KB 단위로 변환 (수 MB에서 훨씬 빠름)
+    var parts=[];for(var i=0;i<bytes.length;i+=0x8000)parts.push(String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)));
+    return btoa(parts.join(''));
+}
+async function gzipDecompress(b64){
+    var binary=atob(b64);
+    var bytes=new Uint8Array(binary.length);
+    for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    var stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).text();
+}
 function hasAnyAdjust(){
     for(var i=0;i<ADJUST_CATS.length;i++){
         var a=manualAdjust[ADJUST_CATS[i]];
@@ -793,14 +1240,24 @@ function hasAnyAdjust(){
 }
 function hasGroupAdjust(dts){return dts.some(function(dt){var a=manualAdjust[dt];return a&&(a.level!==0||(Number(a.offset)||0)!==0);});}
 function hasTableData(td){return MEDIA_TYPES.some(function(m){return WEEK_ORDER.some(function(d){return td[m][d]>0;});});}
+function idbPut(key,val){if(env.onPut)env.onPut(key,val);return Promise.resolve();}
+function invalidateAgg(){aggDirty=true;_aggMemo={};}
+function invalidateWeekCache(){_nwrCache=null;_nwdCache=null;_nwCacheKey='';}
 function isOverlap(overlap,dateStr,hr){return overlap[dateStr+'|'+hr];}
 function isPredHoliday(i){
     var wd=getNextWeekDates();
     return !!(wd&&wd[i]&&KR_HOLI_SET.has(wd[i]));
 }
+function isSpecialMedia(mc){return mc&&mc.toLowerCase().includes('naver_sp');}
 function isTimeboard(mc){return mc&&mc.toLowerCase().includes('naver_tb');}
 function isWeekdayHoliday(i){
     return i>=2&&i<=6&&isPredHoliday(i);
+}
+function isWeekendOrHoliday(dateStr){
+    var d=new Date(dateStr+'T00:00:00');
+    var dow=d.getDay();
+    if(dow===0||dow===6)return true;
+    return KR_HOLI_SET.has(dateStr);
 }
 function isWorkDay(i){
     if(isWeekdayHoliday(i)){
@@ -810,7 +1267,47 @@ function isWorkDay(i){
     return !!workingDayToggle[i];
 }
 function isWorkingStatus(v){if(v===null||v===undefined)return false;var s=String(v).trim();if(s===''||s==='-')return false;if(/^(연|휴|공|병|경|무|파견|교육|출장)/.test(s))return false;return true;}
+async function loadFromJSON(){if(env.onPull)await env.onPull();return false;}
+function makeSchedule(p){
+    var type=p.type,schedDate=p.schedDate,hour=p.hour,pcts=p.pcts,manualDB=p.manualDB;
+    var day=new Date(schedDate+'T00:00:00').getDay();
+    var weekend=isWeekendOrHoliday(schedDate);
+    var dayTypeLabel=weekend?'주말':'평일';
+    var isManual=manualDB>0;
+    var bd={},tp=0;
+    if(isManual){
+        // 수동 입력: 입력한 총 DB수를 비중대로 분배
+        DB_TYPES.forEach(function(dt){
+            var pct=pcts[dt]||0;
+            bd[dt]=pct>0?round5(manualDB*pct/100):0;
+            tp+=bd[dt];
+        });
+    }else{
+        // 자동 계산: allData 평균 기반
+        var avg=getSpecialTimeAvgByTypeByDayType(type,weekend);
+        var hk=hour!==null?hour:'unknown',hd=avg[hk]||{};
+        // 해당 시간대에 데이터가 없으면 전체 시간대 평균으로 폴백
+        if(!hd.total&&Object.keys(avg).length>0){
+            var sumTotal=0,sumByType={},cnt=0;
+            DB_TYPES.forEach(function(t){sumByType[t]=0;});
+            Object.keys(avg).forEach(function(ak){
+                if(avg[ak].total>0){sumTotal+=avg[ak].total;cnt++;DB_TYPES.forEach(function(t){sumByType[t]+=avg[ak][t]||0;});}
+            });
+            if(cnt>0){hd={total:Math.round(sumTotal/cnt)};DB_TYPES.forEach(function(t){hd[t]=Math.round(sumByType[t]/cnt);});}
+        }
+        DB_TYPES.forEach(function(dt){
+            var dtAvg=hd[dt]||0;
+            var pct=pcts[dt]||0;
+            if(pct>0&&dtAvg>0){bd[dt]=round5(dtAvg*pct/100);}
+            else if(pct>0){bd[dt]=round5((hd.total||0)*pct/100);}
+            else{bd[dt]=0;}
+            tp+=bd[dt];
+        });
+    }
+    return{type:type,day:day,hour:hour,schedDate:schedDate,pcts:pcts,totalPredicted:tp,breakdown:bd,dayType:dayTypeLabel,adCost:p.adCost||0,manualDB:isManual?manualDB:0};
+}
 function makeTH(firstCol,labels){return'<thead><tr><th>'+firstCol+'</th>'+labels.map(function(l){return'<th class="num">'+l+'</th>';}).join('')+'<th class="num">합계</th></tr></thead>';}
+function markDirty(){}
 function offDispFactor(i){
     if(!isWorkDay(i)&&!isWeekdayHoliday(i)){
         var consecutive=(i>0&&!isWorkDay(i-1))||(i<6&&!isWorkDay(i+1));
@@ -818,8 +1315,40 @@ function offDispFactor(i){
     }
     return 1;
 }
+function populateHourSelector(){var s=document.getElementById('schedHour');var hs=[];for(var h=0;h<=23;h++)hs.push(h);s.innerHTML=hs.map(function(h){return'<option value="'+h+'">'+formatHour(h)+'</option>';}).join('');}
+function predCutoffHTML(){
+    var modeBar='';
+    if(isLoggedIn&&allDataFull.length){
+        var tb=function(v,l){var on=predMode===v;return'<button onclick="setPredMode(\''+v+'\')" style="padding:4px 12px;border:1px solid #1a237e;background:'+(on?'#1a237e':'#fff')+';color:'+(on?'#fff':'#1a237e')+';cursor:pointer;font-size:0.78rem;font-weight:600;'+(v==='next'?'border-radius:6px 0 0 6px;':'border-radius:0 6px 6px 0;border-left:none;')+'">'+l+'</button>';};
+        modeBar='<div style="margin-top:8px;display:flex;align-items:center;gap:0;">'+tb('next','차주 예상')+tb('week','이번 주 일일 보정')+'</div>';
+    }
+    if(predMode==='week')return modeBar+wkPanelHTML();
+    return modeBar+predCutoffSelHTML();
+}
+function predCutoffSelHTML(){
+    if(!isLoggedIn||!allDataFull.length)return predCutoff?' <span style="display:inline-block;background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:10px;font-size:0.72rem;font-weight:600;">'+predDsLabel(predCutoff)+'까지 데이터 기준</span>':'';
+    var ds={};allDataFull.forEach(function(d){ds[d.dateStr]=1;});
+    var dates=Object.keys(ds).sort().reverse().slice(0,42),last=dates[0];
+    var wk=function(x){var w=predWeekOf(x);return'차주 '+predMD(w.start)+'~'+predMD(w.end);};
+    var opt='<option value=""'+(predCutoff?'':' selected')+'>자동 — 최신 '+predDsLabel(last)+'까지 ('+wk(last)+')</option>';
+    dates.forEach(function(x){opt+='<option value="'+x+'"'+(predCutoff===x?' selected':'')+'>'+predDsLabel(x)+'까지 ('+wk(x)+')</option>';});
+    var h='<div style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.8rem;"><b style="color:#1a237e;">예상 기준 마지막 일자</b><select onchange="setPredCutoff(this.value)" style="padding:4px 6px;border:1px solid #c5cae9;border-radius:6px;font-size:0.8rem;">'+opt+'</select>';
+    if(predCutoff){
+        var skip=dates.filter(function(x){return x>predCutoff;}).length;
+        h+='<span style="background:#fff3e0;color:#e65100;padding:3px 10px;border-radius:10px;font-weight:600;">기준일 고정 중 — '+predDsLabel(predCutoff)+' 이후 '+skip+'일치 데이터는 예상에서 제외 (공유 화면도 같은 기준)</span><button onclick="setPredCutoff(\'\')" style="padding:3px 10px;border:1px solid #e65100;background:#fff;color:#e65100;border-radius:6px;cursor:pointer;font-size:0.76rem;">자동으로</button>';
+    }
+    var anc=predWeekAnchor();
+    h+='<label style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;" title="그날 저녁 유입은 다음 날 DB수 파일에 들어오기 때문에 마지막 날은 하루가 덜 찬 상태입니다. 켜면 그날을 평균에서 빼고, 차주 날짜는 그대로 둡니다"><input type="checkbox" '+(predDropLast?'checked':'')+' onchange="setPredDropLast(this.checked)"> 마지막 날'+(anc?'('+predDsLabel(anc)+')':'')+' 빼고 계산</label>';
+    if(!predCutoff)h+='<span style="color:#888;">이번 주 예상을 고칠 때는 위 [이번 주 일일 보정]을 쓰세요</span>';
+    return h+'</div>';
+}
+function predDayBefore(ds){var d=new Date(ds+'T00:00:00');d.setDate(d.getDate()-1);return formatDate(d);}
+function predDsLabel(ds){var d=new Date(ds+'T00:00:00');return(d.getMonth()+1)+'/'+d.getDate()+'('+DAY_NAMES[d.getDay()]+')';}
+function predEffCutoff(){if(predMode==='week')return wkYesterday();if(predDropLast){var a=predWeekAnchor();return a?predDayBefore(a):predCutoff;}return predCutoff;}
 function predFullLastDs(){var mx='';for(var i=0;i<allDataFull.length;i++){var s=allDataFull[i].dateStr;if(s>mx)mx=s;}return mx;}
+function predMD(d){return(d.getMonth()+1)+'/'+d.getDate();}
 function predWeekAnchor(){var L=predFullLastDs();return predCutoff&&predCutoff<L?predCutoff:L;}
+function predWeekOf(ds){var a=new Date(ds+'T00:00:00');a.setDate(a.getDate()+1);a.setDate(a.getDate()+(6-a.getDay()+7)%7);var e=new Date(a);e.setDate(a.getDate()+6);return{start:a,end:e};}
 function recBatchHoli(d){return d.batchDayOfWeek>=1&&d.batchDayOfWeek<=5&&KR_HOLI_SET.has(d.batchDate);}
 function recInflowHoli(d){return d.dayOfWeek>=1&&d.dayOfWeek<=5&&KR_HOLI_SET.has(d.dateStr);}
 function refreshPredictions(){
@@ -833,8 +1362,36 @@ function removeOutliers(arr){
     var filtered=arr.filter(function(v){return v>=median*0.5;});
     return filtered.length>=2?filtered:arr;
 }
+function removeSchedule(id){if(editingScheduleId===id)cancelEdit();schedules=schedules.filter(function(s){return s.id!==id;});saveSchedules();updateScheduleUI();refreshPredictions();}
 function renderChart(id,type,data,extra,localPlugins){if(charts[id])charts[id].destroy();var el=document.getElementById(id);if(!el)return;var opts={responsive:true,maintainAspectRatio:true,plugins:{legend:{position:type==='doughnut'?'right':'top',labels:{font:{size:11}}}}};if(extra)Object.keys(extra).forEach(function(k){if(k==='plugins'){Object.keys(extra.plugins).forEach(function(pk){opts.plugins[pk]=extra.plugins[pk];});}else{opts[k]=extra[k];}});var cfg={type:type,data:data,options:opts};if(localPlugins)cfg.plugins=localPlugins;charts[id]=new Chart(el.getContext('2d'),cfg);}
 function renderDiffCell(v){var cls=v>=0?'diff-positive':'diff-negative';return'<td class="'+cls+'">'+(v>=0?'+':'')+fn(v)+'</td>';}
+function renderManualAdjustUI(){
+    var host=document.getElementById('manualAdjustRows');
+    if(!host)return;
+    var SEC_SUB={'일본어':1,'중국어':1,'스페인어':1,'프랑스어':1};
+    var h='';
+    ADJUST_CATS.forEach(function(cat){
+        if(cat==='일본어')h+='<div style="font-size:0.78rem;color:#0d9488;font-weight:600;padding:6px 4px 2px;">제2외국어 (언어별 설정)</div>';
+        var adj=manualAdjust[cat]||{level:0,offset:0};
+        var catColor=COLORS[cat]||'#333';
+        var indent=SEC_SUB[cat]?'margin-left:18px;':'';
+        h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:8px;flex-wrap:wrap;background:#fafafa;'+indent+'">';
+        h+='<span style="font-weight:600;min-width:72px;color:'+catColor+';font-size:0.9rem;">'+cat+'</span>';
+        h+='<div style="display:flex;gap:4px;flex-wrap:wrap;">';
+        ADJUST_LEVELS.forEach(function(L){
+            var active=(adj.level===L.v);
+            h+='<button onclick="setAdjustLevel(\''+cat+'\','+L.v+')" style="padding:6px 10px;border:1px solid '+(active?L.color:'#ddd')+';background:'+(active?L.color:'#fff')+';color:'+(active?'#fff':'#666')+';border-radius:6px;font-size:0.78rem;cursor:pointer;font-weight:'+(active?'600':'400')+';white-space:nowrap;">'+L.label+' <span style="font-size:0.7rem;opacity:0.85;">'+L.pct+'</span></button>';
+        });
+        h+='</div>';
+        h+='<div style="display:flex;align-items:center;gap:6px;margin-left:auto;">';
+        h+='<span style="font-size:0.8rem;color:#666;">주 총량 오프셋</span>';
+        h+='<input type="number" value="'+(adj.offset||0)+'" step="1" onchange="setAdjustOffset(\''+cat+'\',this.value)" style="width:80px;padding:5px 7px;border:1px solid #ddd;border-radius:6px;font-size:0.85rem;text-align:right;">';
+        h+='<span style="font-size:0.8rem;color:#666;">개</span>';
+        h+='</div>';
+        h+='</div>';
+    });
+    host.innerHTML=h;
+}
 function renderShareCharts(){
     if(!lastPredData.regularData)return;
     var rd=lastPredData.regularData,pdl=getPredDateLabels();
@@ -896,10 +1453,201 @@ function renderShareCharts(){
         if(tmData.length)renderChart('shareTalkizPieChart','doughnut',{labels:tmLabels,datasets:[{data:tmData,backgroundColor:tmColors}]},pieOpts,piePlugins);
     }
 }
+function renderTierConfigUI(){
+    var wc=document.getElementById('tierWeightInputs');
+    wc.innerHTML=TIERS.map(function(t,i){return'<div class="tier-input"><label>'+t+'</label><input type="number" id="tw_'+i+'" value="'+tierConfig.weights[i]+'" step="0.01" onchange="saveTierConfig()"></div>';}).join('');
+    document.getElementById('secBasisUpper').value=tierConfig.secUpper;
+    document.getElementById('secBasisLower').value=tierConfig.secLower;
+    document.getElementById('secWeightUpper').value=tierConfig.secWeightUpper;
+    document.getElementById('secWeightLower').value=tierConfig.secWeightLower;
+    ysRenderLearnBox();
+    var gc=document.getElementById('groupConfigDisplay');
+    if(gc)gc.innerHTML=Object.keys(tierConfig.groups).map(function(g){var cfg=tierConfig.groups[g];if(g==='D'){return'<div class="group-card"><h4>D등급</h4><div style="font-size:0.78rem;color:#666;line-height:1.5;padding:6px 2px;">계열 기준 설정 불필요<br><strong style="color:#1a237e;">계열별 C등급의 70%</strong><br>자동 적용</div></div>';}return'<div class="group-card"><h4>'+g+'등급</h4>'+TIERS.map(function(tName,t){var idx=(cfg.tiers||[]).indexOf(t);var val=idx>=0?(cfg.basis[idx]||0):0;return'<div class="tier-row"><span>'+tName+'</span><input type="number" id="gb_'+g+'_'+t+'" value="'+val+'" min="0" style="width:45px;padding:2px;border:1px solid #ddd;border-radius:3px;text-align:center;" onchange="saveTierConfig()"></div>';}).join('')+'</div>';}).join('');
+}
+function resetManualAdjust(){
+    manualAdjust={'영어':{level:0,offset:0},'일본어':{level:0,offset:0},'중국어':{level:0,offset:0},'스페인어':{level:0,offset:0},'프랑스어':{level:0,offset:0},'톡이즈':{level:0,offset:0}};
+    saveManualAdjust();
+    updatePrediction();
+}
 function round5(v){return Math.round(v/5)*5;}
+function saveHolidayClosed(){markDirty();idbPut('holidayClosed',holidayClosed);}
+function saveManualAdjust(){markDirty();idbPut('manualAdjust',manualAdjust);}
+function saveSchedules(){markDirty();idbPut('schedules',schedules);}
+function saveTierConfig(){
+    tierConfig.weights=TIERS.map(function(_,i){return parseFloat(document.getElementById('tw_'+i).value)||0;});
+    tierConfig.secUpper=parseInt(document.getElementById('secBasisUpper').value)||0;
+    tierConfig.secLower=parseInt(document.getElementById('secBasisLower').value)||0;
+    tierConfig.secWeightUpper=parseFloat(document.getElementById('secWeightUpper').value)||0;
+    tierConfig.secWeightLower=parseFloat(document.getElementById('secWeightLower').value)||0;
+    Object.keys(tierConfig.groups).forEach(function(g){
+        tierConfig.groups[g].tiers=[0,1,2,3,4,5];
+        tierConfig.groups[g].basis=[0,1,2,3,4,5].map(function(t){
+            var el=document.getElementById('gb_'+g+'_'+t);
+            return el?parseInt(el.value)||0:0;
+        });
+    });
+    markDirty();
+    idbPut('tierConfig',tierConfig);
+}
+async function saveToGitHub(auto){
+    if(!allDataFull.length){if(!auto)alert('저장할 데이터가 없습니다.');return;}
+    var token=getGHToken();
+    if(!token){
+        if(auto)return;
+        token=prompt('GitHub Personal Access Token을 입력하세요.\n(최초 1회만 입력하면 저장됩니다)\n\n생성: GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → repo 권한 체크');
+        if(!token)return;
+        setGHToken(token);
+    }
+    var btn=document.getElementById('btnSaveServer');
+    if(btn){btn.textContent='확인 중...';btn.disabled=true;}
+    // Pull-before-push: 원격이 더 최신이면 충돌 가능
+    try{
+        var remoteTs=await getRemoteSyncTs();
+        if(remoteTs!==null){
+            var localTs=localStorage.getItem('lastSyncTime')||'';
+            if(remoteTs&&localTs&&remoteTs>localTs){
+                if(auto){
+                    console.warn('auto-sync 스킵: 원격이 더 최신 (remote '+remoteTs+' > local '+localTs+')');
+                    if(btn){btn.textContent='동기화';btn.disabled=false;updateDirtyBadge();}
+                    return;
+                }
+                if(localDirty){
+                    var choice=confirm('원격에 더 최신 버전이 있습니다 ('+remoteTs+').\n\n[확인] 내 로컬 변경을 업로드 (원격 덮어쓰기)\n[취소] 원격을 다운로드 (내 변경 삭제)');
+                    if(!choice){
+                        await loadFromJSON();
+                        try{updateAll();updateModalUI();}catch(e){}
+                        if(btn){btn.textContent='동기화';btn.disabled=false;updateDirtyBadge();}
+                        return;
+                    }
+                }else{
+                    await loadFromJSON();
+                    try{updateAll();updateModalUI();}catch(e){}
+                    if(btn){btn.textContent='동기화';btn.disabled=false;updateDirtyBadge();}
+                    return;
+                }
+            }
+        }
+    }catch(e){console.error('pull-before-push check 실패:',e);}
+    if(btn){btn.textContent='저장 중...';}
+    async function _doPush(){
+        var now=new Date();
+        var syncTs=now.getFullYear()+'.'+(now.getMonth()+1).toString().padStart(2,'0')+'.'+now.getDate().toString().padStart(2,'0')+' '+now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
+        var payload=JSON.stringify({dbData:allDataFull.map(slimRecord),predCutoff:predCutoff,predMode:predMode,weekAdj:weekAdj,predDropLast:predDropLast,dbFiles:uploadedFiles,schedules:schedules,attendanceData:attendanceData,attendanceFiles:attendanceFiles,attendanceMonth:attendanceMonth,actualInflowData:actualInflowData,actualInflowFiles:actualInflowFiles,manualAdjust:manualAdjust,wsManagers:wsManagers,wsOverrides:wsOverrides,wsCenters:wsCenters,wsHoliExtra:wsHoliExtra,wsRoster:wsRoster,wsMgrDir:wsMgrDir,wsAttArchive:wsAttArchive,wsHist:wsHist,yesangLearn:yesangLearn,lastSyncTime:syncTs});
+        var compressed=await gzipCompress(payload);
+        // ts를 맨 앞에 둬야 fetchRemoteSyncTs가 앞 200바이트만으로 시각을 읽을 수 있다 (구버전 클라이언트는 z만 읽으므로 호환)
+        var wrapper=JSON.stringify({ts:syncTs,z:compressed});
+        var content=btoa(unescape(encodeURIComponent(wrapper)));
+        async function getSha(){
+            try{
+                var r=await fetch('https://api.github.com/repos/'+GH_OWNER+'/'+GH_REPO+'/contents/'+GH_PATH+'?t='+Date.now(),{headers:{'Authorization':'token '+token}});
+                if(r.ok){var j=await r.json();return j.sha||'';}
+            }catch(e){}
+            return'';
+        }
+        async function putOnce(sha){
+            var body={message:'data: '+new Date().toLocaleString('ko-KR'),content:content};
+            if(sha)body.sha=sha;
+            return fetch('https://api.github.com/repos/'+GH_OWNER+'/'+GH_REPO+'/contents/'+GH_PATH,{
+                method:'PUT',
+                headers:{'Authorization':'token '+token,'Content-Type':'application/json'},
+                body:JSON.stringify(body)
+            });
+        }
+        var sha=await getSha();
+        var resp=await putOnce(sha);
+        // 409 (sha 불일치): 다른 브라우저가 push 함 → 한번만 재시도
+        if(resp.status===409){
+            var sha2=await getSha();
+            if(sha2&&sha2!==sha)resp=await putOnce(sha2);
+        }
+        return{resp:resp,syncTs:syncTs};
+    }
+    try{
+        var result=await _doPush();
+        var resp=result.resp;
+        if(resp.ok){
+            updateLastSyncTime(result.syncTs);
+            clearDirty();
+            if(btn){btn.textContent='완료';btn.disabled=true;setTimeout(function(){btn.textContent='동기화';btn.disabled=false;updateDirtyBadge();},2000);}
+            return;
+        }else{
+            var err={};try{err=await resp.json();}catch(e){}
+            if(resp.status===401){setGHToken('');if(!auto)alert('토큰이 유효하지 않습니다. 다시 시도해주세요.');}
+            else if(!auto)alert('저장 실패: '+(err.message||resp.status));
+            else console.warn('auto-sync 저장 실패:',resp.status,err.message);
+        }
+    }catch(e){if(!auto)alert('저장 오류: '+e.message);else console.warn('auto-sync 오류:',e.message);}
+    if(btn){btn.textContent='동기화';btn.disabled=false;updateDirtyBadge();}
+}
+function saveWorkingDays(){markDirty();idbPut('workingDays',workingDayToggle);}
+function setAdjustLevel(cat,v){
+    manualAdjust[cat]=manualAdjust[cat]||{level:0,offset:0};
+    manualAdjust[cat].level=v;
+    saveManualAdjust();
+    updatePrediction();
+}
+function setAdjustOffset(cat,v){
+    manualAdjust[cat]=manualAdjust[cat]||{level:0,offset:0};
+    manualAdjust[cat].offset=parseInt(v,10)||0;
+    saveManualAdjust();
+    updatePrediction();
+}
+function setGHToken(t){localStorage.setItem('gh_token',t);}
+function setPredCutoff(v){
+    predCutoff=v||'';markDirty();idbPut('predCutoff',predCutoff);
+    applyPredCutoff();updateAll();try{updateScheduleUI();}catch(e){}
+}
+function setPredDropLast(on){
+    predDropLast=!!on;markDirty();idbPut('predDropLast',predDropLast);
+    applyPredCutoff();updateAll();try{updateScheduleUI();}catch(e){}
+}
+function setPredMode(m){
+    predMode=m==='week'?'week':'next';markDirty();idbPut('predMode',predMode);
+    applyPredCutoff();updateAll();try{updateScheduleUI();}catch(e){}
+}
+function slimRecord(d){return{ds:d.dateStr,dw:d.dayOfWeek,mc:d.mediaCode,m:d.media,dt:d.dbType,tb:d.isTimeboard,sp:d.isSpecial,bh:d.broadcastHour,ck:d.customerKey,bd:d.batchDate,bp:d.batchPeriod,bw:d.batchDayOfWeek,fn:d.fileName||'',ag:d.age!==undefined&&d.age!==null?String(d.age):''};}
 function smartMediaDOW(dts){var arr=typeof dts==='string'?[dts]:dts;return arr.length===1?getSmartMediaDOWTable(arr[0]):getSmartMediaDOWTableForGroup(arr);}
 function smartMediaDOWByPeriod(dts,p){var arr=typeof dts==='string'?[dts]:dts;return arr.length===1?getSmartMediaDOWTableByPeriod(arr[0],p):getSmartMediaDOWTableByPeriodForGroup(arr,p);}
 function smartPredict(wv){wv=removeOutliers(wv);if(!wv.length)return 0;if(wv.length===1)return round5(wv[0]);var n=wv.length,a=0.35,ew=wv[0];for(var i=1;i<n;i++)ew=a*wv[i]+(1-a)*ew;var sx=0,sy=0,sxy=0,sx2=0;for(var i=0;i<n;i++){sx+=i;sy+=wv[i];sxy+=i*wv[i];sx2+=i*i;}var dn=n*sx2-sx*sx,sl=dn?((n*sxy-sx*sy)/dn):0;return Math.max(0,round5(0.6*ew+0.4*(ew+sl)));}
+function sortSchedules(){
+    var nowDate=formatDate(new Date());
+    schedules.sort(function(a,b){
+        var aDate=a.schedDate||'';
+        var bDate=b.schedDate||'';
+        var aHour=a.hour!=null?a.hour:0;
+        var bHour=b.hour!=null?b.hour:0;
+        // 지난 판정은 날짜 기준만 (오늘 항목은 시간 지나도 자기 자리 유지)
+        var aPast=aDate<nowDate;
+        var bPast=bDate<nowDate;
+        if(aPast!==bPast)return aPast?1:-1;
+        if(aDate!==bDate)return aDate.localeCompare(bDate);
+        return aHour-bHour;
+    });
+}
+function syncSecWeights(changed){
+    var u=parseFloat(document.getElementById('secWeightUpper').value)||0;
+    var l=parseFloat(document.getElementById('secWeightLower').value)||0;
+    if(changed==='upper')document.getElementById('secWeightLower').value=(100-u);
+    else document.getElementById('secWeightUpper').value=(100-l);
+    var total=(parseFloat(document.getElementById('secWeightUpper').value)||0)+(parseFloat(document.getElementById('secWeightLower').value)||0);
+    var span=document.getElementById('secWeightTotal');
+    span.textContent='합계: '+total+'%';
+    span.style.color=total===100?'#2e7d32':'#e53935';
+}
+function toggleOldSchedules(){showOldSchedules=!showOldSchedules;updateScheduleUI();}
+function toggleWorkingDay(idx){
+    // 평일 공휴일은 요일 단위 토글 대신 날짜 단위 휴무 override를 토글한다
+    if(isWeekdayHoliday(idx)){
+        var ds=getNextWeekDates()[idx];
+        if(holidayClosed[ds])delete holidayClosed[ds];
+        else holidayClosed[ds]=true;
+        saveHolidayClosed();
+    }else{
+        workingDayToggle[idx]=!workingDayToggle[idx];
+        saveWorkingDays();
+    }
+    updatePrediction();
+}
 function updateAdjustBadge(){
     var el=document.getElementById('adjustBadge');
     if(!el)return;
@@ -915,6 +1663,109 @@ function updateAdjustBadge(){
     });
     el.textContent='⚡ 수동 조정 반영: '+parts.join(' / ');
     el.style.display='';
+}
+function updateAll(){renderTierConfigUI();updatePrediction();}
+function updateDirtyBadge(){}
+function updateLastSyncTime(ts){
+    if(!ts){
+        var now=new Date();
+        ts=now.getFullYear()+'.'+(now.getMonth()+1).toString().padStart(2,'0')+'.'+now.getDate().toString().padStart(2,'0')+' '+now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
+    }
+    localStorage.setItem('lastSyncTime',ts);
+    var el=document.getElementById('lastSyncTime');
+    if(el){el.textContent='최종 동기화 '+ts;el.style.display='';}
+}
+function updateModalUI(){
+    var el=document.getElementById('fileList');
+    // 파일 목록은 기본 접힘: 마지막 데이터 날짜만 보이고 [펼치기]로 전체 (_fileListOpen은 창을 열 때마다 접힘)
+    if(uploadedFiles.length===0) el.innerHTML='<p style="color:#999;font-size:0.85rem;">업로드된 DB 파일 없음</p>';
+    else{
+        var lastDs=predFullLastDs();
+        var hd='<div onclick="_fileListOpen=!_fileListOpen;updateModalUI();" style="cursor:pointer;font-size:0.8rem;color:#455a64;padding:4px 2px;user-select:none;">'+(_fileListOpen?'▼':'▶')+' 파일 '+uploadedFiles.length+'개 · 마지막 데이터 <b>'+(lastDs?lastDs+'('+DAY_NAMES[new Date(lastDs+'T00:00:00').getDay()]+')':'-')+'</b> <span style="color:#90a4ae;">('+(_fileListOpen?'접기':'펼치기')+')</span></div>';
+        el.innerHTML=hd+(_fileListOpen?'<div>'+uploadedFiles.map(function(f,i){return{f:f,i:i};}).sort(function(a,b){return b.f.localeCompare(a.f);}).map(function(o){
+            return'<span class="file-item">'+o.f+'<span class="file-del" onclick="event.stopPropagation();removeUploadedFile('+o.i+')" title="삭제">&times;</span></span>';
+        }).join('')+'</div>':'');
+    }
+    var sm=document.getElementById('modalSummary');
+    if(!allDataFull.length)sm.textContent='';
+    else{var ds={};allDataFull.forEach(function(d){ds[d.dateStr]=true;});var dk=Object.keys(ds).sort();sm.textContent='총 '+allDataFull.length.toLocaleString()+'건 | '+dk[0]+' ~ '+dk[dk.length-1]+' ('+dk.length+'일)'+(predCutoff?' · 예상은 '+predCutoff+'까지 사용':'');}
+    var ael=document.getElementById('attendFileList');
+    ael.innerHTML=attendanceFiles.length?attendanceFiles.map(function(f){return'<span class="file-item file-item-attend">'+f+'</span>';}).join(''):'';
+    var as=document.getElementById('attendSummary');
+    if(!attendanceData.length)as.textContent='';
+    else{var cats={'영어':0,'제2외국어':0,'톡이즈':0};attendanceData.forEach(function(p){var c=classifyStaffDB(p);if(cats.hasOwnProperty(c))cats[c]++;});as.textContent='근태 '+attendanceMonth+' | '+attendanceData.length+'명 (영어'+cats['영어']+' 제2외'+cats['제2외국어']+' 톡이즈'+cats['톡이즈']+')';}
+    // 실제 유입 데이터
+    var acEl=document.getElementById('actualFileList');
+    acEl.innerHTML=actualInflowFiles.length?actualInflowFiles.map(function(f,i){return'<span class="file-item file-item-actual">'+f+'<span class="file-del" onclick="removeActualFile('+i+')" title="삭제">&times;</span></span>';}).join(''):'';
+    var acSum=document.getElementById('actualSummary');
+    if(!actualInflowData.length)acSum.textContent='';
+    else{
+        var acS=getActualInflowSummary();
+        acSum.textContent='총 '+acS.total.toLocaleString()+'건 (영어 '+fn(acS.byLang['영어'])+' / 제2외 '+fn(acS.byLang['제2외국어'])+' / 톡이즈 '+fn(acS.byLang['톡이즈'])+')';
+    }
+}
+function updatePctTotal(){var t=0;DB_TYPES.forEach(function(dt){t+=parseInt(document.getElementById('pct_'+dt).value)||0;});var el=document.getElementById('pctTotal');el.textContent='합계: '+t+'%';el.style.color=t===100?'#2e7d32':'#e53935';}
+function updatePrediction(){
+    var nw=getNextWeekRange(),pdl=getPredDateLabels();
+    document.getElementById('predWeekLabel').innerHTML='예상 기간: '+formatDate(nw.start)+' (토) ~ '+formatDate(nw.end)+' (금) &nbsp;<span style="display:inline-block;background:#e8eaf6;color:#1a237e;padding:2px 8px;border-radius:10px;font-size:0.75rem;font-weight:600;">AI 추세 예측</span>'+predCutoffHTML();
+    // 분배일 토글
+    var tgl='<span class="wd-label">분배일:</span>';
+    var holiCnt=0;
+    pdl.forEach(function(l,i){
+        var holi=isPredHoliday(i),wkHoli=isWeekdayHoliday(i),on=isWorkDay(i);
+        if(wkHoli)holiCnt++;
+        var mark='';
+        if(wkHoli)mark='<br><b style="color:#c62828;font-size:0.62rem;font-weight:700;">공휴일·'+(on?'영업':'휴무')+'</b>';
+        else if(holi)mark='<br><b style="color:#c62828;font-size:0.62rem;font-weight:700;">공휴일</b>';
+        var tip=wkHoli?(on?'평일 공휴일 — 영업(DB량 = 해당 요일 평일 예상의 50%). 토글로 휴무 전환 가능':'평일 공휴일 — 휴무(주말처럼 비분배·이월). 토글로 영업 전환 가능'):'';
+        tgl+='<div class="wd-day'+(on?'':' wd-off')+'" title="'+tip+'"><span>'+l+mark+'</span><label class="toggle-switch"><input type="checkbox"'+(on?' checked':'')+' onchange="toggleWorkingDay('+i+')"><span class="toggle-slider"></span></label></div>';
+    });
+    if(holiCnt){
+        tgl+='<div style="flex-basis:100%;font-size:0.75rem;color:#6a1b9a;background:#f3e5f5;border:1px solid #e1bee7;border-radius:6px;padding:6px 10px;margin-top:6px;">📚 차주 평일 공휴일 '+holiCnt+'일 — 공휴일 DB는 해당 요일 평일 예상의 50%로 적용됩니다.</div>';
+    }
+    document.getElementById('workingDayToggles').innerHTML=tgl;
+    var c=document.getElementById('predictionTables'),h='';
+    h+=buildPredSection('영어','영어','영어');
+    h+=buildPredSection('제2외국어',SEC_LANG_TYPES,'제2외국어');
+    SEC_LANG_TYPES.forEach(function(dt){h+=buildPredSection(dt,dt,dt);});
+    h+=buildPredSection('톡이즈','톡이즈','톡이즈');
+    c.innerHTML=h;
+    renderManualAdjustUI();
+    updateScheduleUI();refreshPredictions();
+}
+function updateScheduleUI(){
+    var tb=document.querySelector('#specialPredTable tbody');
+    var btn=document.getElementById('toggleOldBtn');
+    if(!schedules.length){tb.innerHTML='<tr><td colspan="8" style="text-align:center;color:#999;">추가된 스케줄이 없습니다</td></tr>';if(btn)btn.style.display='none';return;}
+    var todayStr=formatDate(new Date());
+    var oldCount=schedules.filter(function(s){return s.schedDate&&s.schedDate<todayStr;}).length;
+    if(btn){
+        if(oldCount>0){btn.style.display='';btn.textContent=showOldSchedules?'지난 스케줄 '+oldCount+'개 숨기기':'지난 스케줄 '+oldCount+'개 보기';}
+        else{btn.style.display='none';}
+    }
+    var visibleSchedules=showOldSchedules?schedules:schedules.filter(function(s){return !s.schedDate||s.schedDate>=todayStr;});
+    if(!visibleSchedules.length){tb.innerHTML='<tr><td colspan="8" style="text-align:center;color:#999;">표시할 스케줄이 없습니다 (지난 '+oldCount+'개 숨김)</td></tr>';return;}
+    var wd=getNextWeekDates();
+    tb.innerHTML=visibleSchedules.map(function(s){
+        var pp=[],dp=[];DB_TYPES.forEach(function(dt){if(s.pcts[dt]>0)pp.push(dt+' '+s.pcts[dt]+'%');if(s.breakdown[dt]>0)dp.push(dt+' '+fn(s.breakdown[dt]));});
+        var manualTag=s.manualDB?'<span style="display:inline-block;background:#e3f2fd;color:#1565c0;padding:1px 5px;border-radius:8px;font-size:0.65rem;font-weight:600;margin-left:4px;">수동</span>':'';
+        var sd=s.schedDate?new Date(s.schedDate+'T00:00:00'):null;
+        var dateLabel=sd?((sd.getMonth()+1)+'/'+sd.getDate()+'('+DAY_NAMES[sd.getDay()]+')'):'미상';
+        var dtBadge=s.dayType==='주말'?'<span style="display:inline-block;background:#fff3e0;color:#e65100;padding:1px 6px;border-radius:8px;font-size:0.68rem;font-weight:600;margin-left:4px;">주말</span>':'<span style="display:inline-block;background:#e3f2fd;color:#1565c0;padding:1px 6px;border-radius:8px;font-size:0.68rem;font-weight:600;margin-left:4px;">평일</span>';
+        // 활성화 기준: 오늘 포함 이후 = 활성, 어제 이전 = 비활성 (차주 예상 영향과 별개로 스케줄 확인 용도)
+        var isActive=s.schedDate&&s.schedDate>=todayStr;
+        var inPredWeek=s.schedDate&&wd.indexOf(getScheduleDistDate(s))>=0;
+        var activeBadge=isActive?'':'<span style="display:inline-block;background:#eee;color:#999;padding:1px 6px;border-radius:8px;font-size:0.65rem;font-weight:600;margin-left:4px;">지난</span>';
+        var predBadge=(isActive&&inPredWeek)?' <span style="display:inline-block;background:#e8f5e9;color:#2e7d32;padding:1px 6px;border-radius:8px;font-size:0.65rem;font-weight:600;margin-left:2px;">차주</span>':'';
+        var ps=pp.join(' / ')+(s.needPct?' <span title="부킹 파일로 등록됨 — [수정]에서 비중을 넣으면 사라집니다" style="display:inline-block;background:#ffebee;color:#c62828;padding:1px 6px;border-radius:8px;font-size:0.65rem;font-weight:600;margin-left:4px;">비중 확인</span>':''),pr=fn(s.totalPredicted)+'건'+(dp.length>1?' ('+dp.join(' / ')+')':'');
+        var distDate=getScheduleDistDate(s);
+        var distLabel='';
+        if(distDate){var dd=new Date(distDate+'T00:00:00');distLabel=(dd.getMonth()+1)+'/'+dd.getDate()+'('+DAY_NAMES[dd.getDay()]+')';if(distDate!==s.schedDate)distLabel+=' <span style="color:#d84315;font-size:0.72rem;">(다음날)</span>';}
+        return'<tr style="'+(isActive?'':'opacity:0.5;')+'"><td><span class="badge '+(s.type==='timeboard'?'badge-blue':'badge-orange')+'">'+(s.type==='timeboard'?'타임보드':'스페셜')+'</span></td>'
+            +'<td>'+dateLabel+dtBadge+activeBadge+predBadge+'</td><td>'+formatHour(s.hour)+'</td><td style="font-size:0.8rem;">'+ps+'</td>'
+            +'<td class="num">'+pr+manualTag+'</td><td class="num">'+(s.adCost?s.adCost.toLocaleString()+'만':'-')+'</td><td>'+distLabel+'</td>'
+            +'<td><span style="color:#1a237e;cursor:pointer;margin-right:8px;" onclick="editSchedule('+s.id+')">수정</span><span style="color:#e53935;cursor:pointer;" onclick="removeSchedule('+s.id+')">삭제</span></td></tr>';
+    }).join('');
 }
 function updateShareTab(){
     if(!allData.length||!lastPredData.regularData)return;
@@ -1520,6 +2371,25 @@ function updateTotalPrediction(){
     var ds=[{label:'영어',data:rd['영어'],backgroundColor:COLORS['영어']},{label:'제2외국어',data:rd['제2외국어'],backgroundColor:COLORS['제2외국어']},{label:'톡이즈',data:rd['톡이즈'],backgroundColor:COLORS['톡이즈']},{label:'타임보드',data:tbD,backgroundColor:COLORS['타임보드']},{label:'스페셜',data:spD,backgroundColor:COLORS['스페셜']}];
     renderChart('predChart','bar',{labels:pdl,datasets:ds},{scales:{x:{stacked:true},y:{stacked:true}}});
 }
+function wkClearHold(){delete weekAdj.hold[wkToday()];wkSave();}
+async function wkHoldUpload(input){
+    var f=input.files&&input.files[0];input.value='';if(!f)return;
+    try{
+        var wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),ws=wb.Sheets[wb.SheetNames[0]];
+        var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''}),hi=-1,ci=-1;
+        for(var i=0;i<Math.min(rows.length,10)&&ci<0;i++){var j=rows[i].map(function(x){return String(x).trim();}).indexOf('코드');if(j>=0){hi=i;ci=j;}}
+        if(ci<0){alert('"코드" 열을 찾지 못했습니다. CMS DB 목록(RAW) 파일인지 확인해 주세요.');return;}
+        var cnt={},n=0,skip=0;
+        for(var r=hi+1;r<rows.length;r++){
+            var mc=String(rows[r][ci]||'').trim();if(!mc)continue;
+            if(isTimeboard(mc)||isSpecialMedia(mc)){skip++;continue;}
+            var dt=classifyDBType(mc),m=classifyMedia(mc);if(DB_TYPES.indexOf(dt)<0||MEDIA_TYPES.indexOf(m)<0){skip++;continue;}
+            (cnt[dt]=cnt[dt]||{})[m]=(cnt[dt][m]||0)+1;n++;
+        }
+        weekAdj.hold[wkToday()]=cnt;wkSave();
+        alert('보류 DB '+n+'건을 오늘 오전에 더했습니다'+(skip?' (타임보드·스페셜·분류 불가 '+skip+'건 제외)':''));
+    }catch(e){alert('보류 파일을 읽지 못했습니다: '+e.message);}
+}
 function wkInfo(){
     if(predMode!=='week')return null;
     var today=wkToday(),key=today+'|'+allDataFull.length+'|'+weekAdj.strength+'|'+weekAdj.ratioOn+'|'+workingDayToggle.join(',')+'|'+JSON.stringify(weekAdj.hold[today]||{});
@@ -1581,7 +2451,39 @@ function wkOverride(t,f,p){
     });
     return t;
 }
+function wkPanelHTML(){
+    var W=wkInfo();if(!W)return'';
+    var tl=predDsLabel(W.today),hold=W.hold,ht=0;Object.keys(hold).forEach(function(f){Object.keys(hold[f]).forEach(function(m){ht+=hold[f][m];});});
+    var amN=W.has[W.today+'|오전']||0,pmN=W.has[W.today+'|오후']||0;
+    var h='<div style="margin-top:8px;border:1px solid #c5cae9;background:#f5f7ff;border-radius:8px;padding:10px 12px;font-size:0.8rem;color:#333;">';
+    h+='<div style="font-weight:700;color:#1a237e;margin-bottom:4px;">이번 주 일일 보정 — 오늘 '+tl+' 기준 <span style="font-weight:400;color:#666;">(지난 날은 비우고, 오늘·남은 날만 다시 계산 · 공유 화면도 같은 기준)</span></div>';
+    if(W.ti<0)h+='<div style="color:#c62828;">오늘이 대상 주에 없습니다.</div>';
+    h+='<div>오늘 오전 실적: '+(amN?'<b style="color:#2e7d32;">있음 '+amN.toLocaleString()+'건</b> (중간에 올린 DB수 기준, 예상 대신 사용)':'<b style="color:#e65100;">없음</b> — 오전 분배 후 DB수 중간 파일(<code>WM_고객관리_날짜_시분초</code>)을 올리면 실적으로 바뀝니다')+' · 오늘 오후 실적: '+(pmN?'<b style="color:#2e7d32;">있음 '+pmN.toLocaleString()+'건</b>':'없음(예상)')+'</div>';
+    // 비율
+    h+='<div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><label style="font-weight:600;"><input type="checkbox" '+(weekAdj.ratioOn?'checked':'')+' onchange="wkSetRatio(this.checked)"> 이번 주 실적÷금요일 예상 비율을 남은 날에 반영</label>';
+    h+='<span>강도 <select onchange="wkSetStrength(this.value)" '+(weekAdj.ratioOn?'':'disabled')+' style="padding:2px 4px;">'+[0,25,50,75,100].map(function(v){return'<option value="'+v+'"'+(weekAdj.strength===v?' selected':'')+'>'+v+'%</option>';}).join('')+'</select></span></div>';
+    h+='<div class="table-wrap" style="margin-top:4px;"><table style="font-size:0.76rem;width:auto;"><thead><tr><th>DB 유형</th><th class="num">이번 주 실적</th><th class="num">금요일 예상</th><th class="num">비율</th><th class="num">남은 날 적용</th></tr></thead><tbody>';
+    DB_TYPES.forEach(function(f){var d=W.detail[f];if(!d||(!d.act&&!d.base))return;var ap=W.ratio[f];h+='<tr><td>'+f+'</td><td class="num">'+fn(d.act)+'</td><td class="num">'+fn(d.base)+'</td><td class="num">'+(d.base>=50?(d.r*100).toFixed(0)+'%':'<span style="color:#999;" title="금요일 예상 50건 미만은 비율을 쓰지 않음">-</span>')+'</td><td class="num" style="font-weight:600;color:'+(ap>1.001?'#2e7d32':ap<0.999?'#c62828':'#666')+';">'+(ap>=1?'+':'')+((ap-1)*100).toFixed(0)+'%</td></tr>';});
+    h+='</tbody></table></div>';
+    // 보류 DB
+    h+='<details style="margin-top:6px;"'+(ht?' open':'')+'><summary style="cursor:pointer;font-weight:600;">보류 DB (오늘 오전에 더함)'+(ht?' — '+ht.toLocaleString()+'건':'')+'</summary>';
+    h+='<div style="margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><label class="btn" style="font-size:0.76rem;padding:3px 10px;background:#fff;border:1px solid #9fa8da;color:#1a237e;cursor:pointer;">보류 RAW 파일에서 세기<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="wkHoldUpload(this)"></label>'+(ht?'<button class="btn" style="font-size:0.76rem;padding:3px 10px;background:#fff;border:1px solid #ccc;" onclick="wkClearHold()">비우기</button>':'')+'<span style="color:#888;">CMS DB 목록 파일의 "코드" 열로 수량만 셉니다(이름·전화번호 저장 안 함). 칸을 직접 고쳐도 됩니다.</span></div>';
+    h+='<div class="table-wrap"><table style="font-size:0.74rem;width:auto;"><thead><tr><th></th>'+MEDIA_TYPES.map(function(m){return'<th>'+m+'</th>';}).join('')+'</tr></thead><tbody>';
+    DB_TYPES.forEach(function(f){h+='<tr><td>'+f+'</td>'+MEDIA_TYPES.map(function(m){var v=(hold[f]&&hold[f][m])||'';return'<td><input type="number" min="0" value="'+v+'" onchange="wkSetHold(\''+f+'\',\''+m+'\',this.value)" style="width:56px;padding:2px 4px;border:1px solid #ddd;border-radius:4px;text-align:right;"></td>';}).join('')+'</tr>';});
+    h+='</tbody></table></div></details>';
+    return h+'</div>';
+}
+function wkSave(){
+    // 보류 DB는 최근 14일 것만 보관
+    var lim=(function(){var d=new Date(wkToday()+'T00:00:00');d.setDate(d.getDate()-14);return formatDate(d);})();
+    Object.keys(weekAdj.hold).forEach(function(k){if(k<lim)delete weekAdj.hold[k];});
+    markDirty();idbPut('weekAdj',weekAdj);_wkCache=null;invalidateAgg();updateAll();
+}
+function wkSetHold(f,m,v){var t=wkToday(),n=parseInt(v,10)||0;var H=(weekAdj.hold[t]=weekAdj.hold[t]||{});H[f]=H[f]||{};if(n)H[f][m]=n;else delete H[f][m];wkSave();}
+function wkSetRatio(on){weekAdj.ratioOn=!!on;wkSave();}
+function wkSetStrength(v){weekAdj.strength=Math.max(0,Math.min(100,parseInt(v,10)||0));wkSave();}
 function wkToday(){return window._wkTodayOverride||formatDate(new Date());}
+function wkYesterday(){var d=new Date(wkToday()+'T00:00:00');d.setDate(d.getDate()-1);return formatDate(d);}
 function wsAllPeople(){
     wsUpdateRoster();
     if(wsRoster.month!==attendanceMonth)return attendanceData;
@@ -1600,6 +2502,7 @@ function wsAllPeople(){
     });
     return out;
 }
+function wsEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function wsFileDate(){var f=(attendanceFiles&&attendanceFiles[0])||'';var m=f.match(/(\d{4})(\d{2})(\d{2})/);return m?m[1]+'-'+m[2]+'-'+m[3]:'';}
 function wsGroupOf(p){
     var d=String(p.department||'');
@@ -1660,6 +2563,7 @@ function wsHsPeople(ym){
     var a=wsAttArchive[ym];return a?a.people:[];
 }
 function wsIsHoliday(ds){return Object.prototype.hasOwnProperty.call(wsHoliExtra,ds)?!!wsHoliExtra[ds]:KR_HOLI_SET.has(ds);}
+function wsLoadScript(src){return env.loadScript?env.loadScript(src):Promise.reject(new Error('스크립트를 받을 수 없음: '+src));}
 function wsName(n){return String(n||'').replace(/^\s*\([^)]*\)\s*/,'').trim();}
 function wsParseVal(raw){
     if(raw===null||raw===undefined)return{v:'',k:''};
@@ -1676,7 +2580,7 @@ function wsParseVal(raw){
     if(/출근|지각|조퇴/.test(s))return{v:1,k:''}; // 지각 10분·20분·20분 초과, 조퇴도 출근 1.0
     return{v:s,k:''};
 }
-function wsPersist(){}
+function wsPersist(key,val){idbPut(key,val);}
 function wsRosterKey(p){return String(p.center||'').trim()+'|'+wsName(p.name);}
 function wsUpdateRoster(){
     if(!attendanceMonth||!attendanceData.length)return false;
@@ -1767,11 +2671,91 @@ function ysInputs(){
     return P;
 }
 function ysIsHol(i){var dw=WEEK_ORDER[i];return dw===0||dw===6||isWeekdayHoliday(i);}
+function ysLearnFromSheet(ws){
+    var v=function(a){var c=ws[a];return c?c.v:undefined;};
+    var b3=v('B3');if(typeof b3!=='number')return null;
+    var base=Date.UTC(1899,11,30)+Math.round(b3)*86400000,cols=['M','O','Q','S','U','W','Y'],acc={},qty={},found=false;
+    for(var r=3;r<=45;r++){
+        var m=String(v('J'+r)||'').replace(/\s/g,'').match(/^([A-D])등급$/);
+        if(!m||typeof v('K'+r)!=='number'||!/0계열/.test(String(v('L'+r)||'')))continue;
+        var g=m[1];acc[g]=acc[g]||[0,0,0,0,0,0];found=true;
+        cols.forEach(function(c,di){
+            var dt=new Date(base+di*86400000),dw=dt.getUTCDay(),ds=dt.toISOString().slice(0,10);
+            if(KR_HOLI_SET.has(ds)&&dw!==0&&dw!==6)return; // 평일 공휴일은 학습 안 함 (휴일 규칙)
+            var col=[0,1,2,3,4,5].map(function(s){var x=v(c+(r+s));return typeof x==='number'?x:0;});
+            if(!(ysSum(col)>0))return;
+            // 수량 패턴: 등급×요일×계열 1인 수량 (토·일 포함)
+            var q=(qty[g]=qty[g]||{}),k=String(dw);q[k]=q[k]||{sum:[0,0,0,0,0,0],n:0};col.forEach(function(x,s){q[k].sum[s]+=x;});q[k].n++;
+            if(dw!==0&&dw!==6)col.forEach(function(x,s){acc[g][s]+=x;}); // 평일 비중 (수량 패턴이 없는 날의 폴백)
+        });
+    }
+    return found?{shares:acc,qty:qty,wk:new Date(base).toISOString().slice(0,10)}:null;
+}
 function ysLearnQty(dw){
     var Q=yesangLearn&&yesangLearn.qty;if(!Q)return null;
     var o={},any=false;YS_GRADES.forEach(function(g){var e=Q[g]&&Q[g][String(dw)];if(e&&e.n>0&&ysSum(e.sum)>0){o[g]=e.sum.map(function(x){return x/e.n;});any=true;}});
     return any?o:null;
 }
+function ysLearnReset(){if(!confirm('학습값을 지우고 기본값(2026년 7~10월 예상표 15주)으로 되돌릴까요?'))return;yesangLearn=null;markDirty();idbPut('yesangLearn',null);ysRenderLearnBox();refreshPredictions();}
+async function ysLearnUpload(input){ // input = 파일 선택 칸 또는 끌어놓은 파일 배열
+    var dropped=Array.isArray(input),files=dropped?input:Array.prototype.slice.call(input.files||[]);if(!dropped)input.value='';
+    files=files.filter(function(f){return /\.xlsx?$/i.test(f.name);});
+    if(!files.length){if(dropped)alert('엑셀 파일만 올릴 수 있습니다');return;}
+    // 주(예상 파일 B3 = 토요일) 단위로 쌓음: 같은 주를 다시 올리면 그 주만 교체, 최근 YS_LEARN_WEEKS주만 사용
+    var weeks=Object.assign({},(yesangLearn&&yesangLearn.weeks)||{}),used=[],skipped=[],repl=[];
+    for(var f of files){
+        try{
+            var wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+            var ws=wb.Sheets['DB 예상안']||wb.Sheets[wb.SheetNames[0]],a=ws&&ysLearnFromSheet(ws);
+            if(!a){skipped.push(f.name);continue;}
+            if(weeks[a.wk])repl.push(a.wk);
+            weeks[a.wk]={file:f.name,qty:a.qty,shares:a.shares};
+            used.push(f.name);
+        }catch(e){skipped.push(f.name);}
+    }
+    if(!used.length){alert('학습할 수 있는 예상 파일이 없습니다.\n(DB 예상안 시트에 A등급·B등급 같은 블록과 1인 분배 숫자가 있어야 합니다)');return;}
+    var keys=Object.keys(weeks).sort(),dropped=keys.slice(0,Math.max(0,keys.length-YS_LEARN_WEEKS));
+    dropped.forEach(function(k){delete weeks[k];});keys=keys.slice(dropped.length);
+    var acc={},qty={};
+    keys.forEach(function(k){var W=weeks[k];
+        Object.keys(W.shares).forEach(function(g){acc[g]=acc[g]||[0,0,0,0,0,0];W.shares[g].forEach(function(x,s){acc[g][s]+=x;});});
+        Object.keys(W.qty).forEach(function(g){Object.keys(W.qty[g]).forEach(function(d){var e=W.qty[g][d],t=((qty[g]=qty[g]||{})[d]=qty[g][d]||{sum:[0,0,0,0,0,0],n:0});e.sum.forEach(function(x,s){t.sum[s]+=x;});t.n+=e.n;});});
+    });
+    var shares={};YS_GRADES.forEach(function(g){var a=acc[g],t=a?ysSum(a):0;if(t>0)shares[g]=a.map(function(x){return Math.round(x/t*1000)/10;});});
+    yesangLearn={weeks:weeks,shares:shares,qty:qty,files:keys.map(function(k){return weeks[k].file;}),at:formatDate(new Date())};
+    markDirty();idbPut('yesangLearn',yesangLearn);
+    ysRenderLearnBox();refreshPredictions();
+    var md=function(k){return +k.slice(5,7)+'/'+(+k.slice(8,10));};
+    alert(used.length+'개 파일 추가 → 지금 학습 '+keys.length+'주 ('+md(keys[0])+' ~ '+md(keys[keys.length-1])+' 주)'
+        +(repl.length?'\n같은 주 다시 올림(교체): '+repl.map(md).join(', '):'')
+        +(dropped.length?'\n최근 '+YS_LEARN_WEEKS+'주만 사용 — 오래된 주 제외: '+dropped.map(md).join(', '):'')
+        +(skipped.length?'\n(제외: '+skipped.join(', ')+')':'')+(shares.D?'':'\nD등급은 파일에 없어 평일 C의 70%를 씁니다'));
+}
+function ysRenderLearnBox(){
+    var el=document.getElementById('ysLearnBox');if(!el)return;
+    var sh=ysShares(),L=yesangLearn;
+    if(L&&L.qty){
+        // 수량 패턴 학습: 등급×요일 1인 수량 (계열별은 칸에 마우스)
+        var wks=Object.keys(L.weeks||{}).sort(),md=function(k){return +k.slice(5,7)+'/'+(+k.slice(8,10));};
+        var dws=[6,1,2,3,4,5],h='<div style="font-size:0.8rem;color:#555;margin-bottom:6px;"><b>수량 패턴</b> — '+(wks.length?'<b>'+wks.length+'주</b> 학습 (<span title="'+wks.map(function(k){return md(k)+' 주: '+L.weeks[k].file;}).join('\n').replace(/"/g,'&quot;')+'" style="text-decoration:underline dotted;">'+md(wks[0])+' ~ '+md(wks[wks.length-1])+' 주</span>, 최근 '+YS_LEARN_WEEKS+'주까지 · 마지막 '+L.at+')':L.files.length+'개 예상 파일로 학습 ('+L.at+')')+'. 그 요일에 수기로 준 1인 수량에서 시작해 이번 주 계열별 예상 DB에 맞게 늘리거나 줄입니다. 등급 간 1인 총량 비율도 파일을 따릅니다 (D등급이 파일에 없으면 평일 C의 70%). 평일 공휴일·학습 안 된 요일은 기존 규칙</div>';
+        h+='<div class="table-wrap"><table style="font-size:0.8rem;"><thead><tr><th>1인 수량 (평균)</th>'+dws.map(function(d){return'<th class="num">'+DAY_NAMES[d]+'</th>';}).join('')+'</tr></thead><tbody>';
+        YS_GRADES.forEach(function(g){h+='<tr><td>'+g+'등급</td>'+dws.map(function(d){var e=L.qty[g]&&L.qty[g][String(d)];if(!e||!e.n)return'<td class="num" style="color:#ccc;">-</td>';var a=e.sum.map(function(x){return x/e.n;});return'<td class="num" title="'+a.map(function(x,s){return s+'계열 '+(Math.round(x*10)/10);}).join(' · ')+' ('+e.n+'주)">'+(Math.round(ysSum(a)*10)/10)+'</td>';}).join('')+'</tr>';});
+        h+='</tbody></table></div>';
+        h+='<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;"><label class="btn btn-primary hw-drop" data-drop="ys" style="font-size:0.78rem;padding:5px 12px;cursor:pointer;border:2px dashed rgba(255,255,255,0.7);" title="클릭해서 고르거나 예상 파일을 여기에 끌어다 놓으세요">예상 파일 올려 학습 (클릭 또는 끌어놓기)<input type="file" accept=".xlsx,.xls" multiple style="display:none;" onchange="ysLearnUpload(this)"></label>';
+        h+='<button class="btn" style="font-size:0.78rem;padding:5px 12px;background:#eee;color:#333;" onclick="ysLearnReset()">기본값으로</button>';
+        h+='<span style="font-size:0.75rem;color:#888;align-self:center;">매주 올리면 주 단위로 쌓입니다 (같은 주는 교체, 최근 '+YS_LEARN_WEEKS+'주 평균)</span></div>';
+        el.innerHTML=h;return;
+    }
+    var h='<div style="font-size:0.8rem;color:#555;margin-bottom:6px;">'+(L?'<span style="color:#c62828;">예전 방식(비중)으로 학습된 값입니다 — 예상 파일을 다시 올리면 수량 패턴으로 학습합니다.</span> ':'')+'하루 1인 총량은 A·B·C 동일, D는 평일에만 C의 70% · 휴일(토·일·공휴일)은 A~D 1인 총량 동일, A 0~5 / B 1~5 / C·D 2~5계열 균등 · 아래 평일 비중은 '+(L?'<b>'+L.files.length+'개 예상 파일</b>로 학습 ('+L.at+')':'<b>기본값</b> (2026년 7~10월 예상표 15주 분석)')+'</div>';
+    h+='<div class="table-wrap"><table style="font-size:0.8rem;"><thead><tr><th>평일</th>'+TIERS.map(function(t){return'<th class="num">'+t+'</th>';}).join('')+'</tr></thead><tbody>';
+    YS_GRADES.forEach(function(g){h+='<tr><td>'+g+'등급</td>'+sh[g].map(function(v,s){return'<td class="num" style="'+(YS_ELIG.wk[g].indexOf(s)<0?'color:#ccc;':'')+'">'+(YS_ELIG.wk[g].indexOf(s)<0?'-':v.toFixed(1)+'%')+'</td>';}).join('')+'</tr>';});
+    h+='</tbody></table></div>';
+    h+='<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;"><label class="btn btn-primary hw-drop" data-drop="ys" style="font-size:0.78rem;padding:5px 12px;cursor:pointer;border:2px dashed rgba(255,255,255,0.7);" title="클릭해서 고르거나 예상 파일을 여기에 끌어다 놓으세요">예상 파일 올려 학습 (클릭 또는 끌어놓기)<input type="file" accept=".xlsx,.xls" multiple style="display:none;" onchange="ysLearnUpload(this)"></label>';
+    if(L)h+='<button class="btn" style="font-size:0.78rem;padding:5px 12px;background:#eee;color:#333;" onclick="ysLearnReset()">기본값으로</button>';
+    h+='<span style="font-size:0.75rem;color:#888;align-self:center;">수기로 고친 \'N월 N주 계산 - 예상.xlsx\' 파일을 여러 개 한꺼번에 올리면 평일 비중을 다시 계산합니다</span></div>';
+    el.innerHTML=h;
+}
+function ysSerial(ds){var p=ds.split('-');return(Date.UTC(+p[0],+p[1]-1,+p[2])-Date.UTC(1899,11,30))/86400000;}
 function ysShares(){var s=(yesangLearn&&yesangLearn.shares)||{},o={};YS_GRADES.forEach(function(g){o[g]=(s[g]&&ysSum(s[g])>0)?s[g]:YS_SHARE_DEFAULT[g];});return o;}
 function ysStaffing(wd){
     var days=wsHsDays(),cen=WS_CENTERS_DEFAULT,rows=YS_GRADES.concat(['제2외국어']);
@@ -1798,5 +2782,5 @@ function ysStaffing(wd){
     return out;
 }
 function ysSum(a){return a.reduce(function(x,y){return x+(y||0);},0);}
-  return { PTH, _aggClone, _aggMemoGet, _aggSeries, _countStaffOnDate, _raw_getBatchDOWDateCounts, _raw_getDOWAverageByType, _raw_getDowLangMediaByWeek, _raw_getGlobalDOWDateCounts, _raw_getMediaDOWTable, _raw_getMediaDOWTableByPeriod, _raw_getSmartMediaDOWTable, _raw_getSmartMediaDOWTableByPeriod, applyCarryover, applyManualAdjust, buildActualGroupDist, buildActualInflowTables, buildPackageMediaWS, buildPredRow, buildPredSection, buildScheduleTooltips, buildScheduleTooltipsByDBType, buildScheduleTooltipsByGroup, classifyAgeGroup, classifyDBGroup, classifyMedia, classifyMediaForAnalysis, classifyPackage, classifyStaffDB, classifyStaffGroup, downloadPackageMediaExcel, effDow, ensureAgg, extractPackage, fn, fnd, formatDate, formatHour, formatWeekRangeLabel, getActiveSchedules, getActualInflowSummary, getAdjustDayRatios, getAdjustDayRatiosMulti, getAgeDailyTable, getBatchDOWDateCounts, getDBTypeBreakdown, getDOWAverageByType, getDailyForecast, getDailySummary, getDowLangMediaByWeek, getGlobalDOWDateCounts, getLastInflowDateStr, getMediaDOWTable, getMediaDOWTableByPeriod, getMediaDOWTotal, getMediaGroupBreakdown, getNextWeekDates, getNextWeekRange, getOverlapDateHours, getPackageMediaBreakdown, getPredDateLabels, getPredictionForDates, getRecentWeekRange, getScheduleDistDate, getScheduleOrigWeekIdx, getScheduleWeekIdx, getSmartMediaDOWTable, getSmartMediaDOWTableByPeriod, getSmartMediaDOWTableByPeriodForGroup, getSmartMediaDOWTableForGroup, getSpecialTimeAverage, getWeekStart, getWorkingSecStaffForDate, getWorkingStaffByGroupForDate, getWorkingStaffForDate, hasAnyAdjust, hasGroupAdjust, hasTableData, isOverlap, isPredHoliday, isTimeboard, isWeekdayHoliday, isWorkDay, isWorkingStatus, makeTH, offDispFactor, predFullLastDs, predWeekAnchor, recBatchHoli, recInflowHoli, refreshPredictions, removeOutliers, renderChart, renderDiffCell, renderShareCharts, round5, smartMediaDOW, smartMediaDOWByPeriod, smartPredict, updateAdjustBadge, updateShareTab, updateTierPrediction, updateTotalPrediction, wkInfo, wkOverride, wkToday, wsAllPeople, wsFileDate, wsGroupOf, wsHistAt, wsHsCalc, wsHsDays, wsHsPeople, wsIsHoliday, wsName, wsParseVal, wsPersist, wsRosterKey, wsUpdateRoster, ysAllocate, ysBuildPlan, ysInputs, ysIsHol, ysLearnQty, ysShares, ysStaffing, ysSum, __vars: function () { return { lastPredData: lastPredData }; } };
+  return { PTH, _aggClone, _aggMemoGet, _aggSeries, _countStaffOnDate, _raw_getBatchDOWDateCounts, _raw_getDOWAverageByType, _raw_getDowLangMediaByWeek, _raw_getGlobalDOWDateCounts, _raw_getMediaDOWTable, _raw_getMediaDOWTableByPeriod, _raw_getSmartMediaDOWTable, _raw_getSmartMediaDOWTableByPeriod, addSchedule, applyCarryover, applyManualAdjust, applyNumFormat, applyPredCutoff, bkAdCost, bkClassify, bkClose, bkDs, bkExisting, bkIsBox, bkManual, bkNum, bkParseSheet, bkReadBorders, bkRegister, bkRender, bkRows, bkSel, bkSelAll, bkTypeOf, bkUpload, buildActualGroupDist, buildActualInflowTables, buildPackageMediaWS, buildPredRow, buildPredSection, buildScheduleTooltips, buildScheduleTooltipsByDBType, buildScheduleTooltipsByGroup, calcSchedule, cancelEdit, classifyAgeGroup, classifyDBGroup, classifyDBType, classifyMedia, classifyMediaForAnalysis, classifyPackage, classifyStaffDB, classifyStaffGroup, clearAllSchedules, clearDirty, downloadPackageMediaExcel, downloadPredExcel, downloadYesangExcel, editSchedule, effDow, ensureAgg, extractPackage, fetchRemoteSyncTs, fn, fnd, formatDate, formatHour, formatWeekRangeLabel, getActiveSchedules, getActualInflowSummary, getAdjustDayRatios, getAdjustDayRatiosMulti, getAgeDailyTable, getBatchDOWDateCounts, getDBTypeBreakdown, getDOWAverageByType, getDailyForecast, getDailySummary, getDowLangMediaByWeek, getGHToken, getGlobalDOWDateCounts, getLastInflowDateStr, getMediaDOWTable, getMediaDOWTableByPeriod, getMediaDOWTotal, getMediaGroupBreakdown, getNextWeekDates, getNextWeekRange, getOverlapDateHours, getPackageMediaBreakdown, getPredDateLabels, getPredictionForDates, getRecentWeekRange, getRemoteSyncTs, getScheduleDistDate, getScheduleOrigWeekIdx, getScheduleWeekIdx, getSmartMediaDOWTable, getSmartMediaDOWTableByPeriod, getSmartMediaDOWTableByPeriodForGroup, getSmartMediaDOWTableForGroup, getSpecialTimeAverage, getSpecialTimeAvgByTypeByDayType, getWeekStart, getWorkingSecStaffForDate, getWorkingStaffByGroupForDate, getWorkingStaffForDate, gzipCompress, gzipDecompress, hasAnyAdjust, hasGroupAdjust, hasTableData, idbPut, invalidateAgg, invalidateWeekCache, isOverlap, isPredHoliday, isSpecialMedia, isTimeboard, isWeekdayHoliday, isWeekendOrHoliday, isWorkDay, isWorkingStatus, loadFromJSON, makeSchedule, makeTH, markDirty, offDispFactor, populateHourSelector, predCutoffHTML, predCutoffSelHTML, predDayBefore, predDsLabel, predEffCutoff, predFullLastDs, predMD, predWeekAnchor, predWeekOf, recBatchHoli, recInflowHoli, refreshPredictions, removeOutliers, removeSchedule, renderChart, renderDiffCell, renderManualAdjustUI, renderShareCharts, renderTierConfigUI, resetManualAdjust, round5, saveHolidayClosed, saveManualAdjust, saveSchedules, saveTierConfig, saveToGitHub, saveWorkingDays, setAdjustLevel, setAdjustOffset, setGHToken, setPredCutoff, setPredDropLast, setPredMode, slimRecord, smartMediaDOW, smartMediaDOWByPeriod, smartPredict, sortSchedules, syncSecWeights, toggleOldSchedules, toggleWorkingDay, updateAdjustBadge, updateAll, updateDirtyBadge, updateLastSyncTime, updateModalUI, updatePctTotal, updatePrediction, updateScheduleUI, updateShareTab, updateTierPrediction, updateTotalPrediction, wkClearHold, wkHoldUpload, wkInfo, wkOverride, wkPanelHTML, wkSave, wkSetHold, wkSetRatio, wkSetStrength, wkToday, wkYesterday, wsAllPeople, wsEsc, wsFileDate, wsGroupOf, wsHistAt, wsHsCalc, wsHsDays, wsHsPeople, wsIsHoliday, wsLoadScript, wsName, wsParseVal, wsPersist, wsRosterKey, wsUpdateRoster, ysAllocate, ysBuildPlan, ysInputs, ysIsHol, ysLearnFromSheet, ysLearnQty, ysLearnReset, ysLearnUpload, ysRenderLearnBox, ysSerial, ysShares, ysStaffing, ysSum, __vars: function () { return { lastPredData: lastPredData, editingScheduleId: editingScheduleId, KR_HOLI_SET: KR_HOLI_SET, actualInflowData: actualInflowData, actualInflowFiles: actualInflowFiles, allData: allData, allDataFull: allDataFull, attendanceData: attendanceData, attendanceFiles: attendanceFiles, attendanceMonth: attendanceMonth, holidayClosed: holidayClosed, isLoggedIn: isLoggedIn, localDirty: localDirty, manualAdjust: manualAdjust, predCutoff: predCutoff, predDropLast: predDropLast, predMode: predMode, schedules: schedules, tierConfig: tierConfig, uploadedFiles: uploadedFiles, weekAdj: weekAdj, workingDayToggle: workingDayToggle, wsAttArchive: wsAttArchive, wsCenters: wsCenters, wsHist: wsHist, wsHoliExtra: wsHoliExtra, wsManagers: wsManagers, wsMgrDir: wsMgrDir, wsOverrides: wsOverrides, wsRoster: wsRoster, yesangLearn: yesangLearn }; } };
 }

@@ -13,10 +13,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>
 // 분배·자세히·설정 주소로 바로 열면 목표 도구 파일을 첫 순간부터 한꺼번에 받기 시작한다(다른 PC·느린 망 대비). 목록은 loader.mjs TARGET_ASSETS와 같아야 한다(테스트로 확인).
-// 유입 분석·DB 예상 주소로 바로 열면 그 화면 모듈·CSS·차트 라이브러리를 미리 받는다. 목록은 forecast-open.mjs FORECAST_ASSETS와 같아야 한다(테스트로 확인).
+// 유입 분석·차주 예상·DB 예상 주소로 바로 열면 그 화면 모듈·CSS·차트 라이브러리를 미리 받는다. 목록은 forecast-open.mjs FORECAST_ASSETS와 같아야 한다(테스트로 확인).
+// 근무현황 주소는 근무현황 목록(WS_ASSETS — 예상 엔진·차트 없이)만. 데이터 올리기 주소는 UP_ASSETS만.
 (function(){var h='';try{h=decodeURIComponent(location.hash);}catch(e){}
-if(/^#\/forecast\/(analysis|share)(\?|\/?$)/.test(h)){
-var F=["src/forecast/analysis.mjs","src/forecast/share.mjs","src/forecast/common.mjs","src/forecast/old-styles.mjs","src/store/forecast-store.mjs","src/lib/forecast-core.mjs","src/lib/forecast-state.mjs","src/lib/forecast-analysis.mjs","src/lib/forecast-share.mjs","src/lib/forecast-engine.mjs","src/app/cdn.mjs","src/forecast/forecast.css","https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js","https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"];/*HUB_FORECAST*/
+if(/^#\/forecast\/upload(\?|\/?$)/.test(h)){
+var U=["src/forecast/upload.mjs","src/forecast/common.mjs","src/forecast/sync-ui.mjs","src/store/forecast-store.mjs","src/store/forecast-remote.mjs","src/store/forecast-writer.mjs","src/lib/forecast-adopt.mjs","src/store/forecast-sync.mjs","src/store/forecast-fsstore.mjs","src/lib/forecast-core.mjs","src/lib/forecast-state.mjs","src/lib/forecast-upload.mjs","src/lib/forecast-fsplan.mjs","src/app/cdn.mjs","src/forecast/forecast.css"];/*HUB_UP*/
+for(var u=0;u<U.length;u++){var v=document.createElement('link');v.href=U[u];
+if(/\.mjs$/.test(U[u]))v.rel='modulepreload';else{v.rel='preload';v.as='style';}document.head.appendChild(v);}return;}
+if(/^#\/forecast\/workstatus(\?|\/?$)/.test(h)){
+var W=["src/forecast/workstatus.mjs","src/forecast/ws-model.mjs","src/forecast/common.mjs","src/forecast/old-styles.mjs","src/forecast/sanitize.mjs","src/forecast/sync-ui.mjs","src/store/forecast-store.mjs","src/store/forecast-remote.mjs","src/store/forecast-writer.mjs","src/lib/forecast-adopt.mjs","src/store/forecast-sync.mjs","src/lib/forecast-core.mjs","src/lib/forecast-state.mjs","src/lib/forecast-session.mjs","src/lib/forecast-sink.mjs","src/lib/forecast-workstatus.mjs","src/lib/forecast-ws-engine.mjs","src/app/cdn.mjs","src/forecast/forecast.css"];/*HUB_WS*/
+for(var q=0;q<W.length;q++){var w=document.createElement('link');w.href=W[q];
+if(/\.mjs$/.test(W[q]))w.rel='modulepreload';else{w.rel='preload';w.as='style';}document.head.appendChild(w);}return;}
+if(/^#\/forecast\/(analysis|share|prediction)(\?|\/?$)/.test(h)){
+var F=["src/forecast/analysis.mjs","src/forecast/share.mjs","src/forecast/prediction.mjs","src/forecast/common.mjs","src/forecast/old-styles.mjs","src/forecast/sanitize.mjs","src/store/forecast-store.mjs","src/store/forecast-remote.mjs","src/lib/forecast-core.mjs","src/lib/forecast-state.mjs","src/lib/forecast-analysis.mjs","src/lib/forecast-share.mjs","src/lib/forecast-sink.mjs","src/lib/forecast-engine.mjs","src/app/cdn.mjs","src/lib/forecast-prediction.mjs","src/lib/forecast-session.mjs","src/lib/media.mjs","src/lib/schedule-link.mjs","src/store/target-allocs.mjs","src/store/forecast-writer.mjs","src/lib/forecast-adopt.mjs","src/store/forecast-sync.mjs","src/forecast/sync-ui.mjs","src/forecast/forecast.css","https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js","https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"];/*HUB_FORECAST*/
 for(var j=0;j<F.length;j++){var k=document.createElement('link');k.href=F[j];
 if(/\.mjs$/.test(F[j]))k.rel='modulepreload';else{k.rel='preload';k.as=/\.css$/.test(F[j])?'style':'script';}document.head.appendChild(k);}return;}
 if(!/^#\/(dist|detail|settings)\//.test(h))return;
@@ -31,6 +40,18 @@ l.as=/\.css$/.test(A[i])?'style':/\.html$/.test(A[i])?'fetch':'script';if(l.as==
 <link rel="modulepreload" href="src/app/home.mjs">
 <link rel="modulepreload" href="src/app/perf.mjs">
 <link rel="modulepreload" href="src/target/loader.mjs">
+<link rel="modulepreload" href="src/app/session.mjs">
+<link rel="modulepreload" href="src/app/access.mjs">
+<link rel="modulepreload" href="src/app/login.mjs">
+<link rel="modulepreload" href="src/app/relogin.mjs">
+<link rel="modulepreload" href="src/store/hub-auth.mjs">
+<link rel="modulepreload" href="src/store/hub-fs.mjs">
+<link rel="modulepreload" href="src/store/worklog-store.mjs">
+<link rel="modulepreload" href="src/lib/accounts.mjs">
+<link rel="modulepreload" href="src/lib/worklog.mjs">
+<link rel="modulepreload" href="src/app/cdn.mjs">
+<link rel="modulepreload" href="src/app/forecast-open.mjs">
+<link rel="modulepreload" href="src/target/target-logs.mjs">
 </head>
 <body data-hub-group="home">
 <aside class="hub-side" id="hubSide">

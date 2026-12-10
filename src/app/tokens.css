@@ -18,6 +18,10 @@
   --db-en: #2563eb; --db-ja: #0d9488; --db-zh: #0891b2; --db-es: #06b6d4; --db-fr: #67e8f9; --db-tz: #8b5cf6;
   --db-2nd: #0d9488; --db-timeboard: #f59e0b; --db-special: #f97316;
   --media-gfa: #10b981; --media-kakao: #f59e0b; --media-meta: #6366f1; --media-gdn: #ef4444; --media-daangn: #14b8a6; --media-etc: #94a3b8;
+  /* 근무현황 표(옛 근무현황 엑셀 양식 색 그대로 — 엑셀 다운로드와 같은 색이어야 함) */
+  --ws-hdr: #203864; --ws-gray: #AFABAB; --ws-hol: #DAE3F3; --ws-sat: #F8CBAD; --ws-wk-s: #44546A; --ws-wk-g: #7F7F7F; --ws-dcol: #333F50; --ws-green: #E2F0D9;
+  --ws-yellow: #FFFF00; --ws-total: #8FAADC; --ws-half: #C5E0B4; --ws-half-abs: #FFC000; --ws-blue: #00B0F0; --ws-red: #FF0000; --ws-purple: #C39BE1; --ws-white: #FFFFFF;
+  --ws-ov: #7c3aed; /* 수동 변경 칸 테두리(옛 보라) */
   /* 허브 틀 */
   --hub-side: 200px;
 }

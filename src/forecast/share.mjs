@@ -5,8 +5,8 @@
 import { loadForecast, onHolidays, onForecastChange } from '../store/forecast-store.mjs';
 import { runShare, SHARE_TABS } from '../lib/forecast-share.mjs';
 import { loadCharts, replaceChart, chartColor, sweepCharts } from '../app/cdn.mjs';
-import { DB_COLOR, MEDIA_COLOR, todayStr, esc, ensureCss, setRerender } from './common.mjs';
-import { OLD_STYLE_CLASS } from './old-styles.mjs';
+import { DB_COLOR, MEDIA_COLOR, todayStr, esc, ensureCss, setRerender, allowHtml, noteBarHtml } from './common.mjs';
+import { sanitizeOld } from './sanitize.mjs';
 
 export const SUBS = Object.keys(SHARE_TABS); // all, brain, talkiz
 export const SUB_LABEL = { all: '종합', brain: '영어 + 제2외국어', talkiz: '톡이즈' };
@@ -28,34 +28,14 @@ export function shareModel(state, holidays, today, opts = {}) {
 }
 
 // ---------- HTML 다듬기 ----------
-const attrRe = /\s([a-zA-Z-]+)="([^"]*)"/g;
-/** 옛 HTML → 허브 HTML. style은 대응표로 클래스, 바로가기 onclick은 data-act, 로고 그림은 뺀다. */
-export function sanitizeShare(html) {
-  const unknown = [];
-  let out = String(html || '').replace(/<div class="banner-logo">[\s\S]*?<\/div>/g, '').replace(/<img\b[^>]*>/g, '');
-  out = out.replace(/<([a-z][a-z0-9]*)((?:\s[a-zA-Z-]+="[^"]*")*)\s*(\/?)>/g, (m, tag, attrs, selfClose) => {
-    const kept = [];
-    const cls = [];
-    for (const [, name, val] of attrs.matchAll(attrRe)) {
-      if (name === 'style') {
-        if (val in OLD_STYLE_CLASS) { if (OLD_STYLE_CLASS[val]) cls.push(OLD_STYLE_CLASS[val]); } else unknown.push(`${tag} | ${val}`);
-      } else if (name === 'class') cls.unshift(val);
-      else if (/^on/i.test(name)) {
-        const j = /^scrollToSection\('([a-zA-Z0-9_-]+)'\)$/.exec(val);
-        if (j) kept.push(`data-act="jump" data-to="${j[1]}"`); else unknown.push(`${tag} | ${name}`);
-      } else kept.push(`${name}="${val}"`);
-    }
-    if (cls.length) kept.unshift(`class="${cls.join(' ')}"`);
-    return `<${tag}${kept.length ? ' ' + kept.join(' ') : ''}${selfClose ? ' /' : ''}>`;
-  });
-  return { html: out, unknown };
-}
+/** 옛 HTML → 허브 HTML(sanitize.mjs). 공유 탭에는 바로가기 말고 핸들러가 없다. */
+export const sanitizeShare = html => sanitizeOld(html);
 
 /** 하위 탭 하나의 화면 HTML. model이 없으면 안내 한 줄. */
 export function shareHtml(model, sub, { note } = {}) {
-  if (!model) return `<p class="fc-empty">${esc(note || '보여 줄 데이터가 없어요.')}</p>`;
+  if (!model) return `<p class="fc-empty">${esc(note || '보여 줄 데이터가 없습니다.')}</p>${allowHtml(note)}`;
   const raw = model.html[sub];
-  if (!raw) return '<p class="fc-empty">차주 예상을 만들 데이터가 없어요. 옛 DB 유입 예상 대시보드에서 데이터를 올린 뒤 다시 열어 주세요.</p>';
+  if (!raw) return '<p class="fc-empty">차주 예상을 만들 데이터가 없습니다. 「예상 → 데이터 올리기」에서 데이터를 올린 뒤 다시 열어 주세요.</p>';
   const { html, unknown } = sanitizeShare(raw);
   if (unknown.length) console.warn('DB 예상: 모르는 옛 모양', unknown);
   return `<div class="fc-share">${html}</div>`;
@@ -146,6 +126,7 @@ function paint(view, data, lib, sub) {
   const model = shareModel(data.state, data.holidays, todayStr());
   view.innerHTML = frame(sub);
   const root = view.querySelector('[data-fc="share"]');
+  root.insertAdjacentHTML('afterbegin', noteBarHtml(data.note)); // 공용폴더를 확인 못 한 채 이 PC 자료(folder 모드)
   if (lib && lib.Chart) lib.Chart.defaults.font.family = chartColor('font') || lib.Chart.defaults.font.family;
   const sw = makeSwitcher({ root, model, lib });
   root.addEventListener('click', e => {
@@ -155,7 +136,7 @@ function paint(view, data, lib, sub) {
     if (t.dataset.act === 'jump') { const el = root.querySelector('#' + t.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   sw.show(sub);
-  if (!lib || !lib.Chart) root.querySelectorAll('canvas').forEach(cv => { cv.outerHTML = '<p class="fc-muted">차트를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>'; });
+  if (!lib || !lib.Chart) root.querySelectorAll('canvas').forEach(cv => { cv.outerHTML = '<p class="fc-muted">차트를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>'; });
   screen = { view, data, lib, sub };
 }
 
@@ -166,7 +147,7 @@ export function prefetch() {
 
 /** 셸이 부른다. m = measureNav 결과(숫자를 다 채운 뒤 done) */
 export async function render(view, { m } = {}) {
-  view.innerHTML = '<div class="fc" data-fc="share"><p class="fc-loading">계산 중이에요…</p></div>';
+  view.innerHTML = '<div class="fc" data-fc="share"><p class="fc-loading">계산 중입니다…</p></div>';
   const [, data, lib] = await Promise.all([ensureCss(), loadForecast('share'), loadCharts().catch(e => { console.warn(e); return null; })]);
   const sub = (screen && screen.data === data && screen.sub) || 'all';
   paint(view, data, lib, sub);

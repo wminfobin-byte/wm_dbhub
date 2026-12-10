@@ -17,13 +17,14 @@ const WEEKADJ_DEFAULT = () => ({ ratioOn: true, strength: 50, hold: {} });
 
 /** ForecastState = 옛 전역 이름 그대로(엔진 env). 없는 키는 엔진이 옛 처음 값을 쓴다. */
 function base() {
-  return { allDataFull: [], predMode: 'next', predCutoff: '', predDropLast: false, weekAdj: WEEKADJ_DEFAULT(), manualAdjust: MANUAL_DEFAULT() };
+  return { allDataFull: [], uploadedFiles: [], predMode: 'next', predCutoff: '', predDropLast: false, weekAdj: WEEKADJ_DEFAULT(), manualAdjust: MANUAL_DEFAULT() };
 }
 
 /** data.json payload → 상태 (옛 loadFromJSON 대입 규칙) */
 export function stateFromPayload(p) {
   const s = base();
   s.allDataFull = p.dbData ? expandAll(p.dbData) : [];
+  s.uploadedFiles = p.dbFiles || [];
   if (p.predCutoff !== undefined) s.predCutoff = p.predCutoff || '';
   if (p.predMode) s.predMode = p.predMode === 'week' ? 'week' : 'next';
   if (p.predDropLast !== undefined) s.predDropLast = !!p.predDropLast;
@@ -62,6 +63,7 @@ export function stateFromIdb(r) {
   if (typeof r.predCutoff === 'string') s.predCutoff = r.predCutoff;
   for (const k of ['wsManagers', 'wsOverrides', 'wsCenters', 'wsHoliExtra', 'wsRoster', 'wsMgrDir', 'wsAttArchive', 'wsHist']) if (r[k]) s[k] = r[k];
   if (r.dbData && r.dbData.length) s.allDataFull = expandAll(r.dbData);
+  if (r.dbFiles) s.uploadedFiles = r.dbFiles;
   if (r.attendData) s.attendanceData = r.attendData;
   if (r.attendFiles) s.attendanceFiles = r.attendFiles;
   if (r.attendMonth) s.attendanceMonth = r.attendMonth;
@@ -90,15 +92,24 @@ export function overlayPayload(local, p) {
 }
 
 // ---------- 보관 기간(옛 purgeOldData를 메모리에서만) ----------
-function retentionCutoff(now, weeks) { const d = new Date(now.getTime()); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - weeks * 7); return formatDate(d); }
+export function retentionCutoff(now, weeks) { const d = new Date(now.getTime()); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - weeks * 7); return formatDate(d); }
 const purged = new WeakMap(); // allDataFull → { cut, out }
 /** 옛 화면이 열 때 하는 정리: DB 행은 dbWeeks주, 실제 유입은 acWeeks주보다 오래된 것을 뺀다. 원래 상태·배열은 그대로 두고 새 상태를 돌려준다. */
 export function purgeOld(state, { now = new Date(), dbWeeks = 12, acWeeks = 2 } = {}) {
   const dbCut = retentionCutoff(now, dbWeeks), acCut = retentionCutoff(now, acWeeks);
   const src = state.allDataFull || [];
   let hit = purged.get(src);
-  if (!hit || hit.cut !== dbCut) { hit = { cut: dbCut, out: src.filter(d => d.dateStr >= dbCut) }; purged.set(src, hit); }
+  if (!hit || hit.cut !== dbCut) {
+    const kept = src.filter(d => d.dateStr >= dbCut);
+    hit = { cut: dbCut, out: kept, files: new Set(kept.map(d => d.fileName).filter(Boolean)) };
+    purged.set(src, hit);
+  }
   const out = { ...state, allDataFull: hit.out };
-  if (Array.isArray(state.actualInflowData)) out.actualInflowData = state.actualInflowData.filter(d => d.inflowDate >= acCut);
+  // 옛 purgeOldData: 남은 행에 없는 DB 파일은 목록에서 빼고, 실제 유입이 다 지워지면 그 파일 목록도 비운다
+  if (Array.isArray(state.uploadedFiles)) out.uploadedFiles = state.uploadedFiles.filter(f => hit.files.has(f));
+  if (Array.isArray(state.actualInflowData)) {
+    out.actualInflowData = state.actualInflowData.filter(d => d.inflowDate >= acCut);
+    if (!out.actualInflowData.length) out.actualInflowFiles = [];
+  }
   return out;
 }

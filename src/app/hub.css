@@ -44,3 +44,43 @@ body[data-hub-group="settings"] #targetHost .toprow, body[data-hub-group="settin
   .hub-side { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .hub-body { margin-left: 0; }
 }
+/* 로그인(6단계) */
+.hub-login { max-width: 420px; }
+.hub-login form { display: grid; gap: 10px; margin: 8px 0 4px; }
+.hub-login label { display: grid; gap: 4px; font-size: 13px; color: var(--sub); }
+.hub-login input { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); }
+.hub-login input:focus-visible { outline: 2px solid var(--pri); outline-offset: 1px; }
+.hub-login .hub-btn { justify-self: start; }
+.hub-login-sub { margin-top: 14px; font-size: 13px; }
+.hub-login-first { margin-top: 18px; border-top: 1px solid var(--line2); padding-top: 12px; }
+.hub-login-first summary { cursor: pointer; color: var(--sub); font-size: 13px; }
+.hub-btn[disabled], .hub-linkbtn[disabled] { opacity: .55; cursor: default; }
+.hub-linkbtn { font: inherit; font-size: inherit; padding: 0; border: 0; background: none; color: var(--pri); cursor: pointer; text-decoration: underline; }
+.hub-user { margin: 20px 12px 0; padding-top: 12px; border-top: 1px solid var(--line2); display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
+.hub-user-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-user-id small { color: var(--sub); font-size: 12px; }
+.hub-user .hub-linkbtn { font-size: 12px; flex: none; }
+.hub-note { margin: 8px 12px 0; font-size: 12px; color: var(--warn); }
+/* 계정 관리(6단계) */
+.acc-card { max-width: 880px; margin-bottom: 16px; }
+.acc-card h3 { font-size: 14px; margin: 0 0 8px; }
+.acc-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+.acc-table th { text-align: left; font-weight: 500; color: var(--sub); border-bottom: 1px solid var(--line); padding: 6px 8px; }
+.acc-table td { border-bottom: 1px solid var(--line2); padding: 7px 8px; vertical-align: top; }
+.acc-btns { white-space: nowrap; }
+.acc-btns .hub-linkbtn { margin-right: 10px; }
+.acc-del { color: var(--bad); }
+.acc-fs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; }
+.acc-ok { color: var(--ok); }
+.acc-warn { color: var(--warn); }
+.acc-edit, .acc-new, .acc-filter { border-top: 1px solid var(--line2); padding-top: 12px; margin-top: 12px; display: grid; gap: 8px; }
+.acc-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; border-top: 0; margin-top: 0; padding-top: 0; }
+.acc-edit label, .acc-new label, .acc-filter label { display: grid; gap: 4px; font-size: 13px; color: var(--sub); max-width: 320px; }
+.acc-edit input[type="password"], .acc-new input, .acc-filter input, .acc-filter select { font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); }
+.acc-new .hub-btn, .acc-edit .hub-btn { justify-self: start; }
+.acc-bundles { display: flex; gap: 6px; margin: 0; }
+.acc-perm-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.acc-perm-g { width: 56px; color: var(--sub); font-size: 12px; }
+.acc-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink); }
+.hub-btn-soft { background: var(--pri-soft); color: var(--pri); border-color: var(--pri-soft); }
+.acc-bypass { margin-top: 14px; font-size: 12px; }

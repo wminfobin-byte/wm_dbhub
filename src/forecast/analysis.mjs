@@ -7,7 +7,7 @@ import { effectiveRows, DB_TYPES, MEDIA_TYPES, WEEK_ORDER, WEEK_LABELS, formatHo
 import { analysisModel, weekOptions, comparisonCells, ANALYSIS_LANGS, ANALYSIS_LANGS_SUB, PERIODS } from '../lib/forecast-analysis.mjs';
 import { loadCharts, loadScriptOnce, replaceChart, chartColor, sweepCharts } from '../app/cdn.mjs';
 import { TARGET_CDN } from '../target/loader.mjs';
-import { DB_COLOR, MEDIA_COLOR, todayStr, fnum, fnd, esc, ensureCss, setRerender } from './common.mjs';
+import { DB_COLOR, MEDIA_COLOR, todayStr, fnum, fnd, esc, ensureCss, setRerender, allowHtml, noteBarHtml } from './common.mjs';
 
 export const CHART_IDS = ['dailyTrendChart', 'dowChart', 'dbTypeChart', 'mediaGroupChart', 'tbTimeChart', 'spTimeChart'];
 const PKG_COLS = ['더위크', '결합', '일본어', '중국어', '스페인어', '프랑스어', '톡이즈'];
@@ -55,7 +55,7 @@ function cmpTable(model, period, week, lang) {
 export function cmpBody(model, week) {
   const weekEnd = new Date(week + 'T00:00:00'); weekEnd.setDate(weekEnd.getDate() + 6);
   const we = `${weekEnd.getFullYear()}-${String(weekEnd.getMonth() + 1).padStart(2, '0')}-${String(weekEnd.getDate()).padStart(2, '0')}`;
-  let h = model.lastDataDate && model.lastDataDate < we ? `<p class="fc-note fc-warn">선택한 주는 아직 진행 중이에요(마지막 데이터: ${model.lastDataDate}).</p>` : '';
+  let h = model.lastDataDate && model.lastDataDate < we ? `<p class="fc-note fc-warn">선택한 주는 아직 진행 중입니다(마지막 데이터: ${model.lastDataDate}).</p>` : '';
   for (const p of PERIODS) {
     h += `<h4 class="fc-period">${p}</h4>`;
     for (const lang of ANALYSIS_LANGS) {
@@ -96,7 +96,7 @@ function pkgSection(model) {
 
 /** 화면 HTML. model이 없으면 안내 한 줄. */
 export function analysisHtml(model, { week, note } = {}) {
-  if (!model) return `<div class="fc" data-fc="analysis"><p class="fc-empty">${esc(note || '보여 줄 데이터가 없어요.')}</p></div>`;
+  if (!model) return `<div class="fc" data-fc="analysis"><p class="fc-empty">${esc(note || '보여 줄 데이터가 없습니다.')}</p>${allowHtml(note)}</div>`;
   const chart = (id, title, wide) => `<div class="fc-card fc-chart${wide ? ' wide' : ''}"><h3>${title}</h3><div class="fc-cv"><canvas id="${id}"></canvas></div></div>`;
   let h = '<div class="fc" data-fc="analysis">';
   h += `<div class="fc-grid g32">${chart('dailyTrendChart', '일별 유입 추이')}${chart('dowChart', '요일별 평균 유입')}</div>`;
@@ -168,7 +168,7 @@ let holidaysHooked = false;
 /** root에 차트를 그린다. 앞서 그려 화면에서 빠진 차트는 먼저 destroy. opt = 테스트용 {font, color} */
 export function drawCharts(root, model, lib, opt = {}) {
   if (!lib || !lib.Chart) {
-    root.querySelectorAll('.fc-cv').forEach(el => { el.innerHTML = '<p class="fc-muted">차트를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>'; });
+    root.querySelectorAll('.fc-cv').forEach(el => { el.innerHTML = '<p class="fc-muted">차트를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>'; });
     return;
   }
   sweepCharts(lib.Chart);
@@ -185,6 +185,7 @@ async function paint(view, data, lib) {
   const model = analysisModel(rowsFor(data.state), data.holidays);
   view.innerHTML = analysisHtml(model, {});
   const root = view.querySelector('[data-fc="analysis"]');
+  root.insertAdjacentHTML('afterbegin', noteBarHtml(data.note)); // 공용폴더를 확인 못 한 채 이 PC 자료(folder 모드)
   screen = { root, model, data, lib };
   root.addEventListener('change', e => {
     const s = e.target.closest('[data-act="week"]');
@@ -197,7 +198,7 @@ async function paint(view, data, lib) {
     try {
       if (!globalThis.XLSX) await loadScriptOnce(TARGET_CDN.find(u => u.includes('xlsx')));
       model.engine.downloadPackageMediaExcel();
-    } catch (err) { console.error(err); b.textContent = '엑셀을 만들지 못했어요'; }
+    } catch (err) { console.error(err); b.textContent = '엑셀을 만들지 못했습니다'; }
     finally { b.disabled = false; }
   });
   drawCharts(root, model, lib);
@@ -210,7 +211,7 @@ export function prefetch() {
 
 /** 셸이 부른다. m = measureNav 결과(숫자를 다 채운 뒤 done) */
 export async function render(view, { m } = {}) {
-  view.innerHTML = '<div class="fc" data-fc="analysis"><p class="fc-loading">계산 중이에요…</p></div>';
+  view.innerHTML = '<div class="fc" data-fc="analysis"><p class="fc-loading">계산 중입니다…</p></div>';
   const [, data, lib] = await Promise.all([ensureCss(), loadForecast('analysis'), loadCharts().catch(e => { console.warn(e); return null; })]);
   await paint(view, data, lib);
   setRerender(() => paint(view, screen ? screen.data : data, lib));

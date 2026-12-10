@@ -115,6 +115,13 @@ export function parseExcelDate(v) {
   if (typeof v === 'string') { const d = new Date(v); return isNaN(d.getTime()) ? null : d; }
   return null;
 }
+/** 유입 시각 → 분배 배치(옛 getBatchInfo): 10:00~14:14 당일 오후, 14:15부터 다음날 오전, 그 전은 당일 오전 */
+export function getBatchInfo(dt) {
+  const t = dt.getHours() * 60 + dt.getMinutes();
+  if (t >= 600 && t < 855) return { batchDate: formatDate(dt), batchPeriod: '오후' };
+  if (t >= 855) { const n = new Date(dt); n.setDate(n.getDate() + 1); return { batchDate: formatDate(n), batchPeriod: '오전' }; }
+  return { batchDate: formatDate(dt), batchPeriod: '오전' };
+}
 /** 토요일 시작 주의 토요일 날짜 */
 export function getWeekStart(ds) {
   const d = new Date(ds + 'T00:00:00'), dw = d.getDay(), df = dw === 6 ? 0 : dw + 1;
