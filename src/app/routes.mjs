@@ -1,7 +1,6 @@
 // 이 파일이 하는 일: 좌측 메뉴 목록과 주소(#/그룹/메뉴) 해석. 화면을 건드리지 않는 순수 모듈.
 // 읽고 쓰는 저장소 키: 없음 / 부르는 감시 프로그램 파일: 없음
 
-const OLD_FORECAST = 'https://wminfobin-byte.github.io/wmdbpick/';
 
 export const GROUPS = [
   { id: 'forecast', label: '예상', cadence: '매주', collapsed: false },
@@ -14,11 +13,11 @@ export const GROUPS = [
 // kind: accounts(계정 관리, src/app/accounts.mjs) | home(오늘 할 일) | target(목표 도구 화면) | forecast(예상 화면, module = src/forecast/<module>.mjs) | old(아직 옛 화면) | link(새 탭 문서)
 export const ROUTES = [
   { id: 'home', hash: '#/home', group: null, label: '오늘 할 일', kind: 'home', desc: '지금 할 일로 가는 바로가기' },
-  { id: 'f-analysis', hash: '#/forecast/analysis', group: 'forecast', label: '유입 분석', kind: 'forecast', module: 'analysis', old: OLD_FORECAST, desc: '지난 DB 유입을 요일·시간·매체별로 봅니다' },
-  { id: 'f-prediction', hash: '#/forecast/prediction', group: 'forecast', label: '차주 예상', kind: 'forecast', module: 'prediction', old: OLD_FORECAST, desc: '타임보드·스페셜 스케줄을 넣고 다음 주 유입을 예상합니다' },
-  { id: 'f-share', hash: '#/forecast/share', group: 'forecast', label: 'DB 예상', kind: 'forecast', module: 'share', old: OLD_FORECAST, desc: '공유용 DB 예상 화면' },
-  { id: 'f-work', hash: '#/forecast/workstatus', group: 'forecast', label: '근무현황', kind: 'forecast', module: 'workstatus', old: OLD_FORECAST, desc: '상담원 근무·주말 근무자 현황' },
-  { id: 'f-upload', hash: '#/forecast/upload', group: 'forecast', label: '데이터 올리기', kind: 'forecast', module: 'upload', old: OLD_FORECAST, desc: 'DB 파일·실제 유입 올리기, 공용폴더 자동 불러오기' },
+  { id: 'f-analysis', hash: '#/forecast/analysis', group: 'forecast', label: '유입 분석', kind: 'forecast', module: 'analysis', desc: '지난 DB 유입을 요일·시간·매체별로 봅니다' },
+  { id: 'f-prediction', hash: '#/forecast/prediction', group: 'forecast', label: '차주 예상', kind: 'forecast', module: 'prediction', desc: '타임보드·스페셜 스케줄을 넣고 다음 주 유입을 예상합니다' },
+  { id: 'f-share', hash: '#/forecast/share', group: 'forecast', label: 'DB 예상', kind: 'forecast', module: 'share', desc: '공유용 DB 예상 화면' },
+  { id: 'f-work', hash: '#/forecast/workstatus', group: 'forecast', label: '근무현황', kind: 'forecast', module: 'workstatus', desc: '상담원 근무·주말 근무자 현황' },
+  { id: 'f-upload', hash: '#/forecast/upload', group: 'forecast', label: '데이터 올리기', kind: 'forecast', module: 'upload', desc: 'DB 파일·실제 유입 올리기, 공용폴더 자동 불러오기' },
   { id: 'd-today', hash: '#/dist/today', group: 'dist', label: '오늘 작업', kind: 'target', target: { tab: 'today' }, when: '아침', hours: [0, 11], desc: '파일을 올려 목표를 산정하고 보고·공유까지' },
   { id: 'd-rooms', hash: '#/dist/rooms', group: 'dist', label: '분배방 만들기', kind: 'target', target: { tab: 'afternoon', pane: 'rooms' }, when: '종일', desc: 'CMS 분배방을 만듭니다(하루 종일)' },
   { id: 'd-afternoon', hash: '#/dist/afternoon', group: 'dist', label: '오후 수량 나누기', kind: 'target', target: { tab: 'afternoon', pane: 'calc' }, when: '14시', hours: [14, 24], desc: '오후 2시 추가 분배 수량을 나눕니다' },

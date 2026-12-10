@@ -138,8 +138,7 @@ function route() {
     window.scrollTo(0, 0);
     openForecast(r, box, m).catch(e => {
       console.error(e);
-      box.innerHTML = `<div class="hub-card"><h2>${esc(r.label)}</h2><p>화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>`
-        + `<p><a class="hub-btn" href="${esc(r.old)}" target="_blank" rel="noopener">옛 화면 열기</a></p></div>`;
+      box.innerHTML = `<div class="hub-card"><h2>${esc(r.label)}</h2><p>화면을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p></div>`;
       m.done();
     });
     return;

@@ -6,7 +6,7 @@
 import { realFs } from './hub-fs.mjs';
 
 // 바꾸는 날(docs/swap-day.md) 'folder'로 바꿔 배포한다
-export const REMOTE_MODE = 'github';
+export const REMOTE_MODE = 'folder'; // 12-10 바꾸는 날: 예상 데이터 원본 = 공용폴더 예상_데이터.json
 export const FOLDER_DATA_PATH = '00_2023년 이전자료/10000_고객사업팀/00 DB_분배/_자동백업/예상_데이터.json';
 
 const ls = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
