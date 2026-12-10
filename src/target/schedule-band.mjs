@@ -4,7 +4,8 @@
 //   목표 도구 복사본 코드는 고치지 않는다. 표를 그리는 renderAlloc을 감싸 그 뒤에 띠를 다시 그린다.
 //   목표 도구 화면이 뜬 뒤(loader가 쉬는 틈에) 이 파일을 받는다 — 목표 도구 메뉴 여는 속도에 들어가지 않게.
 //   다른 창(옛 목표 도구 사이트·다른 허브 탭)이 ①을 바꿨을 수 있어 이 창이 다시 보이거나 포커스를 받으면 ①을 저장소대로 다시 읽는다(QA P5-9).
-// 읽고 쓰는 저장소 키: 읽기 — db_forecast_idb schedules(이 PC 것만, 원격은 받지 않음) / 쓰기 — wmTargetDB allocs(버튼을 눌렀을 때만, target-allocs)
+//   ① 상품·비중을 고치면(합 100이 되면) 그 슬롯 스케줄의 소재·DB 종류 비중도 바꾼다(2026-12-10, target-allocs writeBackMedia).
+// 읽고 쓰는 저장소 키: 읽기 — db_forecast_idb schedules(이 PC 것만, 원격은 받지 않음) / 쓰기 — wmTargetDB allocs(버튼을 눌렀을 때만, target-allocs), 스케줄(① 상품·비중을 고쳤을 때, schedule-write)
 // 부르는 감시 프로그램 파일: 없음
 import { planLink, orphanSlots } from '../lib/schedule-link.mjs';
 
@@ -57,6 +58,27 @@ export function wrapOnce(obj, name, after) {
   return true;
 }
 
+/** ① 표 칸(data-*) → 그 슬롯 id. 상품·비중을 바꾸는 칸만(유입 DB 칸은 소재와 상관없음) */
+export function allocSlotOf(d) {
+  const k = d && (d.ashare || d.adel || d.anew);
+  if (!k) return null;
+  return String(k).split('|').slice(0, 3).join('|');
+}
+
+/** 목표 도구 ① 칸 저장 함수(고전 스크립트 전역)를 감싸, 저장 뒤 그 슬롯 상품·비중을 스케줄 소재로 보낸다(2026-12-10) */
+function wrapAllocSave(name, links) {
+  const orig = globalThis[name];
+  if (typeof orig !== 'function' || orig.__hubMedia) return;
+  const w = async function (ev) {
+    const r = await orig.apply(this, arguments);
+    const sid = r && ev && ev.target ? allocSlotOf(ev.target.dataset) : null;
+    if (sid) links.writeBackMedia(sid).then(x => { if (x && x.ok === false) console.warn('스케줄 소재를 고치지 못했습니다', x.note); }).catch(e => console.error(e));
+    return r;
+  };
+  w.__hubMedia = true;
+  globalThis[name] = w;
+}
+
 let schedules = null;
 let busy = false;
 
@@ -96,6 +118,8 @@ export async function attach(deps = {}) {
     finally { busy = false; refresh(); }
   }
   wrapOnce(globalThis, 'renderAlloc', refresh);
+  wrapAllocSave('onAllocChange', links);
+  wrapAllocSave('onAllocClick', links);
   onForecastChange(d => { const list = schedulesFromChange(d); if (list) { schedules = list; refresh(); } });
   // 창에 돌아오면 ①과 스케줄을 다시 읽는다(다른 창이 바꿨을 수 있음). ①이 그대로면 reloadAllocs는 다시 그리지 않으므로 띠만 맞춘다
   const again = () => {

@@ -19,13 +19,15 @@ import { loadCharts, loadScriptOnce, replaceChart, chartColor, sweepCharts } fro
 import { TARGET_CDN } from '../target/loader.mjs';
 import { DB_COLOR, MEDIA_COLOR, todayStr, esc, ensureCss, setRerender, allowHtml } from './common.mjs';
 import { sanitizeOld, propClasses, PROP_CLASSES } from './sanitize.mjs';
+import { bkFormHtml, bkState, attachBk, bkFieldsFor, readBkRates, agencyNow, readBkValues, applyBkForm, setBkFields, EMPTY_BK, markBookingRows, fileEditNote } from './booking-form.mjs';
+import { fillCalc } from '../lib/booking-sync.mjs';
 
 const ACTIONS = new Set(PRED_ACTIONS);
 /** 옛 함수가 값을 읽는 틀 입력칸(id는 옛 것 그대로) */
 export const FRAME_INPUTS = ['schedType', 'schedDate', 'schedHour', 'schedMedia', ...DB_TYPES.map(t => 'pct_' + t), 'manualDB', 'adCost',
   'secWeightUpper', 'secWeightLower', 'secBasisUpper', 'secBasisLower'];
 /** 엑셀 라이브러리가 있어야 하는 버튼(누를 때 받는다) */
-const NEEDS_XLSX = new Set(['ysLearnUpload', 'wkHoldUpload', 'bkUpload', 'downloadPredExcel', 'downloadYesangExcel']);
+const NEEDS_XLSX = new Set(['ysLearnUpload', 'wkHoldUpload', 'downloadPredExcel', 'downloadYesangExcel']); // bkUpload는 부킹 반영(booking-feed)이 받는다
 const DATE_EDIT_NOTE = '날짜가 바뀌어 화면을 새로 계산했습니다. 고치던 일정은 표에서 [수정]을 다시 눌러 주세요.';
 export const EXTERNAL_NOTE = '다른 창이나 공용폴더에서 바뀐 내용을 반영했습니다. 고치던 스케줄은 다시 눌러 주세요.';
 
@@ -170,15 +172,16 @@ export function predFrame() {
   <div class="fc-row"><h3>타임보드 / 스페셜 스케줄</h3><button type="button" id="toggleOldBtn" class="fc-btn ghost small" hidden ${act('toggleOldSchedules')}></button></div>
   <p class="fc-subtxt">${HOURS_NOTE}</p>
   <div class="fc-bkdrop" data-bkdrop>
-    <label class="fc-file" title="네이버_부킹_현황_*.xlsx — 월별 부킹현황(타임보드)·스페셜DA(스페셜) 시트에서 차주 슬롯과 광고비를 읽습니다">네이버 부킹 파일 올리기 (클릭 또는 끌어놓기)<input type="file" accept=".xlsx" hidden ${act('bkUpload', ['$el'], 'change')}></label>
-    <span class="fc-subtxt">광고비 = 정가×0.7 · 미판 칸 금액 · 무상 정가×0.5(평일/주말·공휴일 정가) → 대행비 제외(TB×0.8 / SP×0.85), 만원</span>
+    <label class="fc-file" title="네이버_부킹_현황_*.xlsx — 월별 부킹현황(타임보드)·스페셜DA(스페셜) 시트에서 오늘 이후 슬롯과 광고비를 읽어 스케줄에 맞춥니다">네이버 부킹 파일 반영 (클릭 또는 끌어놓기)<input type="file" accept=".xlsx" hidden ${act('bkUpload', ['$el'], 'change')}></label>
+    <span class="fc-subtxt">부킹 파일은 저절로 반영됩니다. 다른 파일을 바로 반영할 때만 씁니다.</span>
   </div>
-  <div id="bkPreview"></div>
+  <div id="bkPreview" hidden></div>
   <div class="fc-sched-form">
     <select id="schedType"><option value="timeboard">타임보드</option><option value="special">스페셜</option></select>
     <input type="date" id="schedDate" class="fc-in">
     <select id="schedHour"></select>
   </div>
+  ${bkFormHtml()}
   <div class="fc-media-row">
     <label class="fc-pct">매체 코드·비중 <input type="text" id="schedMedia" class="fc-in fc-in-lg" placeholder="예: tw 70, japer 30" autocomplete="off" data-media></label>
     <span class="fc-subtxt" data-mediainfo>${MEDIA_NOTE}</span>
@@ -187,7 +190,6 @@ export function predFrame() {
     <p class="fc-subtxt">DB 종류별 비중 (%) — 합계 100%</p>
     <div class="fc-flexrow">${pct}<span id="pctTotal" class="fc-b fc-ok">합계: 100%</span>
       <span class="fc-split"><label class="fc-pct fc-em">예상 DB수 <input type="number" id="manualDB" value="" min="0" class="fc-in fc-in-md" placeholder="자동"> <span class="fc-muted">비우면 자동계산</span></label></span>
-      <span class="fc-split"><label class="fc-pct fc-warnc">광고비 <input type="number" id="adCost" value="0" min="0" step="10000" class="fc-in fc-in-md" placeholder="만원"> <span class="fc-muted">만원</span></label></span>
       <button type="button" id="schedAddBtn" class="fc-btn" ${act('addSchedule')}>추가</button>
       <button type="button" id="schedCancelBtn" class="fc-btn ghost" hidden ${act('cancelEdit')}>취소</button>
     </div>
@@ -309,8 +311,18 @@ function afterRender(s, { fill, clear, typed } = {}) {
   const v = inp ? mediaAfterRender(inp.value, { fill, clear, typed }) : null;
   if (v !== null) inp.value = v;
   applyMediaForm(s.root);
-  markMediaRows(s.root, s.session ? s.session.vars().schedules : []);
+  // 부킹 광고비 칸: [수정]이면 그 스케줄 값, 저장·취소 뒤면 비움(저장하는 사이 사람이 넣은 값은 둠)
+  if (fill && fill.type) { setBkFields(s.root, bkFieldsFor(fill, agencyNow())); const fn = fileEditNote(fill); if (fn) band(s.root, fn); }
+  else if (clear && !(typed && ['bkList', 'bkPct', 'bkAmount'].some(k => keepTyped((s.root.querySelector('#' + k) || {}).value, typed[k])))) setBkFields(s.root, EMPTY_BK);
+  updateBk(s);
+  const list = s.session ? s.session.vars().schedules : [];
+  markMediaRows(s.root, list);
+  markBookingRows(s.root, list);
 }
+const holOf = s => ds => !!(s.data && s.data.holidays && s.data.holidays.set && s.data.holidays.set.has(ds));
+/** 칸이 바뀔 때마다 광고비 다시 계산 */
+function bkValues(root) { return { ...readInputs(root), ...readBkValues(root) }; }
+function updateBk(s) { return applyBkForm(s.root, bkValues(s.root), readBkRates(), holOf(s), agencyNow()); }
 
 /** t = data-act 요소, args = 정해 준 인자(끌어다 놓은 파일처럼 요소에서 못 읽는 것) */
 /** 계산 중(앞 동작이 아직 도는 중)에 누른 [추가]/[수정]은 버리지 않고 끝난 뒤 한 번 누른다. 다른 동작은 예전처럼 건너뜀 */
@@ -328,6 +340,34 @@ export function keepTyped(now, snap) {
   return snap !== undefined && String(now) !== String(snap);
 }
 
+/** 부킹 파일 상자: 엔진 미리보기 대신 부킹 반영(booking-feed)으로 스케줄에 바로 맞춘다 */
+async function uploadBooking(s, a, input) {
+  const file = a[0] && a[0].files && a[0].files[0];
+  if (!file) return;
+  try {
+    const feed = await window.HUB_BOOKING_READY;
+    if (!feed) { band(s.root, '부킹 반영을 불러오지 못했습니다. 새로고침해 주세요.'); return; }
+    const r = await feed.applyBuffer(await file.arrayBuffer(), file.name, file.lastModified);
+    band(screen ? screen.root : s.root, r.note); // 반영하면 화면을 새로 그리므로 지금 화면에
+  } finally { if (input && input.type === 'file') input.value = ''; }
+}
+
+/** 부킹 파일로 새로 생긴 스케줄(needCalc)의 예상 DB를 이 PC 엔진으로 계산해 저장.
+ *  스케줄 고치기 길(updateSchedules)로: 공용폴더보다 뒤처진 PC는 먼저 받고, 받은 목록에 채울 것이 없으면 쓰지 않는다(QA T6 I-1).
+ *  쓰면 저장소 알림으로 화면을 새로 그린다. 못 쓰면(권한·막힘) 1분 동안 다시 하지 않는다 */
+let fillTried = 0;
+async function fillNeedCalc(s) {
+  const live = s.session && s.session.vars().schedules;
+  if (!live || !live.some(x => x && x.needCalc) || Date.now() - fillTried < 60000) return;
+  fillTried = Date.now();
+  try {
+    const { updateSchedules } = await import('../store/schedule-write.mjs');
+    const ses = s.session;
+    const r = await updateSchedules(list => { const f = fillCalc(list, p => ses.engine.makeSchedule(p)); return f.n ? f.list : null; });
+    if (r.ok) fillTried = 0; else console.warn('예상 DB 채우기를 저장하지 못했습니다', r.note);
+  } catch (e) { console.warn('예상 DB 채우기를 저장하지 못했습니다', e); }
+}
+
 async function runAct(t, args) {
   const s = screen;
   // 줄 설 때는 앞 동작이 시작할 때 고치던 스케줄(사람이 본 상태)을 기억한다 — 앞 동작이 지우기였으면 이미 풀려 있으므로(QA P7-13 M-1)
@@ -342,13 +382,30 @@ async function runAct(t, args) {
     const plan = beforeAct(s.session, todayStr());
     if (plan === 'stop') { rebuild(s); band(s.root, DATE_EDIT_NOTE); return; }
     if (plan === 'new') { s.session = makeSession(s.data); s.lastHtml = new Map(); s.session.render(); }
-    const values = readInputs(s.root);
+    if (name === 'bkUpload') { await uploadBooking(s, args || argsOf(t.dataset.args, t), t); return; }
+    const values = bkValues(s.root);
     const pv = s.session.vars();
     const pre = { ids: new Set((pv.schedules || []).map(x => x.id)), editing: pv.editingScheduleId, list: (pv.schedules || []).map(x => ({ id: x.id, schedDate: x.schedDate, hour: x.hour, type: x.type })) };
     const wasEditing = pre.editing != null;
-    if (name === 'addSchedule') { const d = dupSchedule(pv.schedules, values, pre.editing); if (d) { band(s.root, dupNote(d)); return; } }
+    let st = null, prevBk = null;
+    if (name === 'addSchedule') {
+      const d = dupSchedule(pv.schedules, values, pre.editing); if (d) { band(s.root, dupNote(d)); return; }
+      // 광고비는 부킹 구분대로 계산한 값만(수기로 숫자를 넣는 칸 없음)
+      st = bkState(values, readBkRates(), holOf(s), agencyNow());
+      if (st.adCost == null) { band(s.root, st.preview); return; }
+      values.adCost = String(st.adCost);
+      const ed = pre.editing != null ? (pv.schedules || []).find(x => x.id === pre.editing) : null;
+      prevBk = ed && ed.bk ? ed.bk : null;
+    }
     const r = await actChain(s.session, name, args || argsOf(t.dataset.args, t), values, (t.dataset.then || '').split(' ').filter(Boolean));
     const puts = r.puts;
+    if (st && Array.isArray(puts.schedules)) {
+      // 옛 함수는 스케줄을 새로 만든다 → 부킹 칸(bk)을 붙여 저장하고, 세션 안 스케줄에도 붙인다(다음 저장에서 빠지지 않게)
+      const key = values.schedType + '|' + values.schedDate + '|' + parseInt(values.schedHour, 10);
+      puts.schedules = attachBk(puts.schedules, key, st.bk, prevBk);
+      const saved = puts.schedules.find(x => x && x.type + '|' + x.schedDate + '|' + x.hour === key);
+      for (const x of s.session.vars().schedules || []) if (saved && x.id === saved.id) { x.bk = structuredClone(saved.bk); delete x.needCalc; }
+    }
     if (Object.keys(puts).length) {
       try {
         selfWrite = true;
@@ -448,7 +505,8 @@ function paint(view, data, lib, note, { reuse = false } = {}) {
   applyRender(root, first, screen, lib);
   // 고치던 스케줄로 돌아왔으면 매체 칸을 그 스케줄 매체로(세션 입력값의 빈 매체 칸이 media를 지우지 않게)
   const em = editingMedia(session.vars());
-  afterRender(screen, em === null ? {} : { fill: { media: em ? parseMediaText(em).media : null } });
+  const sv = session.vars(), ed = sv.editingScheduleId != null ? (sv.schedules || []).find(x => x.id === sv.editingScheduleId) : null;
+  afterRender(screen, em === null ? {} : { fill: { ...(ed || {}), media: em ? parseMediaText(em).media : null } });
   if (!lib || !lib.Chart) root.querySelector('.fc-cv').innerHTML = '<p class="fc-muted">차트를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>';
   band(root, openNote(data, note));
   showSync(root);
@@ -471,12 +529,14 @@ function paint(view, data, lib, note, { reuse = false } = {}) {
         const ad = e.target.closest('[data-adopt]'); if (ad) { clickAdopt(ad, () => screen); return; }
       }
       if (ev === 'input' && e.target.matches && e.target.matches('[data-media]')) { applyMediaForm(root); return; }
+      if (e.target.matches && e.target.matches('[data-bkform] input, #schedType, #schedDate, #schedHour') && screen && screen.root === root) updateBk(screen);
       const t = e.target.closest('[data-act]');
       if (!t || !root.contains(t) || (t.dataset.on || 'click') !== ev) return;
       if (ev === 'click' && t.tagName === 'LABEL') return; // 파일 상자 label은 input의 change로
       runAct(t);
     });
   }
+  fillNeedCalc(screen);
   root.addEventListener('keydown', e => {
     if (!enterSubmits(e)) return;
     e.preventDefault();

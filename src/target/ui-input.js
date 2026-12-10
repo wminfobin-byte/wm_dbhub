@@ -68,26 +68,19 @@ UI_INIT.push(() => {
 
 // ================= ⑤ 설정 › 부킹 =================
 const slotKey = s => U.slotId(s.date, s.hour, s.kind);
-async function saveSlots(merged) {
-  S.slots = merged.map(s => Object.assign({}, s, { id: slotKey(s) }));
-  await M.store.replaceAll('slots', S.slots);
-}
-async function onBooking(buf) {
-  const st = cfg();
-  const res = await M.booking.parseBooking(buf, { XLSX, JSZip }, st);
-  if (!res.slots.length && res.warnings.length) throw new Error(res.warnings[0]);
-  const old = new Map(S.slots.map(s => [slotKey(s), s]));
-  const fileSlots = res.slots.map(s => {
-    const o = old.get(slotKey(s));
-    // 같은 칸이 그대로면 이전 확인 표시를 이어 간다
-    if (o && o.confirmed && o.source === 'file' && o.cellAmount === s.cellAmount && o.class === s.class) s.confirmed = true;
-    return s;
-  });
-  const manual = S.slots.filter(s => s.source === 'manual');
-  await saveSlots(M.booking.mergeSlots(fileSlots, manual));
-  for (const [ym, rc] of Object.entries(res.rateCards)) { S.rateCards[ym] = rc; await M.store.put('rateCards', { ym, weekday: rc.weekday, weekend: rc.weekend }); }
-  S.bookingWarnings = res.warnings;
-  toast('슬롯 ' + res.slots.length + '개를 읽었습니다');
+// 허브(2026-12-10 부킹 ↔ 스케줄 한 목록): 슬롯은 차주 예상 스케줄에서 만든다(schedule-slots.mjs가 S.slots를 채움).
+// 부킹 파일 반영은 허브 booking-feed(window.HUB_BOOKING)가 스케줄에 하고, 여기서는 부르기만 한다.
+const hubBooking = async () => { const f = await window.HUB_BOOKING_READY; if (!f) throw new Error('부킹 반영을 불러오지 못했습니다. 새로고침해 주세요.'); return f; };
+// 파일 상자(ui-core fileBox)는 이름만 넘기므로, 고른 파일 시각은 change를 먼저(capture) 받아 적어 둔다.
+// 시각을 모르면 0: 그 뒤 감시 프로그램이 가져온 공용 파일을 「더 오래됨」으로 막지 않게(QA T7 I-1)
+let bookingPicked = null;
+async function onBooking(buf, name) {
+  const mtime = bookingPicked && bookingPicked.name === name ? bookingPicked.mtime : 0;
+  bookingPicked = null;
+  const r = await (await hubBooking()).applyBuffer(buf, name, mtime);
+  S.bookingWarnings = r.warnings || [];
+  if (r.cls === 'bad' || r.cls === 'warn') throw new Error(r.note);
+  toast(r.note);
 }
 function rawSlotCounts() { return U.countRawBySlot(S.rawAll.filter(r => S.selectedRounds.has(r.round))); }
 
@@ -114,76 +107,24 @@ function renderBooking() {
     const cost = M.booking.slotCost(s, st);
     const raw = counts[id] ? Object.entries(counts[id]).map(([p, n]) => p + ' ' + n).join(', ') : '';
     const chk = s.check ? (s.confirmed ? '<span class="tag ok">확인함</span> <button class="ghost small" data-unconf="' + esc(id) + '">취소</button>' : '<button class="small" data-conf="' + esc(id) + '">확인</button>') : '';
-    const del = s.source === 'manual' ? ' <button class="danger small" data-sdel="' + esc(id) + '">삭제</button>' : '';
     return '<tr class="' + (s.check && !s.confirmed ? 'check' : s.date === S.distDate ? 'hi' : '') + '"><td>' + esc(s.date) + '</td><td class="n">' + s.hour + '시</td><td>' + esc(s.kind) + '</td><td>' + esc(s.class) + (s.discountPct != null ? ' ' + s.discountPct + '%' : '') + '</td>' +
-      '<td class="n">' + won(s.listPrice) + '</td><td class="n">' + won(s.cellAmount) + '</td><td class="n">' + won(cost) + '</td><td>' + chk + del + '</td>' +
-      '<td>' + esc(s.source === 'manual' ? '수기' : '파일') + '</td><td>' + esc(raw) + '</td><td>' + esc(s.note || '') + '</td></tr>';
+      '<td class="n">' + won(s.listPrice) + '</td><td class="n">' + won(s.cellAmount) + '</td><td class="n">' + won(cost) + '</td><td>' + chk + '</td>' +
+      '<td>' + esc(s.source === 'manual' ? '수기' : '파일') + '</td><td>' + esc(hubMedia(s)) + '</td><td>' + esc(raw) + '</td><td>' + esc(s.note || '') + '</td></tr>';
   });
-  $('#slotTable').innerHTML = shown.length ? table(['날짜', { t: '시간', cls: 'n' }, '종류', '구분', { t: '정가', cls: 'n' }, { t: '칸 금액', cls: 'n' }, { t: '광고비', cls: 'n' }, '확인', '출처', 'RAW 분배 수', '메모'], rows) : '';
-  renderManualPreview();
-  renderBookingSource();
+  $('#slotTable').innerHTML = shown.length ? table(['날짜', { t: '시간', cls: 'n' }, '종류', '구분', { t: '정가', cls: 'n' }, { t: '칸 금액', cls: 'n' }, { t: '광고비', cls: 'n' }, '확인', '출처', '소재', 'RAW 분배 수', '메모'], rows) : '';
 }
+const hubMedia = s => (Array.isArray(s.media) ? s.media.map(x => x.code + ' ' + x.pct).join(' / ') : '');
 
-function manualInput() {
-  const cls = (document.querySelector('input[name=mClass]:checked') || {}).value || '정가';
-  const inp = {
-    date: $('#mDate').value, hour: +$('#mHour').value, kind: (document.querySelector('input[name=mKind]:checked') || {}).value || 'tb',
-    class: cls, holiday: $('#mHoliday').checked,
-  };
-  const list = U.parseNum($('#mList').value), amt = U.parseNum($('#mAmount').value), p = U.parseNum($('#mPct').value);
-  if (list !== undefined) inp.listPrice = list;
-  if (amt !== undefined) inp.amount = amt;
-  if (cls === '미판' && p !== undefined) inp.discountPct = p;
-  return inp;
-}
-function renderManualPreview() {
-  const inp = manualInput();
-  if (!inp.date) { $('#mPreview').textContent = '날짜를 고르면 정가표에서 정가를 불러옵니다.'; return; }
-  const s = M.booking.makeManualSlot(inp, S.rateCards, cfg());
-  const wk = M.booking.isWeekend(inp.date, cfg().holidays) || inp.holiday;
-  const listTxt = '정가 ' + won(s.listPrice) + (wk ? '(주말)' : '(평일)');
-  let calc;
-  if (s.class === '정가') calc = listTxt + ' × ' + Math.round(cfg().listPriceRate * 100) + '%';
-  else if (s.class === '미판') calc = s.cellAmount != null ? '미판 금액 ' + won(s.cellAmount) : (s.discountPct != null ? listTxt + ' × ' + (100 - s.discountPct) + '%' : '미판 %나 금액을 넣어 주세요');
-  else if (s.class === '무상') calc = '평일 정가 ' + won(s.freeBase) + ' × ' + Math.round(cfg().freeRate * 100) + '%';
-  else calc = '직접 넣은 금액';
-  $('#mPreview').textContent = '→ ' + calc + ' = 광고비 ' + won(s.cost) + (s.check ? '  (확인 필요)' : '');
-  if (!$('#mList').value && s.listPrice) $('#mList').placeholder = won(s.listPrice);
-}
-async function addManual() {
-  const inp = manualInput();
-  if (!inp.date) { alert('날짜를 골라 주세요.'); return; }
-  const s = M.booking.makeManualSlot(inp, S.rateCards, cfg());
-  const manual = S.slots.filter(x => x.source === 'manual' && slotKey(x) !== slotKey(s)).concat([s]);
-  const file = S.slots.filter(x => x.source !== 'manual');
-  await saveSlots(M.booking.mergeSlots(file, manual));
-  toast('수기 부킹을 추가했습니다');
-  $('#mAmount').value = ''; $('#mPct').value = ''; $('#mList').value = '';
-  renderBooking();
-}
+// [확인]: 스케줄 슬롯은 스케줄에, 옛 슬롯은 이 PC 슬롯 저장소에(허브 schedule-slots.mjs window.HUB_SLOTS)
 async function setConfirmed(ids, on) {
-  const set = new Set(ids);
-  const changed = [];
-  for (const s of S.slots) if (set.has(slotKey(s))) { s.confirmed = on; changed.push(s); }
-  await M.store.putMany('slots', changed);
+  try {
+    if (!window.HUB_SLOTS) throw new Error('슬롯을 아직 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.');
+    await window.HUB_SLOTS.confirm(ids, on);
+  } catch (e) { console.error(e); alert('확인 표시를 바꾸지 못했습니다: ' + e.message); }
 }
 
-// 지금 저장된 파일 슬롯이 어디서 왔는지: 바탕화면 파일(저절로) | 직접 올림
-async function setBookingSource(kind, name, extra) {
-  S.bookingSource = Object.assign({ key: 'bookingSource', kind, name, at: Date.now() }, extra || {});
-  try { await M.store.put('settings', S.bookingSource); } catch (e) { console.error(e); }
-}
-function bookingSourceText(src) {
-  if (!src || !src.name) return '';
-  const when = feedTime(src.at);
-  return src.kind === 'desktop'
-    ? '지금 슬롯: 바탕화면 파일 ' + src.name + ' (' + when + '에 저절로 불러옴)'
-    : '지금 슬롯: 직접 올림 ' + src.name + ' (' + when + ')';
-}
-function renderBookingSource() {
-  const t = bookingSourceText(S.bookingSource);
-  $('#bookingSource').innerHTML = t ? '<div class="msg ' + (S.bookingSource.kind === 'desktop' ? 'ok' : 'warn') + '">' + esc(t) + '</div>' : '';
-}
+// 허브: 슬롯은 스케줄에서 만들므로 「어느 파일에서 온 슬롯」 글은 없다(오늘 작업 탭은 '저장된 슬롯 N개'를 보임)
+function bookingSourceText() { return ''; }
 
 // 분배일 슬롯 배분 표 (① RAW 단가 탭에 있다. 오늘 작업 탭도 유입 DB가 빠진 슬롯만 골라 같은 표를 쓴다)
 const allocKey = (slotId, product) => slotId + '|' + String(product).toLowerCase();
@@ -273,11 +214,8 @@ async function saveAlloc(key, field, text) {
 RENDER.booking = renderBooking;
 UI_INIT.push(() => {
   // 직접 올림(파일 고르기·끌어 놓기·공용폴더에서 열기)은 출처를 '직접 올림'으로 남긴다
-  fileBox('fb-booking', { label: '부킹 파일 (네이버_부킹_현황_*.xlsx)', kind: 'booking', accept: '.xlsx', onLoad: async (buf, name) => { await onBooking(buf, name); await setBookingSource('manual', name); } });
-  $('#mHour').innerHTML = Array.from({ length: 24 }, (_, h) => '<option value="' + h + '">' + String(h).padStart(2, '0') + '시</option>').join('');
-  $('#mDate').value = S.distDate;
-  for (const el of $$('#manualForm input, #manualForm select')) el.addEventListener('input', renderManualPreview);
-  $('#btnManualAdd').onclick = () => addManual().catch(e => alert(e.message));
+  fileBox('fb-booking', { label: '부킹 파일 (네이버_부킹_현황_*.xlsx)', kind: 'booking', accept: '.xlsx', onLoad: async (buf, name) => { await onBooking(buf, name); } });
+  $('#fb-booking').addEventListener('change', ev => { const f = ev.target.files && ev.target.files[0]; bookingPicked = f ? { name: f.name, mtime: f.lastModified } : null; }, true);
   $('#slotShowAll').onchange = ev => { S.showAllSlots = ev.target.checked; renderBooking(); };
   $('#slotOnlyCheck').onchange = ev => { S.onlyCheck = ev.target.checked; renderBooking(); };
   $('#btnConfirmMonth').onclick = async () => {
@@ -291,7 +229,6 @@ UI_INIT.push(() => {
     const d = ev.target.dataset || {};
     if (d.conf) { await setConfirmed([d.conf], true); renderBooking(); }
     if (d.unconf) { await setConfirmed([d.unconf], false); renderBooking(); }
-    if (d.sdel && confirm('이 수기 슬롯을 지우시겠습니까?')) { S.slots = S.slots.filter(s => slotKey(s) !== d.sdel); await M.store.del('slots', d.sdel); renderBooking(); }
   });
   $('#allocTable').addEventListener('change', async ev => { if (await onAllocChange(ev)) renderRaw(); }); // 비중·유입 DB가 바뀌면 단가도 다시 매긴다
   $('#allocTable').addEventListener('click', async ev => { if (await onAllocClick(ev)) renderRaw(); });
@@ -337,30 +274,15 @@ async function loadPostFeed() {
   return m;
 }
 async function loadBookingFeed(force) {
-  let meta;
-  try { meta = await fetchFeed('booking-latest.json'); }
-  catch (e) {
-    feedMsg('#bookingFeedMsg', 'warn', '바탕화면 부킹 파일을 저절로 불러오지 못했습니다. ' + feedWhy() + ' 아래에서 파일을 직접 올려도 됩니다.');
-    return { error: e.message };
-  }
-  const desc = (meta.name || '') + ' (파일 시각 ' + feedTime(meta.mtime) + ')';
-  const last = await M.store.get('settings', 'bookingFeed');
-  if (!force && !M.autofeed.bookingIsNew(meta, last)) {
-    feedMsg('#bookingFeedMsg', 'ok', '바탕화면 부킹 파일: ' + desc + ' · ' + feedTime(last.loadedAt) + '에 불러온 파일입니다');
-    return { loaded: false, name: meta.name };
-  }
-  feedMsg('#bookingFeedMsg', '', '부킹 파일을 읽는 중… ' + desc);
+  feedMsg('#bookingFeedMsg', '', '부킹 파일을 확인하는 중…');
   try {
-    const buf = await fetchFeed('booking-latest.xlsx', 'buf');
-    await onBooking(buf, meta.name);
-    await setBookingSource('desktop', meta.name, { mtime: meta.mtime });
-    const n = document.querySelector('#fb-booking .name'); if (n) n.textContent = meta.name + ' (저절로 불러옴)';
-    await M.store.put('settings', { key: 'bookingFeed', name: meta.name, mtime: meta.mtime, copiedAt: meta.copiedAt, loadedAt: Date.now() });
-    feedMsg('#bookingFeedMsg', 'ok', '바탕화면 부킹 파일을 불러왔습니다: ' + desc);
-    return { loaded: true, name: meta.name };
+    const r = await (await hubBooking()).run({ force: !!force });
+    if (r.warnings && r.warnings.length) S.bookingWarnings = r.warnings;
+    feedMsg('#bookingFeedMsg', r.cls === 'ok' ? 'ok' : r.cls === 'bad' ? 'bad' : 'warn', r.note);
+    return { loaded: r.cls === 'ok', note: r.note };
   } catch (e) {
     console.error(e);
-    feedMsg('#bookingFeedMsg', 'bad', '부킹 파일을 읽지 못했습니다: ' + desc + ' · ' + e.message + ' · 아래에서 직접 올려 주세요.');
+    feedMsg('#bookingFeedMsg', 'bad', '부킹 파일을 확인하지 못했습니다: ' + e.message);
     return { error: e.message };
   }
 }

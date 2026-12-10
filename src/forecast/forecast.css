@@ -440,3 +440,7 @@
 .fc-up .up-files li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 7px; background: var(--bg); }
 .fc-up .up-att { margin: 0; }
 .fc-up .up-att a { color: var(--pri); }
+.fc-pred .fc-bkform { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin: 0 0 12px; }
+.fc-pred .fc-bkform .fc-flexrow { margin: 0 0 6px; }
+.fc-pred .fc-bkform input[readonly] { background: var(--bg); }
+.fc-pred .fc-bk-tags .fc-chip { margin-left: 4px; }

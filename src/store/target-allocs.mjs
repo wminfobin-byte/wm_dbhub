@@ -76,3 +76,44 @@ export async function refillSlot(schedule, deps = {}) {
   syncMemory(ctxOf(deps), plan.del, plan.put);
   return { put: plan.put.length, del: plan.del.length };
 }
+
+// ---------- ① 슬롯 상품·비중 → 스케줄 소재(2026-12-10 부킹 ↔ 스케줄 한 목록) ----------
+/**
+ * 그 슬롯 ① 상품·비중 → 스케줄 media([{code, pct}]). 상품마다 비중이 다 있고 합이 100(±1)일 때만(덜 찬 중간 값은 쓰지 않음).
+ * 상품이 하나뿐이고 비중이 비었으면 100(목표 도구도 그렇게 계산). 반올림으로 생긴 ±1은 가장 큰 상품에 맞춘다
+ */
+export function mediaFromAllocs(allocs, slotId) {
+  const list = (allocs || []).filter(a => a && a.slotId === slotId);
+  if (!list.length) return null;
+  const blank = a => a.share === null || a.share === undefined || a.share === '';
+  if (list.length === 1 && blank(list[0])) return [{ code: String(list[0].product).toLowerCase(), pct: 100 }];
+  if (list.some(blank)) return null;
+  const media = list.map(a => ({ code: String(a.product).toLowerCase(), pct: Math.round(+a.share * 100) }));
+  const sum = media.reduce((n, x) => n + x.pct, 0);
+  if (Math.abs(sum - 100) > 1 || media.some(x => !Number.isFinite(x.pct) || x.pct < 0)) return null;
+  if (sum !== 100) media.reduce((m, x) => (x.pct > m.pct ? x : m)).pct += 100 - sum;
+  return media;
+}
+
+const mediaSig = m => (m || []).map(x => String(x.code).toLowerCase() + ' ' + x.pct).join(',');
+
+/**
+ * ①에서 그 슬롯 상품·비중을 고친 뒤: 같은 열쇠(날짜·시각·타임보드/스페셜) 스케줄의 소재·DB 종류 비중을 맞춘다.
+ * 예상 DB는 차주 예상을 열 때 다시 계산(needCalc). deps = { store, update(mutate) }. 돌려줌 updateSchedules 결과 또는 {ok:true, changed:false}
+ */
+export async function writeBackMedia(slotId, deps = {}) {
+  const store = deps.store || await targetStore();
+  const media = mediaFromAllocs(await store.all('allocs'), slotId);
+  if (!media) return { ok: true, changed: false };
+  const [{ slotIdOf }, { pctsFromMedia }] = await Promise.all([import('../lib/schedule-link.mjs'), import('../lib/media.mjs')]);
+  const update = deps.update || (await import('./schedule-write.mjs')).updateSchedules;
+  return update(list => {
+    let n = 0;
+    const next = list.map(s => {
+      if (!s || slotIdOf(s) !== slotId || mediaSig(s.media) === mediaSig(media)) return s;
+      n++;
+      return { ...s, media: media.map(x => ({ ...x })), pcts: pctsFromMedia(media), needPct: false, needCalc: true, ...(s.bk ? { bk: { ...s.bk, auto: false } } : {}) };
+    });
+    return n ? next : null;
+  });
+}

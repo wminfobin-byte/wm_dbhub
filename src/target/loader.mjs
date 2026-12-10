@@ -118,6 +118,13 @@ export function startScheduleBand(importer = () => import('./schedule-band.mjs')
   return bandP;
 }
 
+// 목표 도구 슬롯을 차주 예상 스케줄에서(2026-12-10 부킹 ↔ 스케줄 한 목록): 준비가 끝나면 바로(① 단가가 옛 슬롯으로 계산되는 틈을 줄임)
+let slotsP = null;
+export function startScheduleSlots(importer = () => import('./schedule-slots.mjs')) {
+  if (!slotsP) slotsP = importer().then(m => m.attach()).catch(e => { console.warn('스케줄 슬롯을 붙이지 못했습니다', e); slotsP = null; });
+  return slotsP;
+}
+
 export const ensureTarget = loadOnce(async commit => {
   const host = document.getElementById('targetHost');
   preloadAll();
@@ -136,7 +143,7 @@ export const ensureTarget = loadOnce(async commit => {
     visible: () => { const h = document.getElementById('targetHost'); return !!h && !h.hidden; } });
   // 저장소·공용폴더 읽기(init 뒷부분)는 기다리지 않고 화면부터 보인다. 옛 화면도 그동안 화면이 보였다.
   // 탭 버튼 연결은 init의 첫 await 전에 끝나 있다.
-  waitReady(60000).then(() => startScheduleBand()).catch(e => console.warn('목표 도구 준비가 오래 걸립니다', e));
+  waitReady(60000).then(() => { startScheduleSlots(); startScheduleBand(); }).catch(e => console.warn('목표 도구 준비가 오래 걸립니다', e));
   try { if (typeof window.afPaneNow === 'function') last.pane = window.afPaneNow(); } catch (e) { /* 기본 rooms */ }
   wrap('showTab', t => { last.tab = t; });
   wrap('showSub', s => { last.sub = s; });

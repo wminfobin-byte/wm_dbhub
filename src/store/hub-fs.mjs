@@ -85,6 +85,16 @@ export async function readHead(root, rel, n) {
   } catch (e) { if (notFound(e)) return null; throw e; }
 }
 
+// 파일 바이트(부킹 엑셀처럼 글이 아닌 파일). 파일이나 폴더가 없으면 null
+export async function readBytes(root, rel) {
+  const parts = split(rel);
+  try {
+    const d = await dirOf(root, parts.slice(0, -1), false);
+    const fh = await d.getFileHandle(parts[parts.length - 1]);
+    return await (await fh.getFile()).arrayBuffer();
+  } catch (e) { if (notFound(e)) return null; throw e; }
+}
+
 // 통째로 쓰기(폴더가 없으면 만든다)
 export async function writeText(root, rel, text) {
   const parts = split(rel);
@@ -115,4 +125,4 @@ export async function listNames(root, relDir) {
   return out.sort();
 }
 
-export const realFs = { getRoot, connectRoot, askWrite, readText, readHead, writeText, appendText, listNames, supported };
+export const realFs = { getRoot, connectRoot, askWrite, readText, readBytes, readHead, writeText, appendText, listNames, supported };

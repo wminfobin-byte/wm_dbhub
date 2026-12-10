@@ -8,6 +8,7 @@ export const FORECAST_ASSETS = [
   'src/store/forecast-store.mjs', 'src/store/forecast-remote.mjs', 'src/lib/forecast-core.mjs', 'src/lib/forecast-state.mjs', 'src/lib/forecast-analysis.mjs',
   'src/lib/forecast-share.mjs', 'src/lib/forecast-sink.mjs', 'src/lib/forecast-engine.mjs', 'src/app/cdn.mjs',
   'src/lib/forecast-prediction.mjs', 'src/lib/forecast-session.mjs', 'src/lib/media.mjs', 'src/lib/schedule-link.mjs', 'src/store/target-allocs.mjs', 'src/store/forecast-writer.mjs', 'src/lib/forecast-adopt.mjs', 'src/store/forecast-sync.mjs', 'src/forecast/sync-ui.mjs',
+  'src/forecast/booking-form.mjs', 'src/lib/booking-sync.mjs', 'src/lib/slot-cost.mjs',
   'src/forecast/forecast.css',
   ...CHART_CDN,
 ];

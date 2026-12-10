@@ -245,11 +245,13 @@
       <div id="postHistory"></div>
     </div>
     <div class="sub" id="sub-booking">
-      <p class="help">바탕화면의 가장 새 네이버_부킹_현황_*.xlsx를 저절로 불러옵니다(감시 프로그램이 10분마다 가져다 둡니다).</p>
+      <p class="help">감시 프로그램이 바탕화면의 가장 새 네이버_부킹_현황_*.xlsx를 공용폴더에 가져다 두면 차주 예상 스케줄에 저절로 반영합니다.</p>
       <div class="box"><div class="row"><span id="bookingFeedMsg">부킹 파일을 확인하는 중…</span> <button class="ghost small" id="btnBookingFeed">다시 불러오기</button></div></div>
-      <h3>직접 올리기</h3>
-      <p class="help">저절로 안 들어왔거나(인터넷 주소로 열었을 때 등) 다른 파일을 쓸 때는 맨 위 파일 상자에 부킹 파일을 놓습니다.</p>
-      <div class="filebox hidebox" id="fb-booking"></div><p class="help using" data-for="fb-booking"></p>
+      <div class="box" id="bookingGo">
+        <h3>스케줄·부킹 입력</h3>
+        <p class="help">부킹 입력과 소재(매체·비중)는 「예상 → 차주 예상」의 타임보드 / 스페셜 스케줄 칸에서 넣고 고칩니다. 아래 슬롯표는 같은 목록을 보여 주는 참고용입니다.</p>
+        <div class="row"><a class="btnlink" href="#/forecast/prediction">차주 예상에서 입력하기</a></div>
+      </div>
       <div id="bookingSource"></div>
       <div id="bookingSummary"></div>
       <div id="bookingWarnings"></div>
@@ -260,28 +262,9 @@
         <button class="ghost" id="btnConfirmMonth">이 달 확인 필요 모두 확인</button>
       </div>
       <div id="slotTable"></div>
-      <h3>수기 부킹 입력</h3>
-      <p class="help">부킹 파일을 공유받은 뒤에 추가된 부킹을 넣습니다. 나중에 파일에 같은 날짜와 시간이 있으면 파일 값을 씁니다.</p>
-      <div class="box" id="manualForm">
-        <div class="row">
-          <label>날짜 <input type="date" id="mDate"></label>
-          <label>시간 <select id="mHour"></select></label>
-          <label><input type="radio" name="mKind" value="tb" checked> 타임보드(tb)</label>
-          <label><input type="radio" name="mKind" value="sp"> 스페셜(sp)</label>
-          <label><input type="checkbox" id="mHoliday"> 휴일</label>
-        </div>
-        <div class="row">
-          <label><input type="radio" name="mClass" value="정가" checked> 정가</label>
-          <label><input type="radio" name="mClass" value="미판"> 미판 <input type="text" class="narrow" id="mPct" placeholder="%"> %</label>
-          <label><input type="radio" name="mClass" value="무상"> 무상</label>
-          <label><input type="radio" name="mClass" value="특수"> 금액 직접(특수)</label>
-        </div>
-        <div class="row">
-          <label>정가 <input type="text" class="num" id="mList" placeholder="정가표"></label>
-          <label>금액 <input type="text" class="num" id="mAmount" placeholder="미판·특수"></label>
-        </div>
-        <div class="row"><span class="preview" id="mPreview"></span> <button id="btnManualAdd">추가</button></div>
-      </div>
+      <h3>직접 올리기</h3>
+      <p class="help">감시 프로그램이 꺼져 있거나 다른 파일을 바로 반영할 때만 씁니다. 파일 상자에 부킹 파일을 놓으면 스케줄에 바로 맞춥니다.</p>
+      <div class="filebox hidebox" id="fb-booking"></div><p class="help using" data-for="fb-booking"></p>
     </div>
     <div class="sub" id="sub-base">
       <!-- 화면 정리 (2026-12-09): 카드마다 접고 펴기, 칸에 바로 입력하면 그 카드만 바로 저장(저장 버튼 없음) -->

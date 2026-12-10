@@ -169,6 +169,8 @@ export function start() {
   setInterval(markNow, 60000);
   route();
   startJump();
+  // 부킹 파일 → 스케줄 저절로 반영(2026-12-10). 목표 도구 설정 → 부킹은 window.HUB_BOOKING_READY를 기다려 쓴다
+  window.HUB_BOOKING_READY = import('./booking-feed.mjs').then(m => m.startBookingFeed()).catch(e => { console.error(e); return null; });
   // 화면이 뜬 뒤 쉬는 틈에 공용폴더 계정 목록 확인·작업 기록 올리기, 그 뒤 10분마다
   const later = () => syncAccounts();
   if (typeof requestIdleCallback === 'function') requestIdleCallback(later, { timeout: 4000 }); else setTimeout(later, 1500);
