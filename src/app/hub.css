@@ -89,6 +89,7 @@ a.hub-btn { text-decoration: none; }
 .hub-btn-soft { background: var(--pri-soft); color: var(--pri); border-color: var(--pri-soft); }
 .acc-bypass { margin-top: 14px; font-size: 12px; }
 
+@media print { .hub-jump { display: none; } } /* ☰는 인쇄·PDF에 안 찍힘 */
 /* 로그인 전 화면(body[data-hub-group="login"]): 메뉴 막대 없이 카드 하나를 가운데에 */
 body[data-hub-group="login"] .hub-side { display: none; }
 body[data-hub-group="login"] .hub-body { margin-left: 0; }
@@ -105,5 +106,4 @@ body[data-hub-group="login"] #hubView { min-height: 100vh; display: flex; align-
 .hub-jump-item { font: inherit; font-size: var(--fs-body); text-align: left; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; box-shadow: none; font-weight: 400; }
 .hub-jump-item:hover { background: var(--pri-soft); color: var(--pri-d); }
 .hub-jump-btn:focus-visible, .hub-jump-item:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
-#hubView h2, #hubView h3, #hubView [id], #targetHost h2, #targetHost h3 { scroll-margin-top: 16px; }
 body #toast { bottom: 80px; }

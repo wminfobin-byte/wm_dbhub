@@ -30,6 +30,11 @@ export function pickSections({ quick = [], heads = [] }) {
   return named(heads.filter(h => h.level === 2), 'head');
 }
 
+/** 고른 항목으로 갈 스크롤 위치: 위에 붙은 머리 띠(목표 도구 header) 아래 끝만큼 덜 내려가고 12px 여유 */
+export function jumpTop(elTop, scrollY, stickyBottom) {
+  return Math.max(0, Math.round(scrollY + elTop - stickyBottom - 12));
+}
+
 export function startJump(doc = document) {
   if (doc.querySelector('.hub-jump')) return;
   const wrap = doc.createElement('div');
@@ -79,9 +84,9 @@ export function startJump(doc = document) {
     if (pending) return;
     pending = setTimeout(() => {
       pending = 0;
+      if (!list.hidden) close(); // 열린 채 다시 그려지면 이름과 갈 곳이 어긋날 수 있음(QA P7-12 M-2)
       items = collect();
       wrap.hidden = items.length < 2;
-      if (wrap.hidden) close();
     }, 250);
   };
 
@@ -93,7 +98,13 @@ export function startJump(doc = document) {
     close();
     if (!it || !it.el.isConnected) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    it.el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    let sticky = 0;
+    const s = scope();
+    if (s) for (const h of s.querySelectorAll('header')) {
+      const cs = getComputedStyle(h);
+      if ((cs.position === 'sticky' || cs.position === 'fixed') && h.getClientRects().length) sticky = Math.max(sticky, (parseFloat(cs.top) || 0) + h.offsetHeight);
+    }
+    window.scrollTo({ top: jumpTop(it.el.getBoundingClientRect().top, window.scrollY, sticky), behavior: still ? 'auto' : 'smooth' });
   });
   list.addEventListener('keydown', e => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -103,6 +114,7 @@ export function startJump(doc = document) {
     const n = bs[(k + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length];
     if (n) n.focus();
   });
+  wrap.addEventListener('focusout', e => { if (!list.hidden && !wrap.contains(e.relatedTarget)) close(); }); // Tab으로 나가면 닫음
   doc.addEventListener('click', e => { if (!list.hidden && !wrap.contains(e.target)) close(); });
   doc.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { close(); btn.focus(); } });
   window.addEventListener('hashchange', () => { close(); refresh(); });
@@ -110,7 +122,7 @@ export function startJump(doc = document) {
   const mo = new MutationObserver(refresh);
   for (const id of ['hubView', 'targetHost']) {
     const el = doc.getElementById(id);
-    if (el) mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    if (el) mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   }
   mo.observe(doc.body, { attributes: true, attributeFilter: ['data-hub-group'] });
   refresh();

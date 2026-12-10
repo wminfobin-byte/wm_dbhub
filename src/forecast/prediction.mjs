@@ -95,7 +95,7 @@ export function linkNote(r, err) {
   if (err) return '스케줄은 저장했습니다. ① 슬롯은 채우지 못했습니다: ' + err.message;
   if (!r) return '';
   const out = [];
-  if (r.added) out.push('① 슬롯 상품·비중 ' + r.added + '칸을 스케줄대로 채웠습니다. 옛 목표 도구 사이트를 다른 창에 열어 두었으면 그 창을 새로고침해 주세요(안 그러면 그 창이 옛 값을 다시 씁니다).');
+  if (r.added) out.push('① 슬롯 상품·비중 ' + r.added + '칸을 스케줄대로 채웠습니다.');
   if (r.differ.length) out.push('① 슬롯에 이미 다른 상품·비중이 있어 그대로 두었습니다. ① RAW 단가에서 [스케줄대로 다시 채우기]를 눌러 주세요.');
   if (r.skipped.some(x => x.reason === '시각 없음')) out.push('시각이 없는 스케줄은 ① 슬롯에 잇지 않습니다.');
   if (r.skipped.some(x => x.reason === '같은 슬롯 스케줄이 둘')) out.push('같은 날짜·시각 스케줄이 둘이라 앞 것만 ① 슬롯에 이었습니다.');
@@ -242,7 +242,7 @@ function makeSession(data) {
 const dataColor = (label, color) => color(DB_COLOR[label] || MEDIA_COLOR[label] || 'media-etc');
 
 /** 세션 render 결과를 화면에 넣는다. 바뀐 상자만 다시 쓰고, 입력 중인 칸은 건드리지 않는다. */
-export function applyRender(root, r, state, lib, color = n => chartColor(n)) {
+export function applyRender(root, r, state, lib, color = n => chartColor(n), typed = null) {
   for (const [key, html] of Object.entries(r.html)) {
     if (state.lastHtml.get(key) === html) continue;
     const el = key.includes(' ') || key.startsWith('#') ? root.querySelector(key) : root.querySelector('#' + CSS.escape(key));
@@ -266,6 +266,7 @@ export function applyRender(root, r, state, lib, color = n => chartColor(n)) {
   for (const [id, v] of Object.entries(r.values)) {
     const el = root.querySelector('#' + CSS.escape(id));
     if (!el || el === active || el.type === 'file' || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) continue;
+    if (typed && keepTyped(el.type === 'checkbox' ? el.checked : el.value, typed[id])) continue;
     if (typeof v === 'boolean') { if (el.checked !== v) el.checked = v; } else if (el.value !== String(v)) el.value = String(v);
   }
   const ch = r.charts.find(c => c.id === 'predChart');
@@ -306,9 +307,20 @@ function afterRender(s, { fill, clear } = {}) {
 }
 
 /** t = data-act 요소, args = 정해 준 인자(끌어다 놓은 파일처럼 요소에서 못 읽는 것) */
+/** 계산 중(앞 동작이 아직 도는 중)에 누른 [추가]/[수정]은 버리지 않고 끝난 뒤 한 번 누른다. 다른 동작은 예전처럼 건너뜀 */
+export function queueWhileBusy(s, t) {
+  if (!s.busy || !t || !t.dataset || t.dataset.act !== 'addSchedule') return false;
+  s.queued = t;
+  return true;
+}
+/** 다시 그릴 때 이 칸을 그대로 둘까: 누를 때 값(snap)과 지금 값이 다르면 계산하는 사이 사람이 고친 것 */
+export function keepTyped(now, snap) {
+  return snap !== undefined && String(now) !== String(snap);
+}
+
 async function runAct(t, args) {
   const s = screen;
-  if (!s || s.busy) return;
+  if (!s || queueWhileBusy(s, t) || s.busy) return;
   s.busy = true;
   const lock = t.tagName === 'BUTTON' ? t : null;
   if (lock) lock.disabled = true;
@@ -358,7 +370,7 @@ async function runAct(t, args) {
     }
     band(s.root, note);
     s.lastRender = r.render;
-    applyRender(s.root, r.render, s, s.lib);
+    applyRender(s.root, r.render, s, s.lib, undefined, values); // 계산하는 사이 고친 칸은 덮지 않음
     const v = s.session.vars();
     const usedArgs = args || argsOf(t.dataset.args, t);
     afterRender(s, {
@@ -374,6 +386,7 @@ async function runAct(t, args) {
   } finally {
     s.busy = false;
     if (lock && lock.isConnected) lock.disabled = false;
+    if (s.queued) { const q = s.queued; s.queued = null; if (q.isConnected) runAct(q); }
   }
 }
 
