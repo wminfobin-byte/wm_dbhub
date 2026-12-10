@@ -33,6 +33,9 @@ export function stateFromPayload(p) {
     'wsManagers', 'wsOverrides', 'wsCenters', 'wsHoliExtra', 'wsRoster', 'wsMgrDir', 'wsAttArchive', 'wsHist']) if (p[k]) s[k] = p[k];
   if (p.manualAdjust) s.manualAdjust = Object.assign(MANUAL_DEFAULT(), p.manualAdjust);
   if (p.yesangLearn !== undefined) s.yesangLearn = p.yesangLearn;
+  // 영업일 토글은 허브가 같이 올림(2026-12-10 공유). 원격에 있을 때만(없으면 overlayPayload가 이 PC 값을 둠)
+  if (Array.isArray(p.workingDays) && p.workingDays.length === 7) s.workingDayToggle = p.workingDays;
+  if (p.holidayClosed && typeof p.holidayClosed === 'object' && !Array.isArray(p.holidayClosed)) s.holidayClosed = p.holidayClosed;
   return s;
 }
 
@@ -77,10 +80,11 @@ export function stateFromIdb(r) {
   return s;
 }
 
-/** 원격 payload를 로컬 상태 위에 덮는다(옛 loadFromJSON: 원격에 있는 키만 바꿈, workingDays·tierConfig·holidayClosed는 로컬 것 유지) */
+/** 원격 payload를 로컬 상태 위에 덮는다(옛 loadFromJSON: 원격에 있는 키만 바꿈, tierConfig는 로컬 것 유지).
+ *  영업일 토글(workingDays·holidayClosed)은 2026-12-10 사용자 결정으로 공유 → 원격에 있으면 원격 값 */
 export function overlayPayload(local, p) {
   const r = stateFromPayload(p);
-  const keep = ['workingDayToggle', 'tierConfig', 'holidayClosed'];
+  const keep = ['tierConfig'];
   const out = { ...local, ...r };
   for (const k of keep) if (local[k] !== undefined) out[k] = local[k];
   if (!p.weekAdj) out.weekAdj = local.weekAdj;

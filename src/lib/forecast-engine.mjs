@@ -1526,7 +1526,7 @@ async function saveToGitHub(auto){
     async function _doPush(){
         var now=new Date();
         var syncTs=now.getFullYear()+'.'+(now.getMonth()+1).toString().padStart(2,'0')+'.'+now.getDate().toString().padStart(2,'0')+' '+now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
-        var payload=JSON.stringify({dbData:allDataFull.map(slimRecord),predCutoff:predCutoff,predMode:predMode,weekAdj:weekAdj,predDropLast:predDropLast,dbFiles:uploadedFiles,schedules:schedules,attendanceData:attendanceData,attendanceFiles:attendanceFiles,attendanceMonth:attendanceMonth,actualInflowData:actualInflowData,actualInflowFiles:actualInflowFiles,manualAdjust:manualAdjust,wsManagers:wsManagers,wsOverrides:wsOverrides,wsCenters:wsCenters,wsHoliExtra:wsHoliExtra,wsRoster:wsRoster,wsMgrDir:wsMgrDir,wsAttArchive:wsAttArchive,wsHist:wsHist,yesangLearn:yesangLearn,lastSyncTime:syncTs});
+        var payload=JSON.stringify({dbData:allDataFull.map(slimRecord),predCutoff:predCutoff,predMode:predMode,weekAdj:weekAdj,predDropLast:predDropLast,dbFiles:uploadedFiles,schedules:schedules,attendanceData:attendanceData,attendanceFiles:attendanceFiles,attendanceMonth:attendanceMonth,actualInflowData:actualInflowData,actualInflowFiles:actualInflowFiles,manualAdjust:manualAdjust,wsManagers:wsManagers,wsOverrides:wsOverrides,wsCenters:wsCenters,wsHoliExtra:wsHoliExtra,wsRoster:wsRoster,wsMgrDir:wsMgrDir,wsAttArchive:wsAttArchive,wsHist:wsHist,yesangLearn:yesangLearn,workingDays:workingDayToggle,holidayClosed:holidayClosed,lastSyncTime:syncTs});
         var compressed=await gzipCompress(payload);
         // ts를 맨 앞에 둬야 fetchRemoteSyncTs가 앞 200바이트만으로 시각을 읽을 수 있다 (구버전 클라이언트는 z만 읽으므로 호환)
         var wrapper=JSON.stringify({ts:syncTs,z:compressed});
@@ -2354,7 +2354,7 @@ function updateTotalPrediction(){
     renderChart('predChart','bar',{labels:pdl,datasets:ds},{scales:{x:{stacked:true},y:{stacked:true}}});
 }
 function wdKey(){var a=[];for(var i=0;i<7;i++)a.push(wdToggleAt(i));return a.join(',');}
-function wdNoteHtml(){return '<div class="wd-note">영업일 토글은 이 PC에만 적용됩니다(다른 PC와 동기화되지 않습니다). <button type="button" class="fc-btn ghost small" onclick="saveWorkdayDefault()">이 주 영업일을 매주 기본으로</button></div>';}
+function wdNoteHtml(){return '<div class="wd-note">영업일 토글은 동기화하면 다른 PC에도 적용됩니다. <button type="button" class="fc-btn ghost small" onclick="saveWorkdayDefault()">이 주 영업일을 매주 기본으로</button></div>';}
 function wdToggleAt(i){var ds=getNextWeekDates()[i];if(ds&&!isWeekdayHoliday(i)&&Object.prototype.hasOwnProperty.call(holidayClosed,ds))return !holidayClosed[ds];return !!workingDayToggle[i];}
 function wkClearHold(){delete weekAdj.hold[wkToday()];wkSave();}
 async function wkHoldUpload(input){

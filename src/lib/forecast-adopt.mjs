@@ -31,5 +31,8 @@ export function adoptPuts(p) {
   for (const k of ['wsManagers', 'wsOverrides', 'wsHoliExtra', 'wsRoster', 'wsMgrDir', 'wsAttArchive', 'wsHist']) if (p[k]) out[k] = p[k];
   if (p.wsCenters) out.wsCenters = p.wsCenters;
   if (p.yesangLearn !== undefined) out.yesangLearn = p.yesangLearn;
+  // 영업일 토글은 허브가 같이 올림(2026-12-10 공유). 원격에 있을 때만 받는다
+  if (Array.isArray(p.workingDays) && p.workingDays.length === 7) out.workingDays = p.workingDays;
+  if (p.holidayClosed && typeof p.holidayClosed === 'object' && !Array.isArray(p.holidayClosed)) out.holidayClosed = p.holidayClosed;
   return out;
 }
