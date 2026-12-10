@@ -40,7 +40,10 @@ export function localPresent(raw) {
 export const EMPTY_NOTE = '아직 예상 데이터가 없습니다. 「예상 → 데이터 올리기」에서 DB 파일을 올리고 [동기화]를 눌러 주세요.';
 export const OFFLINE_NOTE = '예상 데이터를 받지 못했습니다. 인터넷 연결을 확인하고 메뉴를 다시 눌러 주세요.';
 /** folder 모드(바꾸는 날 뒤)에서 못 받음 — 대개 크롬을 다시 켜서 공용폴더 권한이 풀린 것 */
-export const FOLDER_OFFLINE_NOTE = '공용폴더의 예상 데이터를 읽지 못했습니다. 공용폴더 권한이 없으면 [공용폴더 허용]을 눌러 주세요.';
+export const FOLDER_OFFLINE_NOTE = '공용폴더의 예상 데이터를 읽지 못했습니다. Y: 드라이브가 연결되어 있는지 확인하고, 권한이 없으면 [공용폴더 허용]을 눌러 주세요.';
+/** 공용폴더는 읽히는데 예상_데이터.json이 없을 때(바꾸는 날 복사 전·누가 지움). 권한 버튼은 소용없으므로 따로 안내(QA P7-6 M-3) */
+export const FOLDER_MISSING_NOTE = '공용폴더에 예상 데이터 파일(예상_데이터.json)이 없습니다. 관리자에게 알려 주세요. 파일이 생길 때까지 이 PC 자료로 고치거나 올리지 않습니다.';
+
 export const NO_SYNC_TS_NOTE = '이 PC는 공용폴더 예상 데이터와 한 번도 맞춘 적이 없어서 올리지 않았습니다. [원격 받기]로 최신 데이터를 받은 뒤 다시 고쳐 주세요.';
 /** folder 모드에서 한 번도 맞춘 적 없는데(lastSyncTime 없음) 안 올린 변경이 있는 PC: 비교할 기준이 없어 올릴 수 없으므로 쓰기를 막고 [원격 받기]로 보낸다(QA P7-6 M-1) */
 function neverSynced(storage) {
@@ -93,17 +96,22 @@ function defaultIdb() {
 export { oldAssetFetch };
 /** 원격 data.json 앞머리 시각(200바이트만). undefined = 못 받음, null = 받았지만 시각 없음 */
 export function remoteSyncTs(fetchImpl) { return remoteTs(fetchImpl); }
+let lastStatus = 0; // 마지막 원격 응답 상태(404 = 공용폴더 파일 없음)
 async function remoteTs(fetchImpl) {
+  lastStatus = 0; // 예외로 끝나면 앞선 404가 남아 「파일 없음」으로 잘못 알리지 않게(QA P7-9 M-1)
   try {
     const r = await fetchImpl(DATA_URL + '?t=' + Date.now(), { headers: { Range: 'bytes=0-199' }, cache: 'no-store' });
+    lastStatus = r.status;
     if (!r.ok) return undefined;
     const m = (await r.text()).slice(0, 200).match(/^\s*\{\s*"ts"\s*:\s*"([^"]*)"/);
     return m ? m[1] : null;
   } catch { return undefined; } // undefined = 못 받음, null = 받았지만 시각 없음
 }
 async function remotePayload(fetchImpl) {
+  lastStatus = 0;
   try {
     const r = await fetchImpl(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    lastStatus = r.status;
     if (!r.ok) return undefined;
     return await decodePayload(await r.text());
   } catch { return undefined; } // undefined = 못 받음
@@ -192,6 +200,7 @@ async function loadNow(menu, deps) {
   const want = FORECAST_KEYS[menu];
   if (!want) throw new Error('알 수 없는 메뉴 ' + menu);
   // 원격을 못 받아 비어 있으면(offline) 다시 받아 본다
+  // 잠긴 동안(공용폴더 확인 못 함)은 열 때마다 다시 읽는다 — Y:를 다시 붙이고 메뉴를 다시 누르면 풀리는 길(QA P7-6 M-6은 이 길을 지키려고 그대로 둠)
   if (cache && want.every(k => cache.keys.has(k)) && !cache.offline && !cache.unchecked) return result();
   const e = envOf(deps);
   try {
@@ -208,6 +217,7 @@ async function loadNow(menu, deps) {
       cache.offline = r === undefined;
       cache.remote = r === undefined ? null : r;
       cache.unchecked = uncheckedNow(e);
+      cache.missing = missingNow(e);
     }
     build(base, e);
     return result();
@@ -225,18 +235,20 @@ let lastUnchecked = false; // 마지막 checkRemote가 이 PC 자료를 쓰기�
 /** folder 모드에서 원격(공용폴더)을 확인 못 한 채 이 PC 자료를 쓰는 중 — 크롬을 다시 켜 권한이 풀린 경우. 안내를 달고 쓰기를 막는다(최종 리뷰 I-2).
  *  github 모드는 예전처럼(인터넷이 끊겨도 이 PC 자료로 일함) */
 const uncheckedNow = e => lastUnchecked && remoteMode(e.storage) === 'folder';
+let lastMissing = false; // 마지막 checkRemote가 못 읽은 까닭이 「파일 없음(404)」인가
+const missingNow = e => lastMissing && remoteMode(e.storage) === 'folder';
 async function checkRemote(hasLocal, e, prev) {
-  lastUnchecked = false;
+  lastUnchecked = false; lastMissing = false;
   if (hasLocal && e.storage.getItem('localDirty') === '1') return null; // 동기화 안 한 이 PC 수정이 우선(옛: if(!localDirty||!allDataFull.length))
   const localTs = e.storage.getItem('lastSyncTime') || '';
   if ((hasLocal && localTs) || prev) {
     const rts = await remoteTs(e.fetchImpl);
-    if (rts === undefined) { lastUnchecked = hasLocal; return hasLocal ? null : (prev || undefined); }
+    if (rts === undefined) { lastUnchecked = hasLocal; lastMissing = lastStatus === 404; return hasLocal ? null : (prev || undefined); }
     if (hasLocal && localTs && !useRemote({ hasLocal, localTs, remoteTs: rts })) return null;
     if (prev && rts && rts === (prev.lastSyncTime || '')) return prev;
   }
   const p = await remotePayload(e.fetchImpl);
-  if (p === undefined) { lastUnchecked = hasLocal; return hasLocal ? null : (prev || undefined); }
+  if (p === undefined) { lastUnchecked = hasLocal; lastMissing = lastStatus === 404; return hasLocal ? null : (prev || undefined); }
   return p && p.dbData && p.dbData.length && useRemote({ hasLocal, localTs, remoteTs: p.lastSyncTime || '' }) ? p : null;
 }
 
@@ -284,14 +296,15 @@ async function refreshNow(deps) {
     const base = stateFromIdb(raw);
     const remote = await checkRemote(localPresent(raw), e, cache.remote);
     const nextRemote = remote === undefined ? null : remote;
-    const nextUnchecked = uncheckedNow(e);
-    if (nextRemote !== cache.remote || nextUnchecked !== !!cache.unchecked) changed = true;
+    const nextUnchecked = uncheckedNow(e), nextMissing = missingNow(e);
+    if (nextRemote !== cache.remote || nextUnchecked !== !!cache.unchecked || nextMissing !== !!cache.missing) changed = true;
     if (writes !== w0) { stale = true; return refreshNow(deps); }
     if (!changed) return false;
     cache.raw = raw;
     cache.remote = nextRemote;
     cache.offline = remote === undefined;
     cache.unchecked = nextUnchecked;
+    cache.missing = nextMissing;
     build(base, e);
   } catch (err) {
     stale = true; // 다음 기회에 다시
@@ -316,9 +329,14 @@ export function baseValues(keys) {
 
 export const WRITE_BLOCKED_NOTE = '이 PC의 예상 데이터가 원격보다 오래됐거나 없습니다. [원격 받기]를 눌러 최신 데이터를 받은 뒤 다시 해 주세요.';
 /** 지금 저장하면 안 되는 이유(없으면 null). 원격 자료를 보여 주는 중이면 막는다 — 옛 화면은 원격을 이 PC에 먼저 저장한 뒤 고친다. */
+const lockNote = () => (cache && cache.missing ? FOLDER_MISSING_NOTE : FOLDER_OFFLINE_NOTE);
+/** 공용폴더를 확인 못 한 채 이 PC 자료로 연 중인가(5분 자동 동기화가 원격을 읽으면 다시 읽어 푼다, QA P7-6 M-2) */
+export function forecastUnchecked() { return !!(cache && cache.unchecked); }
+/** 데이터 올리기를 잠그는 안내(원격 확인 못 함·파일 없음·맞춘 적 없음) */
+export const isLockNote = n => n === OFFLINE_NOTE || n === FOLDER_OFFLINE_NOTE || n === FOLDER_MISSING_NOTE || n === NO_SYNC_TS_NOTE;
 export function writeBlockedReason() {
   if (cache && cache.source === 'remote') return WRITE_BLOCKED_NOTE;
-  if (cache && cache.unchecked) return FOLDER_OFFLINE_NOTE;
+  if (cache && cache.unchecked) return lockNote();
   if (cache && cache.source === 'local' && neverSynced(envOf(lastDeps).storage)) return NO_SYNC_TS_NOTE;
   return null;
 }
@@ -339,8 +357,8 @@ function result() {
   // base: 이 결과를 만든 저장소 값(얕은 복사). 화면은 이 값으로 계산하므로 저장 직전 확인도 이것과 비교한다
   //   (저장소만 다시 읽고 화면이 아직 낡았을 때 낡은 값으로 덮지 않게). 값 객체는 바꾸지 않고 갈아 끼우므로 얕은 복사로 충분.
   r.base = { known: [...cache.keys], raw: { ...cache.raw } };
-  if (cache.source === 'empty') r.note = !cache.offline ? EMPTY_NOTE : remoteMode(envOf(lastDeps).storage) === 'folder' ? FOLDER_OFFLINE_NOTE : OFFLINE_NOTE;
-  else if (cache.unchecked) r.note = FOLDER_OFFLINE_NOTE;
+  if (cache.source === 'empty') r.note = !cache.offline ? EMPTY_NOTE : remoteMode(envOf(lastDeps).storage) === 'folder' ? lockNote() : OFFLINE_NOTE;
+  else if (cache.unchecked) r.note = lockNote();
   else if (cache.source === 'local' && neverSynced(envOf(lastDeps).storage)) r.note = NO_SYNC_TS_NOTE;
   return r;
 }

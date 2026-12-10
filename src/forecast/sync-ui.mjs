@@ -2,7 +2,7 @@
 //   다른 화면 파일을 통째로 부르지 않게(근무현황을 처음 열 때 차주 예상 화면 코드를 받지 않게) 따로 둔다.
 // 읽고 쓰는 저장소 키: localStorage gh_token·localDirty·hub.remoteMode 읽기(버튼 보이기만) / 동기화는 forecast-sync가 함 / [공용폴더 허용]은 wmTargetFS root 권한
 // 부르는 감시 프로그램 파일: 없음
-import { WRITE_BLOCKED_NOTE, writeBlockedReason, markForecastStale, refreshForecast } from '../store/forecast-store.mjs';
+import { WRITE_BLOCKED_NOTE, writeBlockedReason, markForecastStale, FOLDER_OFFLINE_NOTE, FOLDER_MISSING_NOTE } from '../store/forecast-store.mjs';
 import { syncNow, NO_TOKEN_NOTE, PULL_FAIL_NOTE, PULL_CHANGED_NOTE } from '../store/forecast-sync.mjs';
 import { adoptRemote } from '../store/forecast-writer.mjs';
 import { syncStorage, remoteMode } from '../store/forecast-remote.mjs';
@@ -35,8 +35,13 @@ export function syncHint(st) {
 export function showAdopt(root) {
   const b = root && root.querySelector('[data-adopt]');
   if (!b || b.disabled) return;
-  b.hidden = !writeBlockedReason();
+  b.hidden = !adoptVisible(writeBlockedReason());
 }
+/** [원격 받기]를 보일까: 원격 자료를 보여 주는 중·맞춘 적 없음이면 보임. 공용폴더를 못 읽어 잠긴 때는 눌러도 못 받으므로 숨김(QA P7-6 M-4) */
+export function adoptVisible(reason) {
+  return !!reason && reason !== FOLDER_OFFLINE_NOTE && reason !== FOLDER_MISSING_NOTE;
+}
+export const REMOTE_EMPTY_NOTE = '원격 예상 데이터가 비어 있어서 받지 않았습니다. 이 PC 자료는 그대로입니다.';
 export const ADOPT_CONFIRM = '이 PC에서 바꾼 것 중 아직 올리지 않은 것은 지워집니다. 원격 예상 데이터를 받으시겠습니까?';
 export const ADOPTED_NOTE = '원격 예상 데이터를 이 PC에 받았습니다.';
 export const SAME_NOTE = '이 PC 예상 데이터가 이미 원격과 같거나 더 새것입니다.';
@@ -62,6 +67,7 @@ export async function clickAdopt(b, cur, deps = {}) {
   if (r === 'adopted' && deps.redraw) { try { await deps.redraw(); } catch (err) { console.error(err); } }
   if (r === 'adopted') { band(cur().root, ADOPTED_NOTE); (deps.log || log)('예상', '데이터 동기화', '원격 받기'); }
   else if (r === 'same') band(cur().root, SAME_NOTE);
+  else if (r === 'empty') band(cur().root, REMOTE_EMPTY_NOTE);
   else if (r === 'offline') band(cur().root, PULL_FAIL_NOTE);
   else if (r === 'changed') band(cur().root, ADOPT_CHANGED_NOTE);
   showAdopt(cur().root);
@@ -97,8 +103,9 @@ export async function clickFolderAllow(b, cur, deps = {}) {
     b.hidden = true;
     band(where(), FOLDER_ALLOWED_NOTE);
     await (deps.reload || (async () => {
-      markForecastStale(); await refreshForecast();
-      // 지금 메뉴를 새 자료로 다시 연다 — 그사이 다른 메뉴로 갔으면 그 메뉴는 건드리지 않는다
+      // 다시 확인 표시만 하고 지금 메뉴를 다시 연다(여는 길이 공용폴더를 바로 다시 읽음). 구독자 다시 그리기까지 하면 두 번 그린다(QA P7-5 M-8).
+      //   그사이 다른 메뉴로 갔으면 그 메뉴는 건드리지 않는다(다음에 열 때 다시 확인 표시로 읽음)
+      markForecastStale();
       if (globalThis.dispatchEvent && globalThis.location && globalThis.location.hash === hash) globalThis.dispatchEvent(new Event('hashchange'));
     }))();
   } finally { b.disabled = false; }

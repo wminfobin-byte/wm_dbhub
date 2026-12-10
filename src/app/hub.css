@@ -53,6 +53,10 @@ body[data-hub-group="settings"] #targetHost .toprow, body[data-hub-group="settin
 .hub-login .hub-btn { justify-self: start; }
 .hub-login-sub { margin-top: 14px; font-size: 13px; }
 .hub-login-first { margin-top: 18px; border-top: 1px solid var(--line2); padding-top: 12px; }
+/* 로그인 전: 빈 메뉴 막대를 숨기고 카드를 화면 가운데에(사용자 12-10). 화면 가운데 규칙은 좁은 화면 규칙(@media)보다 뒤에 오도록 파일 끝에 둔다 */
+.hub-login { width: 100%; }
+a.hub-btn { text-decoration: none; }
+.hub-login-brand { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--pri); }
 .hub-login-first summary { cursor: pointer; color: var(--sub); font-size: 13px; }
 .hub-btn[disabled], .hub-linkbtn[disabled] { opacity: .55; cursor: default; }
 .hub-linkbtn { font: inherit; font-size: inherit; padding: 0; border: 0; background: none; color: var(--pri); cursor: pointer; text-decoration: underline; }
@@ -84,3 +88,8 @@ body[data-hub-group="settings"] #targetHost .toprow, body[data-hub-group="settin
 .acc-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink); }
 .hub-btn-soft { background: var(--pri-soft); color: var(--pri); border-color: var(--pri-soft); }
 .acc-bypass { margin-top: 14px; font-size: 12px; }
+
+/* 로그인 전 화면(body[data-hub-group="login"]): 메뉴 막대 없이 카드 하나를 가운데에 */
+body[data-hub-group="login"] .hub-side { display: none; }
+body[data-hub-group="login"] .hub-body { margin-left: 0; }
+body[data-hub-group="login"] #hubView { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }

@@ -54,6 +54,7 @@ l.as=/\.css$/.test(A[i])?'style':/\.html$/.test(A[i])?'fetch':'script';if(l.as==
 <link rel="modulepreload" href="src/target/target-logs.mjs">
 </head>
 <body data-hub-group="home">
+<script>try{if(!localStorage.getItem('hub.session'))document.body.dataset.hubGroup='login';}catch(e){}</script>
 <aside class="hub-side" id="hubSide">
   <a class="hub-brand" href="#/home">WM DB 분배 허브</a>
   <div id="hubMenu"></div>

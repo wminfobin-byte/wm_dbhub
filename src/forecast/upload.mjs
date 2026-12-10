@@ -5,12 +5,12 @@
 // 읽고 쓰는 저장소 키: 읽기 — forecast-store(uploadLite·upload, 근태 가지만 workstatus) / 쓰기 — dbData·dbFiles, actualInflowData·actualInflowFiles,
 //   근태 가지는 근무현황과 같은 attend*·ws*(writeForecast), fsRoot·autoDbSeen(forecast-fsstore). localStorage dbRetentionWeeks·actualRetentionWeeks 읽기
 // 부르는 감시 프로그램 파일: 없음
-import { loadForecast, onForecastChange, markForecastStale, refreshForecast, WRITE_BLOCKED_NOTE, OFFLINE_NOTE, FOLDER_OFFLINE_NOTE } from '../store/forecast-store.mjs';
-const isOffline = n => n === OFFLINE_NOTE || n === FOLDER_OFFLINE_NOTE; // 원격을 확인 못 함(인터넷·공용폴더 권한)
+import { loadForecast, onForecastChange, markForecastStale, refreshForecast, WRITE_BLOCKED_NOTE, OFFLINE_NOTE, FOLDER_OFFLINE_NOTE, isLockNote } from '../store/forecast-store.mjs';
+const isOffline = isLockNote; // 원격을 확인 못 함(인터넷·공용폴더 권한·파일 없음)·맞춘 적 없음 → 올리기 잠금(QA P7-7 M-5)
 import { writeForecast } from '../store/forecast-writer.mjs';
 import { log } from '../app/session.mjs';
 import { getFsRoot, putFsRoot, getAutoDbSeen, putAutoDbSeen } from '../store/forecast-fsstore.mjs';
-import { syncNow, startAutoSync, AUTO_SYNC_ORIGIN } from '../store/forecast-sync.mjs';
+import { syncNow, startAutoSync, autoSyncAllowed } from '../store/forecast-sync.mjs';
 import { sheetRowsOf, mergeDbUploads, actualRecordsOf, putActualUpload, removeDbFile, removeActual, purgeAll, summaryOf } from '../lib/forecast-upload.mjs';
 import { FS_DB_DIR, FS_AT_DIR, fsDbFrom, planDbFiles, markSeen, pickAttendance, fileDateOf, attendanceNewer, statusText } from '../lib/forecast-fsplan.mjs';
 import { retentionCutoff } from '../lib/forecast-state.mjs';
@@ -313,9 +313,9 @@ function fsDeps() {
     root: fsState.root, load: m => loadForecast(m), readRows, write: (p, o) => writeForecast(p, o), ensureXlsx,
     rename: p => new File([p.file], p.synth, { lastModified: p.lastModified }), attend: attendFromFs,
     getSeen: () => getAutoDbSeen(), putSeen: s => putAutoDbSeen(s), opt: retOpt(),
-    // 옛: 새 것을 읽었으면 0.8초 뒤 조용히 올림. 허브는 자동 동기화 규칙대로(배포 주소에서만, 토큰이 있을 때만 — syncNow가 봄)
+    // 옛: 새 것을 읽었으면 0.8초 뒤 조용히 올림. 허브는 자동 동기화 규칙대로(배포 주소 또는 folder 모드, 토큰이 있을 때만 — syncNow가 봄)
     sync: () => {
-      if (!globalThis.location || globalThis.location.origin !== AUTO_SYNC_ORIGIN) return;
+      if (!globalThis.location || !autoSyncAllowed(globalThis.location.origin, globalThis.localStorage)) return;
       setTimeout(() => { syncNow({ auto: true }).then(() => { if (live()) showSync(screen.root); }).catch(() => {}); }, 800);
     },
   };

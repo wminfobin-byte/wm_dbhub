@@ -5,7 +5,7 @@
 // 읽고 쓰는 저장소 키: localStorage gh_token(읽기), lastSyncTime·localDirty(옛 함수가 씀), hub.remoteMode / 바꾸는 날 전 GitHub wminfobin-byte/wmdbpick data.json, 뒤 공용폴더 _자동백업/예상_데이터.json(올림)
 // 부르는 감시 프로그램 파일: 없음
 import { formatDate } from '../lib/forecast-core.mjs';
-import { loadForecast, markForecastStale, refreshForecast, oldTabAlive, writeCount, remoteSyncTs, NO_SYNC_TS_NOTE } from './forecast-store.mjs';
+import { loadForecast, markForecastStale, refreshForecast, oldTabAlive, writeCount, remoteSyncTs, NO_SYNC_TS_NOTE, forecastUnchecked } from './forecast-store.mjs';
 import { remoteFetch, syncStorage, remoteMode } from './forecast-remote.mjs';
 import { realFs } from './hub-fs.mjs';
 import { adoptRemote } from './forecast-writer.mjs';
@@ -39,6 +39,7 @@ function defaults(deps) {
     load: deps.load || (() => loadForecast('prediction', deps.storeDeps || {})),
     writeCount: deps.writeCount || writeCount,
     adopt: deps.adopt || (() => adoptRemote()),
+    unchecked: deps.unchecked || forecastUnchecked,
   };
 }
 
@@ -66,7 +67,7 @@ export async function syncNow({ auto }, deps = {}) {
       if (rts && lts && rts > lts) {
         if (d.folder) await d.adopt();
         else { d.markStale(); await d.refresh(); }
-      }
+      } else if (rts !== undefined && d.unchecked()) { d.markStale(); await d.refresh(); } // Y:가 다시 붙음·다른 탭에서 허용 → 잠긴 화면을 푼다(QA P7-6 M-2)
       return 'skipped';
     }
     // 올리기 전에는 늘 저장소(IDB)를 다시 읽는다 — 다른 허브 탭·옛 탭이 막 바꾼 것을 빼고 올리지 않게
@@ -110,10 +111,13 @@ export async function syncNow({ auto }, deps = {}) {
 export const AUTO_SYNC_ORIGIN = 'https://wminfobin-byte.github.io';
 
 let autoStop = null; // 타이머는 하나(차주 예상·근무현황 어느 화면에서 먼저 열든)
+/** 이 주소에서 자동 동기화를 하나: 배포 주소이거나 folder 모드(공용폴더가 원본이라 개발 주소에서도 맞음). 데이터 올리기의 「읽은 뒤 자동 동기화」도 같은 규칙 */
+export function autoSyncAllowed(origin, storage) {
+  return origin === AUTO_SYNC_ORIGIN || remoteMode(storage) === 'folder';
+}
 export function startAutoSync(deps = {}) {
   const origin = 'origin' in deps ? deps.origin : (globalThis.location && globalThis.location.origin);
-  // folder 모드는 공용폴더가 원본이라 개발 주소에서도 맞다 → 주소와 상관없이
-  if (origin !== AUTO_SYNC_ORIGIN && remoteMode(deps.storage || globalThis.localStorage) !== 'folder') return () => {};
+  if (!autoSyncAllowed(origin, deps.storage || globalThis.localStorage)) return () => {};
   if (autoStop) return autoStop;
   const si = deps.setInterval || globalThis.setInterval, ci = deps.clearInterval || globalThis.clearInterval;
   const id = si(() => { syncNow({ auto: true }, deps).then(r => { if (deps.onDone) deps.onDone(r); }).catch(() => {}); }, AUTO_SYNC_MS);

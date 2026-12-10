@@ -94,7 +94,7 @@ export function mergeBase(base, puts) {
 /**
  * 원격 예상 데이터를 이 PC에 받는다(7단계, 옛 loadFromJSON·[취소] 자리). 이 PC 값을 버리고 받는 것이라 충돌 확인 없이 한 트랜잭션에 덮는다.
  * 다 쓴 뒤에만 lastSyncTime = 원격 시각, localDirty 지움(옛 clearDirty), 옛 탭 알림, 허브 메모리 다시 읽기.
- * 돌려줌: 'adopted' | 'same'(이 PC가 같거나 더 새것·원격 DB 행 없음) | 'offline'(못 받음·못 풂) | 'changed'(받는 사이 이 PC에서 새로 저장함, 안 씀). 쓰기 실패는 던진다.
+ * 돌려줌: 'adopted' | 'same'(이 PC가 같거나 더 새것) | 'empty'(원격 DB 행 없음) | 'offline'(못 받음·못 풂) | 'changed'(받는 사이 이 PC에서 새로 저장함, 안 씀). 쓰기 실패는 던진다.
  */
 export async function adoptRemote(deps = {}) {
   const storage = deps.storage || globalThis.localStorage;
@@ -105,6 +105,7 @@ export async function adoptRemote(deps = {}) {
   const rev0 = idb.getOne ? await idb.getOne(REV_KEY) : undefined;
   const p = await (deps.fetchRemote || fetchRemotePayload)();
   if (p === undefined) return 'offline';
+  if (!Array.isArray(p.dbData) || !p.dbData.length) return 'empty'; // 원격이 비었으면 「같거나 더 새것」이 아니라 따로 알림(QA P7-2 M-3)
   const hasLocal = await (deps.hasLocal || localHasData)();
   if (!shouldAdopt(p, { hasLocal, localTs: storage.getItem('lastSyncTime') || '' })) return 'same';
   const puts = adoptPuts(p);

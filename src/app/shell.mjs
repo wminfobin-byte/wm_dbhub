@@ -109,7 +109,7 @@ export function markMenu(id) {
 
 function showOld(el, r) {
   el.innerHTML = `<div class="hub-card"><h2>${esc(r.label)}</h2><p>이 메뉴는 아직 옮기는 중입니다. 지금은 옛 화면에서 써 주세요.</p>`
-    + `<p><a class="hub-btn" href="${esc(r.old)}" target="_blank" rel="noopener" style="text-decoration:none">옛 화면 열기</a></p></div>`;
+    + `<p><a class="hub-btn" href="${esc(r.old)}" target="_blank" rel="noopener">옛 화면 열기</a></p></div>`;
 }
 
 function route() {

@@ -13,13 +13,15 @@ function fsLine(fs) {
 }
 
 // m = {hasList, fs:{kind:'unsupported'|'none'|'prompt'|'granted'}, err, note, busy}
+// 로그인 화면에는 왼쪽 메뉴 막대가 없으므로(hub.css) 카드 맨 위에 허브 이름을 둔다
+const BRAND = '<p class="hub-login-brand">WM DB 분배 허브</p>';
 export function loginHtml(m) {
   const dis = m.busy ? ' disabled' : '';
   const err = m.err ? '<p class="hub-err" role="alert">' + esc(m.err) + '</p>' : '';
   const note = m.note ? '<p class="hub-muted">' + esc(m.note) + '</p>' : '';
   const canFs = !(m.fs && m.fs.kind === 'unsupported');
   if (m.hasList) {
-    return '<div class="hub-card hub-login"><h2>로그인</h2>' + err + note
+    return '<div class="hub-card hub-login">' + BRAND + '<h2>로그인</h2>' + err + note
       + '<form data-login="login" autocomplete="on">'
       + '<label>아이디<input name="id" autocomplete="username" required></label>'
       + '<label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label>'
@@ -27,7 +29,7 @@ export function loginHtml(m) {
       + (canFs ? '<p class="hub-muted hub-login-sub">다른 PC에서 계정을 새로 만들었다면 <button type="button" class="hub-linkbtn" data-login="fetch"' + dis + '>공용폴더에서 계정 받기</button></p>' : '')
       + fsLine(m.fs) + '</div>';
   }
-  return '<div class="hub-card hub-login"><h2>처음 여는 PC입니다</h2>' + err + note
+  return '<div class="hub-card hub-login">' + BRAND + '<h2>처음 여는 PC입니다</h2>' + err + note
     + '<p>이 PC에 계정 목록이 없습니다. 공용폴더(Y: 드라이브 700_영업관리실)에서 계정 목록을 받아 주세요.</p>'
     + (canFs ? '<p><button type="button" class="hub-btn" data-login="fetch"' + dis + '>공용폴더에서 계정 받기</button></p>' : fsLine(m.fs))
     + '<details class="hub-login-first"><summary>허브를 처음 쓰는 경우에만: 슈퍼 관리자 만들기</summary>'
