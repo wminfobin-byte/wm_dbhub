@@ -125,6 +125,7 @@ export function bkFromForm(values, card, isHol) {
     discountPct: cls === '미판' && pct != null && pct > 0 && pct < 100 ? pct : null,
     manualMan: cls === '특수' && amt != null ? amt : null,
     holiday, note: '', check: false, why: '', source: 'manual',
+    listExplicit: list != null, // 정가 칸에 직접 넣었는지([수정] 때 정가표 값이면 칸을 비워 옮긴 자리 정가를 다시 씀)
   };
 }
 

@@ -66,13 +66,18 @@ export function allocSlotOf(d) {
 }
 
 /** 목표 도구 ① 칸 저장 함수(고전 스크립트 전역)를 감싸, 저장 뒤 그 슬롯 상품·비중을 스케줄 소재로 보낸다(2026-12-10) */
-function wrapAllocSave(name, links) {
+/** ① 소재를 스케줄에 못 썼을 때 ① 위 띠에 붙는 줄(최종 검토 I-5) */
+export const mediaFailHtml = note => (note ? '<div class="msg bad">' + esc('스케줄 소재를 고치지 못했습니다. ' + note) + '</div>' : '');
+
+/** onResult(안내 글) — 실패면 그 글, 성공이면 ''. 띠에 보여 준다 */
+export function wrapAllocSave(name, links, onResult = () => {}) {
   const orig = globalThis[name];
   if (typeof orig !== 'function' || orig.__hubMedia) return;
   const w = async function (ev) {
     const r = await orig.apply(this, arguments);
     const sid = r && ev && ev.target ? allocSlotOf(ev.target.dataset) : null;
-    if (sid) links.writeBackMedia(sid).then(x => { if (x && x.ok === false) console.warn('스케줄 소재를 고치지 못했습니다', x.note); }).catch(e => console.error(e));
+    if (sid) links.writeBackMedia(sid).then(x => onResult(x && x.ok === false ? (x.note || '') : ''))
+      .catch(e => { console.error(e); onResult(String((e && e.message) || e)); });
     return r;
   };
   w.__hubMedia = true;
@@ -81,6 +86,7 @@ function wrapAllocSave(name, links) {
 
 let schedules = null;
 let busy = false;
+let mediaFail = ''; // ① 소재를 스케줄에 못 쓴 이유(띠에 보여 줌)
 
 /** loader가 목표 도구가 뜬 뒤 부른다. deps는 테스트용 */
 export async function attach(deps = {}) {
@@ -96,7 +102,8 @@ export async function attach(deps = {}) {
       table.parentNode.insertBefore(el, table);
       el.addEventListener('click', onClick);
     }
-    const html = bandHtml(bandModel(schedules, c.S.allocs || [], c.S.distDate));
+    const slotNote = (window.HUB_SLOTS && window.HUB_SLOTS.note) || ''; // 오늘 이후 스케줄 없음 등(schedule-slots, 최종 검토 I-3)
+    const html = (slotNote ? '<div class="msg warn">' + esc(slotNote) + '</div>' : '') + mediaFailHtml(mediaFail) + bandHtml(bandModel(schedules, c.S.allocs || [], c.S.distDate));
     if (el.innerHTML !== html) el.innerHTML = html;
   };
   async function onClick(ev) {
@@ -118,8 +125,9 @@ export async function attach(deps = {}) {
     finally { busy = false; refresh(); }
   }
   wrapOnce(globalThis, 'renderAlloc', refresh);
-  wrapAllocSave('onAllocChange', links);
-  wrapAllocSave('onAllocClick', links);
+  const onMedia = note => { mediaFail = note; refresh(); };
+  wrapAllocSave('onAllocChange', links, onMedia);
+  wrapAllocSave('onAllocClick', links, onMedia);
   onForecastChange(d => { const list = schedulesFromChange(d); if (list) { schedules = list; refresh(); } });
   // 창에 돌아오면 ①과 스케줄을 다시 읽는다(다른 창이 바꿨을 수 있음). ①이 그대로면 reloadAllocs는 다시 그리지 않으므로 띠만 맞춘다
   const again = () => {

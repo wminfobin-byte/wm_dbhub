@@ -58,11 +58,11 @@ export function bkState(values, rates, isHoliday, agency = RATES.agency) {
 
 const sameCost = (a, b) => !!a && !!b && a.cls === b.cls && baseCost(a) === baseCost(b);
 
-/** 저장한 스케줄(열쇠 type|date|hour)에 bk를 붙인다. 앞 bk와 구분·원금이 같으면 앞 것(파일·확인함) 그대로, 다르면 수기 */
-export function attachBk(list, key, formBk, prevBk) {
+/** 저장한 스케줄(열쇠 type|date|hour)에 bk를 붙인다. 같은 자리에서 앞 bk와 구분·원금이 같으면 앞 것(파일·확인함) 그대로, 다르거나 자리를 옮겼으면 수기 */
+export function attachBk(list, key, formBk, prevBk, prevKey = key) {
   return (list || []).map(s => {
     if (!s || s.type + '|' + s.schedDate + '|' + s.hour !== key) return s;
-    const bk = sameCost(prevBk, formBk) ? { ...prevBk, auto: false } : { ...formBk, file: null, auto: false, confirmed: false, missing: false };
+    const bk = prevKey === key && sameCost(prevBk, formBk) ? { ...prevBk, auto: false } : { ...formBk, file: null, auto: false, confirmed: false, missing: false };
     const o = { ...s, bk };
     delete o.needCalc;
     return o;
@@ -75,11 +75,24 @@ export function bkFieldsFor(s, agency = RATES.agency) {
   if (!bk) return { bkCls: '특수', bkList: '', bkPct: '', bkAmount: s && s.adCost ? String(Math.round(s.adCost / agency[kindOf(s.type)] * 10) / 10) : '', bkHol: false };
   return {
     bkCls: CLASSES.includes(bk.cls) ? bk.cls : '정가',
-    bkList: manOf(bk.listPrice),
+    bkList: bk.listExplicit ? manOf(bk.listPrice) : '', // 정가표 값이면 비워 둠 → 시간·날짜를 옮기면 그 자리 정가
     bkPct: bk.cls === '미판' && bk.discountPct != null ? String(bk.discountPct) : '',
     bkAmount: bk.cls === '특수' ? (bk.manualMan != null ? String(bk.manualMan) : '') : bk.cls === '미판' ? manOf(bk.cellAmount) : '',
     bkHol: !!bk.holiday,
   };
+}
+
+/**
+ * [수정]에서 자리(유형·날짜·시간)도 광고비 칸도 처음 채운 그대로면 앞 bk와 그 광고비를 그대로 쓴다(소재만 고침).
+ * 정가표 그날 정가로 다시 계산하면 파일 금액(평일 공휴일 칸 등)·확인함이 바뀌고, 정가표가 없는 PC는 저장이 막힌다(QA 최종 수정 I-1·M-1)
+ */
+export function keptBkState(values, ed, agency = RATES.agency) {
+  if (!ed || !ed.bk) return null;
+  if (values.schedType + '|' + values.schedDate + '|' + parseInt(values.schedHour, 10) !== ed.type + '|' + ed.schedDate + '|' + ed.hour) return null;
+  const f = bkFieldsFor(ed, agency);
+  if (!['bkCls', 'bkList', 'bkPct', 'bkAmount'].every(k => String(values[k] ?? '') === String(f[k] ?? '')) || !!values.bkHol !== !!f.bkHol) return null;
+  const kind = kindOf(ed.type), adCost = adCostMan(ed.bk, kind, agency);
+  return adCost == null ? null : { bk: ed.bk, kind, adCost, preview: costPreview(ed.bk, kind, agency) };
 }
 
 /** 스케줄 표 줄 표시 */
@@ -105,8 +118,9 @@ export function readBkValues(root) {
 }
 
 /** 칸이 바뀔 때마다: 광고비 칸·미리보기·정가 칸 안내 글 */
-export function applyBkForm(root, values, rates, isHoliday, agency) {
-  const st = bkState(values, rates, isHoliday, agency);
+export function applyBkForm(root, values, rates, isHoliday, agency, ed) {
+  const base = bkState(values, rates, isHoliday, agency), kept = keptBkState(values, ed, agency);
+  const st = kept ? { ...base, ...kept } : base; // [수정]에서 안 건드렸으면 앞 광고비 그대로
   const ad = root.querySelector('#adCost'), pv = root.querySelector('[data-bkpreview]'), li = root.querySelector('#bkList');
   if (ad) ad.value = st.adCost == null ? '' : String(st.adCost);
   if (pv) { pv.textContent = st.preview; pv.classList.toggle('fc-warnc', st.adCost == null); }

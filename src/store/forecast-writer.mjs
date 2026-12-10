@@ -103,6 +103,9 @@ export async function adoptRemote(deps = {}) {
   // 받기 시작할 때의 저장 수·변경 표시·허브 저장 번호. 받는 사이(3MB 몇 초) 이 탭·다른 탭이 저장하면 덮지 않는다(QA P7-3 I-1, P7-4 I-1)
   const seq = count(), dirty0 = storage.getItem('localDirty') === '1';
   const rev0 = idb.getOne ? await idb.getOne(REV_KEY) : undefined;
+  // expect = { seq, rev }: 부른 쪽이 자기 저장 직후 본 저장 수·번호. 그 뒤 이 PC에 다른 저장이 있었으면 받지 않는다(최종 검토 I-1)
+  const ex = deps.expect;
+  if (ex && (ex.seq !== seq || (ex.rev !== undefined && rev0 !== undefined && rev0 !== ex.rev))) return 'changed';
   const p = await (deps.fetchRemote || fetchRemotePayload)();
   if (p === undefined) return 'offline';
   if (!Array.isArray(p.dbData) || !p.dbData.length) return 'empty'; // 원격이 비었으면 「같거나 더 새것」이 아니라 따로 알림(QA P7-2 M-3)
@@ -137,9 +140,11 @@ export async function writeForecast(puts, deps = {}) {
   const base = deps.base || baseValues(keys);
   if (keys.some(k => NEEDS_BASE.includes(k) && !base.known.includes(k))) { const e = new Error(UNREAD_NOTE); e.code = 'blocked'; throw e; }
   const check = cur => keys.every(k => !base.known.includes(k) || sameStored(k, cur[k], base.raw[k]));
-  try { await idb.putMany([...keys.map(k => [k, puts[k]]), [REV_KEY, newRev()]], check); }
+  const rev = newRev();
+  try { await idb.putMany([...keys.map(k => [k, puts[k]]), [REV_KEY, rev]], check); }
   catch (err) { if (err && err.code === 'conflict' && err.message !== CONFLICT_NOTE) throw conflictError(); throw err; }
   try { storage.setItem('localDirty', '1'); } catch { /* 저장 공간 없음 — IDB는 이미 씀 */ }
   post(keys);
   applyLocalPuts(puts);
+  return { rev };
 }

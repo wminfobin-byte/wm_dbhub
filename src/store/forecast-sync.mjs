@@ -20,6 +20,18 @@ export const PULL_CHANGED_NOTE = '받는 사이 이 PC에서 저장한 것이 �
 export const NO_TOKEN_NOTE = '아직 올리지 않은 변경이 있는데 이 PC에 GitHub 토큰이 없습니다(만료됐을 수 있습니다). 옛 DB 유입 예상 대시보드에서 [동기화]를 눌러 토큰을 다시 넣어 주세요.';
 
 let running = false;
+let current = null; // 돌고 있는 동기화가 끝나면 풀리는 약속
+let queued = null; // 끝난 뒤 한 번 더 돌 동기화(여럿 불러도 하나)
+
+/**
+ * 화면 밖 저장(부킹 파일 반영·[확인]·① 소재) 뒤 올리기. 올리는 중이면 'skipped'로 버리지 않고 끝난 뒤 한 번 더 올린다
+ * (그 사이 저장한 것은 지금 올리는 data.json에 없으므로 — 최종 검토 I-5). 기다리는 것이 이미 있으면 그것을 같이 기다린다.
+ */
+export function syncQueued(opts, deps = {}) {
+  if (!running) return syncNow(opts, deps);
+  if (!queued) queued = current.then(() => { queued = null; return syncNow(opts, deps); });
+  return queued;
+}
 
 function defaults(deps) {
   const raw = deps.storage || globalThis.localStorage;
@@ -54,6 +66,8 @@ export async function syncNow({ auto }, deps = {}) {
   const token = d.storage.getItem('gh_token');
   if (auto && !token) return 'skipped';
   running = true;
+  let release;
+  current = new Promise(r => { release = r; });
   try {
     if (d.folder && !await d.canFolder()) { if (!auto) d.onNote(FOLDER_CONNECT_NOTE); return 'skipped'; }
     // 맞춘 시각이 없으면 옛 규칙은 원격 시각을 비교하지 않고 바로 올린다 → folder 모드에서는 권한 있는 모든 PC라 더 새 공용 파일을 덮을 수 있다(최종 리뷰 I-1)
@@ -102,6 +116,7 @@ export async function syncNow({ auto }, deps = {}) {
     return put === null ? 'skipped' : put ? 'pushed' : 'failed';
   } finally {
     running = false;
+    release();
   }
 }
 

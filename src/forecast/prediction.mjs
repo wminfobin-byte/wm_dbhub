@@ -19,7 +19,7 @@ import { loadCharts, loadScriptOnce, replaceChart, chartColor, sweepCharts } fro
 import { TARGET_CDN } from '../target/loader.mjs';
 import { DB_COLOR, MEDIA_COLOR, todayStr, esc, ensureCss, setRerender, allowHtml } from './common.mjs';
 import { sanitizeOld, propClasses, PROP_CLASSES } from './sanitize.mjs';
-import { bkFormHtml, bkState, attachBk, bkFieldsFor, readBkRates, agencyNow, readBkValues, applyBkForm, setBkFields, EMPTY_BK, markBookingRows, fileEditNote } from './booking-form.mjs';
+import { bkFormHtml, bkState, keptBkState, attachBk, bkFieldsFor, readBkRates, agencyNow, readBkValues, applyBkForm, setBkFields, EMPTY_BK, markBookingRows, fileEditNote } from './booking-form.mjs';
 import { fillCalc } from '../lib/booking-sync.mjs';
 
 const ACTIONS = new Set(PRED_ACTIONS);
@@ -322,7 +322,8 @@ function afterRender(s, { fill, clear, typed } = {}) {
 const holOf = s => ds => !!(s.data && s.data.holidays && s.data.holidays.set && s.data.holidays.set.has(ds));
 /** 칸이 바뀔 때마다 광고비 다시 계산 */
 function bkValues(root) { return { ...readInputs(root), ...readBkValues(root) }; }
-function updateBk(s) { return applyBkForm(s.root, bkValues(s.root), readBkRates(), holOf(s), agencyNow()); }
+function editingSched(s) { const v = s.session && s.session.vars(); return v && v.editingScheduleId != null ? (v.schedules || []).find(x => x.id === v.editingScheduleId) || null : null; }
+function updateBk(s) { return applyBkForm(s.root, bkValues(s.root), readBkRates(), holOf(s), agencyNow(), editingSched(s)); }
 
 /** t = data-act 요소, args = 정해 준 인자(끌어다 놓은 파일처럼 요소에서 못 읽는 것) */
 /** 계산 중(앞 동작이 아직 도는 중)에 누른 [추가]/[수정]은 버리지 않고 끝난 뒤 한 번 누른다. 다른 동작은 예전처럼 건너뜀 */
@@ -387,22 +388,23 @@ async function runAct(t, args) {
     const pv = s.session.vars();
     const pre = { ids: new Set((pv.schedules || []).map(x => x.id)), editing: pv.editingScheduleId, list: (pv.schedules || []).map(x => ({ id: x.id, schedDate: x.schedDate, hour: x.hour, type: x.type })) };
     const wasEditing = pre.editing != null;
-    let st = null, prevBk = null;
+    let st = null, prevBk = null, prevKey = null;
     if (name === 'addSchedule') {
       const d = dupSchedule(pv.schedules, values, pre.editing); if (d) { band(s.root, dupNote(d)); return; }
       // 광고비는 부킹 구분대로 계산한 값만(수기로 숫자를 넣는 칸 없음)
-      st = bkState(values, readBkRates(), holOf(s), agencyNow());
+      const ed = pre.editing != null ? (pv.schedules || []).find(x => x.id === pre.editing) : null;
+      st = keptBkState(values, ed, agencyNow()) || bkState(values, readBkRates(), holOf(s), agencyNow());
       if (st.adCost == null) { band(s.root, st.preview); return; }
       values.adCost = String(st.adCost);
-      const ed = pre.editing != null ? (pv.schedules || []).find(x => x.id === pre.editing) : null;
       prevBk = ed && ed.bk ? ed.bk : null;
+      prevKey = ed ? ed.type + '|' + ed.schedDate + '|' + ed.hour : null;
     }
     const r = await actChain(s.session, name, args || argsOf(t.dataset.args, t), values, (t.dataset.then || '').split(' ').filter(Boolean));
     const puts = r.puts;
     if (st && Array.isArray(puts.schedules)) {
       // 옛 함수는 스케줄을 새로 만든다 → 부킹 칸(bk)을 붙여 저장하고, 세션 안 스케줄에도 붙인다(다음 저장에서 빠지지 않게)
       const key = values.schedType + '|' + values.schedDate + '|' + parseInt(values.schedHour, 10);
-      puts.schedules = attachBk(puts.schedules, key, st.bk, prevBk);
+      puts.schedules = attachBk(puts.schedules, key, st.bk, prevBk, prevKey);
       const saved = puts.schedules.find(x => x && x.type + '|' + x.schedDate + '|' + x.hour === key);
       for (const x of s.session.vars().schedules || []) if (saved && x.id === saved.id) { x.bk = structuredClone(saved.bk); delete x.needCalc; }
     }

@@ -397,7 +397,13 @@ export function connectChannel(ch) {
 /** 옛 탭이 살아 있나(마지막 옛 메시지가 120초 안) */
 export function oldTabAlive(now = Date.now()) { return lastOldAt > 0 && now - lastOldAt <= 120000; }
 /** 허브가 IDB에 쓴 뒤 옛 탭에 알린다 */
-export function postHubWrite(keys) { if (channel) try { channel.postMessage({ from: 'hub', type: 'write', keys: [...keys] }); } catch { /* 닫힌 채널 */ } }
+let hubWriteSubs = [];
+/** 이 탭이 IDB에 쓰거나 원격을 받은 뒤 부른다(예상 캐시가 없어도). 캐시 없이 IDB를 읽는 화면(목표 도구 슬롯)용 — 최종 검토 I-2 */
+export function onHubWrite(fn) { hubWriteSubs.push(fn); return () => { hubWriteSubs = hubWriteSubs.filter(f => f !== fn); }; }
+export function postHubWrite(keys) {
+  if (channel) try { channel.postMessage({ from: 'hub', type: 'write', keys: [...keys] }); } catch { /* 닫힌 채널 */ }
+  for (const f of hubWriteSubs) try { f([...keys]); } catch (e) { console.error(e); }
+}
 if (typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined') {
   try { connectChannel(new BroadcastChannel('wm-forecast')); } catch { /* 지원 안 함 */ }
 }

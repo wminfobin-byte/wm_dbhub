@@ -4,7 +4,7 @@
 // 읽고 쓰는 저장소 키: IndexedDB db_forecast_idb/store schedules(읽기·쓰기는 forecast-writer로), localStorage lastSyncTime·localDirty(읽기)
 // 부르는 감시 프로그램 파일: 없음
 import { writeForecast, adoptRemote, CONFLICT_NOTE } from './forecast-writer.mjs';
-import { writeBlockedReason, remoteSyncTs, NO_SYNC_TS_NOTE, WRITE_BLOCKED_NOTE, FOLDER_OFFLINE_NOTE } from './forecast-store.mjs';
+import { writeBlockedReason, remoteSyncTs, writeCount, NO_SYNC_TS_NOTE, WRITE_BLOCKED_NOTE, FOLDER_OFFLINE_NOTE } from './forecast-store.mjs';
 import { remoteMode, remoteFetch } from './forecast-remote.mjs';
 import { realFs } from './hub-fs.mjs';
 
@@ -36,12 +36,13 @@ function defaults(deps) {
     folder: deps.folder ?? remoteMode(storage) === 'folder',
     canFolder: deps.canFolder || (async () => { try { const r = await realFs.getRoot(); return !!r && r.permission === 'granted'; } catch { return false; } }),
     remoteTs: deps.remoteTs || (() => remoteSyncTs(remoteFetch(globalThis.fetch.bind(globalThis)))),
-    adopt: deps.adopt || (() => adoptRemote()),
+    adopt: deps.adopt || (expect => adoptRemote(expect ? { expect } : {})),
+    count: deps.count || writeCount,
     blocked: deps.blocked || writeBlockedReason,
     idb: deps.idb || readIdb(),
     write: deps.write || writeForecast,
     // 쓴 뒤 올리기: 5분 자동 동기화와 같은 길(예상 화면을 안 연 PC도 바로 올라가게). 결과: 'pushed' | 'skipped' | 'failed'
-    sync: deps.sync || (() => import('./forecast-sync.mjs').then(m => m.syncNow({ auto: true }))),
+    sync: deps.sync || (() => import('./forecast-sync.mjs').then(m => m.syncQueued({ auto: true }))), // 올리는 중이면 끝난 뒤 한 번 더(I-5)
   };
 }
 
@@ -73,8 +74,10 @@ async function attempt(mutate, deps, retried) {
     const list = Array.isArray(raw.schedules) ? raw.schedules : [];
     const next = mutate(list);
     if (!next) return { ok: true, changed: false };
+    let mark;
     try {
-      await d.write({ schedules: next }, { base: { known: ['schedules'], raw: { schedules: raw.schedules } } });
+      const w = await d.write({ schedules: next }, { base: { known: ['schedules'], raw: { schedules: raw.schedules } } });
+      mark = { seq: d.count(), rev: w && w.rev }; // 내 저장 직후. 받기 전에 이 PC에 다른 저장이 있었으면 받지 않는다(최종 검토 I-1)
     } catch (err) {
       if (err && err.code === 'conflict') continue;
       if (err && err.code === 'blocked') return { ok: false, note: err.message };
@@ -88,7 +91,8 @@ async function attempt(mutate, deps, retried) {
       if (res === 'pushed' || retried || !wasClean || !d.folder) return res;
       const rts2 = await d.remoteTs();
       if (!(rts2 && rts2 > (d.storage.getItem('lastSyncTime') || ''))) return res;
-      if (await d.adopt() !== 'adopted') return res;
+      if (d.count() !== mark.seq) return res; // 그사이 이 PC에서 또 저장함 → 받으면 그 저장이 지워짐. 안 올린 채 두고 [동기화]로
+      if (await d.adopt(mark) !== 'adopted') return res;
       const again = await attempt(mutate, deps, true);
       return again.ok ? (again.synced ? await again.synced : 'skipped') : 'failed';
     })().catch(e => { console.error(e); return 'failed'; });
