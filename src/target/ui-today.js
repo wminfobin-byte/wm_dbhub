@@ -1,4 +1,4 @@
-// 오늘 작업: 파일을 한 번에 올리면 기존 파일 칸과 같은 읽기 함수로 넣고, 확인 목록·결과 파일·보고 문구를 한 화면에.
+// 목표 산정: 파일을 한 번에 올리면 기존 파일 칸과 같은 읽기 함수로 넣고, 확인 목록·결과 파일·보고 문구를 한 화면에.
 // 계산과 문구는 기존 화면 함수(renderExport, coeffNow, renderReport, makeStatusFile, makeRawFile)를 그대로 부른다.
 // 화면·로그에는 파일 이름·건수·ID만 쓴다(고객·상담원 이름 없음).
 'use strict';
@@ -367,12 +367,12 @@ UI_INIT.push(() => {
   });
   $('#btnTodayMake').onclick = guard(makeTodayFiles, sayToday);
   $('#btnTodayMake2').onclick = () => $('#btnTodayMake').click();
-  // 자세히 보기 탭마다 맨 위에 「무엇을 하는 곳인지 + 오늘 작업으로 돌아가기」 한 줄(2026-12-07 화면 정리)
+  // 자세히 보기 탭마다 맨 위에 「무엇을 하는 곳인지 + 목표 산정으로 돌아가기」 한 줄(2026-12-07 화면 정리)
   const LEAD = {
     raw: 'RAW 행마다 단가를 매기는 곳입니다. 미매칭·유입 DB·수기 단가를 고칠 때 옵니다.',
     export: '상담원별 광고비와 이전계약을 계산하는 곳입니다. 근태·오후 예상·이전계약을 손볼 때 옵니다.',
     coeff: '등급별 계수로 센터 목표를 정하는 곳입니다. 합계가 요청과 다를 때 옵니다.',
-    report: '보고 문구를 만드는 곳입니다. 같은 문구가 오늘 작업 4단계에도 나옵니다.',
+    report: '보고 문구를 만드는 곳입니다. 같은 문구가 목표 산정 4단계에도 나옵니다.',
     settings: '온마 광고비 글·부킹·기본값을 두는 곳입니다. 대부분 저절로 들어옵니다.',
   };
   for (const [tab, text] of Object.entries(LEAD)) {
@@ -380,7 +380,7 @@ UI_INIT.push(() => {
     if (!h2) continue;
     const d = document.createElement('div');
     d.className = 'detail-lead';
-    d.innerHTML = '<span>' + esc(text) + '</span><button class="ghost small" data-back="1">← 오늘 작업으로</button>';
+    d.innerHTML = '<span>' + esc(text) + '</span><button class="ghost small" data-back="1">← 목표 산정으로</button>';
     d.querySelector('button').onclick = () => { showTab('today'); window.scrollTo(0, 0); };
     h2.after(d);
   }

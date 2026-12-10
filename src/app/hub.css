@@ -109,3 +109,27 @@ body[data-hub-group="login"] #hubView { min-height: 100vh; display: flex; align-
 .hub-jump-item:hover { background: var(--pri-soft); color: var(--pri-d); }
 .hub-jump-btn:focus-visible, .hub-jump-item:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
 body #toast { bottom: 80px; }
+/* 「오늘 할 일」 현황판(home.mjs) */
+.hub-board { max-width: 760px; }
+.hb-next { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--pri-soft); font-size: 15px; }
+.hb-next-k { font-size: var(--fs-small); color: var(--pri); font-weight: 700; }
+.hb-next strong { color: var(--ink); }
+.hb-next .hub-btn { margin-left: auto; }
+.hb-local { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: var(--fs-body); }
+.hb-local .hub-btn { margin-left: 6px; }
+.hb-table { width: 100%; border-collapse: collapse; font-size: var(--fs-table); }
+.hb-table td { padding: 7px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+.hb-group th { text-align: left; font-size: var(--fs-small); color: var(--sub); font-weight: 700; padding: 14px 8px 4px; border-bottom: 1px solid var(--line); }
+.hb-table tbody:first-child .hb-group th { padding-top: 0; }
+.hb-mark { width: 76px; white-space: nowrap; font-size: var(--fs-small); font-weight: 700; color: var(--sub); }
+.hb-label { min-width: 240px; }
+.hb-label a { color: var(--ink); text-decoration: none; }
+.hb-label a:hover { color: var(--pri); text-decoration: underline; }
+.hb-when { width: 110px; white-space: nowrap; color: var(--sub); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.hb-note { color: var(--sub); font-size: var(--fs-small); }
+.hb-done .hb-mark { color: var(--ok); }
+.hb-done .hb-label, .hb-done .hb-label a { color: var(--sub); }
+.hb-now { background: var(--pri-soft); }
+.hb-now .hb-mark, .hb-now .hb-label, .hb-now .hb-label a { color: var(--pri); font-weight: 700; }
+.hb-warn .hb-mark, .hb-warn .hb-note { color: var(--bad); }
+.hb-later .hb-mark { color: var(--sub); font-weight: 400; }

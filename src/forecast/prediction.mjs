@@ -19,7 +19,7 @@ import { loadCharts, loadScriptOnce, replaceChart, chartColor, sweepCharts } fro
 import { TARGET_CDN } from '../target/loader.mjs';
 import { DB_COLOR, MEDIA_COLOR, todayStr, esc, ensureCss, setRerender, allowHtml } from './common.mjs';
 import { sanitizeOld, propClasses, PROP_CLASSES } from './sanitize.mjs';
-import { bkFormHtml, bkState, keptBkState, attachBk, bkFieldsFor, readBkRates, agencyNow, readBkValues, applyBkForm, setBkFields, EMPTY_BK, markBookingRows, fileEditNote } from './booking-form.mjs';
+import { bkFormHtml, bkState, keptBkState, attachBk, bkFieldsFor, readBkRates, agencyNow, readBkValues, applyBkForm, setBkFields, EMPTY_BK, markBookingRows, fileEditNote, markBkListTyped } from './booking-form.mjs';
 import { fillCalc } from '../lib/booking-sync.mjs';
 
 const ACTIONS = new Set(PRED_ACTIONS);
@@ -176,23 +176,23 @@ export function predFrame() {
     <span class="fc-subtxt">부킹 파일은 저절로 반영됩니다. 다른 파일을 바로 반영할 때만 씁니다.</span>
   </div>
   <div id="bkPreview" hidden></div>
-  <div class="fc-sched-form">
-    <select id="schedType"><option value="timeboard">타임보드</option><option value="special">스페셜</option></select>
-    <input type="date" id="schedDate" class="fc-in">
-    <select id="schedHour"></select>
-  </div>
-  ${bkFormHtml()}
-  <div class="fc-media-row">
-    <label class="fc-pct">매체 코드·비중 <input type="text" id="schedMedia" class="fc-in fc-in-lg" placeholder="예: tw 70, japer 30" autocomplete="off" data-media></label>
-    <span class="fc-subtxt" data-mediainfo>${MEDIA_NOTE}</span>
-  </div>
-  <div class="fc-pcts">
-    <p class="fc-subtxt">DB 종류별 비중 (%) — 합계 100%</p>
-    <div class="fc-flexrow">${pct}<span id="pctTotal" class="fc-b fc-ok">합계: 100%</span>
-      <span class="fc-split"><label class="fc-pct fc-em">예상 DB수 <input type="number" id="manualDB" value="" min="0" class="fc-in fc-in-md" placeholder="자동"> <span class="fc-muted">비우면 자동계산</span></label></span>
-      <button type="button" id="schedAddBtn" class="fc-btn" ${act('addSchedule')}>추가</button>
-      <button type="button" id="schedCancelBtn" class="fc-btn ghost" hidden ${act('cancelEdit')}>취소</button>
-    </div>
+  <div class="fc-schedform" data-schedform>
+    <div class="fc-sf-row"><span class="fc-sf-k">슬롯</span><div class="fc-sf-v fc-flexrow">
+      <select id="schedType"><option value="timeboard">타임보드</option><option value="special">스페셜</option></select>
+      <input type="date" id="schedDate" class="fc-in">
+      <select id="schedHour"></select>
+    </div></div>
+    ${bkFormHtml()}
+    <div class="fc-sf-row"><span class="fc-sf-k">매체</span><div class="fc-sf-v">
+      <input type="text" id="schedMedia" class="fc-in fc-in-lg" placeholder="예: tw 70, japer 30" autocomplete="off" data-media>
+      <p class="fc-subtxt" data-mediainfo>${MEDIA_NOTE}</p>
+    </div></div>
+    <div class="fc-sf-row"><span class="fc-sf-k">DB 비중</span><div class="fc-sf-v fc-flexrow">${pct}<span id="pctTotal" class="fc-b fc-ok">합계: 100%</span></div></div>
+    <div class="fc-sf-row"><span class="fc-sf-k">예상 DB수</span><div class="fc-sf-v fc-flexrow">
+      <input type="number" id="manualDB" value="" min="0" class="fc-in fc-in-md" placeholder="자동"> <span class="fc-muted">비우면 자동계산</span>
+      <span class="fc-sf-btns"><button type="button" id="schedAddBtn" class="fc-btn" ${act('addSchedule')}>추가</button>
+      <button type="button" id="schedCancelBtn" class="fc-btn ghost" hidden ${act('cancelEdit')}>취소</button></span>
+    </div></div>
   </div>
   <div class="fc-tw table-wrap"><table id="specialPredTable"><thead><tr><th>유형</th><th>날짜</th><th>시간</th><th>비중</th><th class="num">예상 DB수</th><th class="num">광고비</th><th>분배일</th><th></th></tr></thead><tbody></tbody></table></div>
 </section>
@@ -531,6 +531,7 @@ function paint(view, data, lib, note, { reuse = false } = {}) {
         const ad = e.target.closest('[data-adopt]'); if (ad) { clickAdopt(ad, () => screen); return; }
       }
       if (ev === 'input' && e.target.matches && e.target.matches('[data-media]')) { applyMediaForm(root); return; }
+      if (ev === 'input' && e.target.id === 'bkList') markBkListTyped(e.target); // 사람이 고친 정가는 그대로, 지우면 다시 정가표 값
       if (e.target.matches && e.target.matches('[data-bkform] input, #schedType, #schedDate, #schedHour') && screen && screen.root === root) updateBk(screen);
       const t = e.target.closest('[data-act]');
       if (!t || !root.contains(t) || (t.dataset.on || 'click') !== ev) return;

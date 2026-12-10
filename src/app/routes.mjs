@@ -18,7 +18,7 @@ export const ROUTES = [
   { id: 'f-share', hash: '#/forecast/share', group: 'forecast', label: 'DB 예상', kind: 'forecast', module: 'share', desc: '공유용 DB 예상 화면' },
   { id: 'f-work', hash: '#/forecast/workstatus', group: 'forecast', label: '근무현황', kind: 'forecast', module: 'workstatus', desc: '상담원 근무·주말 근무자 현황' },
   { id: 'f-upload', hash: '#/forecast/upload', group: 'forecast', label: '데이터 올리기', kind: 'forecast', module: 'upload', desc: 'DB 파일·실제 유입 올리기, 공용폴더 자동 불러오기' },
-  { id: 'd-today', hash: '#/dist/today', group: 'dist', label: '오늘 작업', kind: 'target', target: { tab: 'today' }, when: '아침', hours: [0, 11], desc: '파일을 올려 목표를 산정하고 보고·공유까지' },
+  { id: 'd-today', hash: '#/dist/today', group: 'dist', label: '목표 산정', kind: 'target', target: { tab: 'today' }, when: '아침', hours: [0, 11], desc: '파일을 올려 목표를 산정하고 보고·공유까지' },
   { id: 'd-rooms', hash: '#/dist/rooms', group: 'dist', label: '분배방 만들기', kind: 'target', target: { tab: 'afternoon', pane: 'rooms' }, when: '종일', desc: 'CMS 분배방을 만듭니다(하루 종일)' },
   { id: 'd-afternoon', hash: '#/dist/afternoon', group: 'dist', label: '오후 수량 나누기', kind: 'target', target: { tab: 'afternoon', pane: 'calc' }, when: '14시', hours: [14, 24], desc: '오후 2시 추가 분배 수량을 나눕니다' },
   { id: 'x-raw', hash: '#/detail/raw', group: 'detail', label: 'RAW 단가', kind: 'target', target: { tab: 'raw' }, desc: '① RAW 단가 계산을 자세히 봅니다' },

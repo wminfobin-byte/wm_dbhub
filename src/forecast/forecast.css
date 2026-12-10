@@ -59,6 +59,8 @@
 .fc button.fc-btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line); }
 .fc button.fc-btn.ghost:hover { background: var(--bg); }
 .fc button.fc-btn.small { padding: 4px 11px; font-size: var(--fs-small); border-radius: 7px; }
+/* [동기화]·[원격 받기]: 글(● 동기화·동기화 중…·완료·받는 중…)이 바뀌어도 크기 그대로 → 옆 버튼이 움직이지 않게(2026-12-10 사용자 요청) */
+.fc button[data-sync], .fc button[data-adopt] { width: 7.5em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc button.fc-btn:disabled { opacity: .45; cursor: default; }
 .fc button.fc-btn:focus-visible, .fc select:focus-visible, .fc summary:focus-visible { outline: 3px solid var(--pri-soft); outline-offset: 1px; }
 
@@ -188,13 +190,9 @@
 .fc-pred .fc-in-sm { width: 72px; text-align: right; }
 .fc-pred .fc-in-md { width: 96px; text-align: right; }
 .fc-pred .fc-in-lg { width: 220px; }
-.fc-pred .fc-media-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
-.fc-pred .fc-media-row .fc-subtxt { margin: 0; }
 .fc-pred .fc-media-tag { display: inline-block; padding: 1px 7px; margin-left: 4px; border-radius: 999px; background: var(--pri-soft); color: var(--pri); font-size: var(--fs-small); font-weight: 600; }
 .fc-pred input:disabled { background: var(--bg); color: var(--sub); }
 .fc-pred input:focus-visible { outline: 3px solid var(--pri-soft); outline-offset: 1px; border-color: var(--pri); }
-.fc-pred .fc-sched-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
-.fc-pred .fc-pcts { background: var(--bg); border-radius: var(--r); padding: 12px 14px; margin-bottom: 14px; }
 .fc-pred button.fc-btn.fc-btn-edit { background: var(--warn); border-color: var(--warn); }
 .fc-pred .fc-btn-plain, .fc-pred .fc-file { font: inherit; font-size: var(--fs-small); padding: 5px 12px; border: 1px dashed var(--pri); border-radius: 7px; background: var(--card); color: var(--pri); cursor: pointer; font-weight: 500; }
 .fc-pred .fc-btn-plain { border-style: solid; border-color: var(--line); color: var(--ink); }
@@ -440,7 +438,15 @@
 .fc-up .up-files li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 7px; background: var(--bg); }
 .fc-up .up-att { margin: 0; }
 .fc-up .up-att a { color: var(--pri); }
-.fc-pred .fc-bkform { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin: 0 0 12px; }
-.fc-pred .fc-bkform .fc-flexrow { margin: 0 0 6px; }
-.fc-pred .fc-bkform input[readonly] { background: var(--bg); }
+/* 차주 예상 스케줄 입력 칸 한 덩어리(2026-12-10 사용자 요청: 원래 하나였던 것처럼) — 왼쪽 이름 칸 + 줄마다 칸 */
+.fc-pred .fc-schedform { background: var(--bg); border-radius: var(--r); padding: 4px 14px; margin: 12px 0 14px; }
+.fc-pred .fc-sf-row { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--line2); }
+.fc-pred .fc-sf-row:first-child { border-top: 0; }
+.fc-pred .fc-sf-k { font-size: var(--fs-small); font-weight: 700; color: var(--sub); padding-top: 7px; }
+.fc-pred .fc-sf-v { min-width: 0; }
+.fc-pred .fc-sf-v > .fc-flexrow + .fc-flexrow { margin-top: 6px; }
+.fc-pred .fc-sf-v > .fc-subtxt { margin: 4px 0 0; }
+.fc-pred .fc-sf-btns { margin-left: auto; display: inline-flex; gap: 8px; }
+.fc-pred .fc-schedform input[readonly] { background: var(--card); font-weight: 700; color: var(--pri); }
+.fc-pred #bkList[data-auto="1"] { color: var(--sub); }
 .fc-pred .fc-bk-tags .fc-chip { margin-left: 4px; }

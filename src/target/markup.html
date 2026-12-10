@@ -1,5 +1,5 @@
 <header>
-  <h1 id="homeTitle" title="오늘 작업으로" role="button" tabindex="0">일일 목표 광고비</h1>
+  <h1 id="homeTitle" title="목표 산정으로" role="button" tabindex="0">일일 목표 광고비</h1>
   <label>분배일 <input type="date" id="distDate"></label>
   <div class="folder"><span id="folderStatus">공용폴더 연결 안 됨 (Y: 드라이브의 700_영업관리실 폴더를 고릅니다)</span> <button class="ghost small" id="btnFolder">공용폴더 연결</button></div>
   <span class="tag">고객 정보는 이 컴퓨터 밖으로 나가지 않습니다</span>
@@ -15,7 +15,7 @@
 </header>
 <div id="topOut"><div id="todayLog"></div><div id="todayFileResult"></div></div>
 <nav id="tabs">
-  <button data-tab="today" class="on">오늘 작업</button>
+  <button data-tab="today" class="on">목표 산정</button>
   <button data-tab="afternoon">분배표 작성</button>
   <span class="navsep">자세히 보기</span>
   <button data-tab="raw" class="sec">① RAW 단가</button>
@@ -27,10 +27,10 @@
 <div id="idMapBanner"></div>
 <div id="newHireBanner"></div>
 <main>
-  <!-- 오늘 작업: 파일을 한 번에 올리고 결과 파일·보고 문구까지 -->
+  <!-- 목표 산정: 파일을 한 번에 올리고 결과 파일·보고 문구까지 -->
   <section class="tab on" id="tab-today">
     <!-- 화면 정리 (2026-12-07): 할 일 순서대로 단계 카드. 맨 위 띠에서 어느 단계까지 됐는지 한눈에 -->
-    <div class="td-top"><h2>오늘 작업</h2><div id="todaySteps" class="td-steps"></div></div>
+    <div class="td-top"><h2>목표 산정</h2><div id="todaySteps" class="td-steps"></div></div>
     <div class="td-step" id="tdStep1">
       <div class="td-sh"><span class="td-num">1</span><b>파일·입력 확인</b><span class="td-sum" id="tdSum1"></span></div>
       <div id="todayChecks"></div>
@@ -275,7 +275,7 @@
         <div class="row"><button class="ghost small" id="btnSettingsReset">이 칸들을 모두 기본값으로</button></div>
       </details>
       <details class="set-card" id="card-hol"><summary><span class="set-t">공휴일</span><span class="set-d" id="sum-hol"></span><span class="set-st"></span></summary>
-        <p class="help">여기 있는 날과 토·일은 오늘 작업의 [휴일 근무]가 저절로 켜지고(이전계약 = 출근자 ÷ 2), 부킹 정가는 주말 정가로 봅니다. 나라 공휴일은 공용 파일에서 저절로 들어옵니다. 회사만 쉬는 날을 더할 때 맨 아래 빈 줄에 넣습니다.</p>
+        <p class="help">여기 있는 날과 토·일은 목표 산정의 [휴일 근무]가 저절로 켜지고(이전계약 = 출근자 ÷ 2), 부킹 정가는 주말 정가로 봅니다. 나라 공휴일은 공용 파일에서 저절로 들어옵니다. 회사만 쉬는 날을 더할 때 맨 아래 빈 줄에 넣습니다.</p>
         <div id="edHol"></div>
       </details>
       <details class="set-card" id="card-names"><summary><span class="set-t">보고 이름 (분류명 → 보고)</span><span class="set-d" id="sum-names"></span><span class="set-st"></span></summary>
@@ -283,11 +283,11 @@
         <div id="edNames"></div>
       </details>
       <details class="set-card" id="card-groups"><summary><span class="set-t">보고 그룹</span><span class="set-d" id="sum-groups"></span><span class="set-st"></span></summary>
-        <p class="help">분배 현황 보고에 한 줄씩 나오는 그룹입니다. 분배표 기준표 I열에 새 그룹 글자가 생기면 맨 아래 빈 줄에 넣습니다. 여기 없는 그룹이 DB를 받으면 ④ 보고와 오늘 작업에 빨간 글로 알려 줍니다.</p>
+        <p class="help">분배 현황 보고에 한 줄씩 나오는 그룹입니다. 분배표 기준표 I열에 새 그룹 글자가 생기면 맨 아래 빈 줄에 넣습니다. 여기 없는 그룹이 DB를 받으면 ④ 보고와 목표 산정에 빨간 글로 알려 줍니다.</p>
         <div id="edGroups"></div>
       </details>
       <details class="set-card" id="card-media"><summary><span class="set-t">매체 키워드</span><span class="set-d" id="sum-media"></span><span class="set-st"></span></summary>
-        <p class="help">RAW 코드에 키워드가 들어 있으면 그 매체로 보고 온마 광고비 글의 누적 단가를 찾습니다. 매체 이름은 <b>온마 글에 쓰인 그대로</b>(띄어쓰기까지) 넣어야 합니다. 온마 글에 규칙 없는 매체가 나오면 오늘 작업 1단계에 알려 줍니다.</p>
+        <p class="help">RAW 코드에 키워드가 들어 있으면 그 매체로 보고 온마 광고비 글의 누적 단가를 찾습니다. 매체 이름은 <b>온마 글에 쓰인 그대로</b>(띄어쓰기까지) 넣어야 합니다. 온마 글에 규칙 없는 매체가 나오면 목표 산정 1단계에 알려 줍니다.</p>
         <div id="edMedia"></div>
       </details>
       <details class="set-card" id="card-labels"><summary><span class="set-t">상품 라벨</span><span class="set-d" id="sum-labels"></span><span class="set-st"></span></summary>

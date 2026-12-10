@@ -131,7 +131,7 @@ details ul { max-height: 300px; overflow: auto; font-size: 12px; }
 input[type=file] { color: var(--sub); }
 input[type=file]::file-selector-button { font: inherit; font-size: 12px; margin-right: 8px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s; }
 input[type=file]::file-selector-button:hover { background: var(--bg); border-color: #c7cdd8; }
-/* 오늘 작업 단계 카드 (2026-12-07) */
+/* 목표 산정 단계 카드 (2026-12-07) */
 .td-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
 .td-top h2 { margin: 0; }
 .td-steps { display: flex; flex-wrap: wrap; gap: 6px; }

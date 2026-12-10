@@ -3,25 +3,26 @@
 //   저장한 스케줄에 부킹 칸(bk)을 붙이고, [수정] 때 입력 칸을 채우고, 스케줄 표에 구분·확인 필요·부킹 파일에 없음을 표시한다.
 // 읽고 쓰는 저장소 키: localStorage hubBookingRates(읽기, booking-feed.mjs가 부킹 파일에서 둠)
 // 부르는 감시 프로그램 파일: 없음
-import { RATES, adCostMan, baseCost, costPreview, cardFor } from '../lib/slot-cost.mjs';
+import { RATES, adCostMan, baseCost, costPreview, cardFor, DEFAULT_CARDS } from '../lib/slot-cost.mjs';
 import { bkFromForm, kindOf } from '../lib/booking-sync.mjs';
 import { esc } from './common.mjs';
 
 const CLASSES = ['정가', '미판', '무상', '특수'];
-const radio = c => `<label class="fc-pct"><input type="radio" name="bkCls" value="${c}"${c === '정가' ? ' checked' : ''}> ${c === '특수' ? '특수(금액 직접)' : c}</label>`;
+const TIPS = { 정가: '그 날짜·시간 정가 × 70%', 무상: '그날 정가 × 50%(토·일·공휴일이면 주말 정가)', 특수: '금액 칸에 원금(만원)을 넣습니다' };
+const radio = c => `<label class="fc-pct" title="${TIPS[c] || ''}"><input type="radio" name="bkCls" value="${c}"${c === '정가' ? ' checked' : ''}> ${c === '특수' ? '특수(금액 직접)' : c}</label>`;
 
-/** 입력 칸 틀(광고비 부분). 미판 %는 미판 옆, 금액 칸은 미판 칸 금액·특수 원금 */
+/** 입력 칸 틀(광고비 줄). 차주 예상 입력 칸 한 덩어리(prediction.mjs data-schedform)의 둘째 줄. 미판 %는 미판 옆, 금액 칸은 미판 칸 금액·특수 원금.
+ *  정가 칸은 날짜·시간을 고르면 정가표 정가가 저절로 들어간다(data-auto="1"). 사람이 고치면 그 값으로 계산한다. */
 export function bkFormHtml() {
-  return `<div class="fc-bkform" data-bkform>
-    <p class="fc-subtxt">광고비 — 부킹 구분대로 계산합니다. 무상은 그날 정가 × 50%(토·일·공휴일이면 주말 정가), 대행비를 빼고 만원으로 넣습니다.</p>
+  return `<div class="fc-sf-row" data-bkform><span class="fc-sf-k">광고비</span><div class="fc-sf-v">
     <div class="fc-flexrow">${radio('정가')}<label class="fc-pct"><input type="radio" name="bkCls" value="미판"> 미판 <input type="number" id="bkPct" min="1" max="99" class="fc-in fc-in-xs" placeholder="%"> %</label>${radio('무상')}${radio('특수')}<label class="fc-pct"><input type="checkbox" id="bkHol"> 휴일(주말 정가)</label></div>
     <div class="fc-flexrow">
-      <label class="fc-pct">정가 <input type="text" id="bkList" class="fc-in fc-in-md" inputmode="decimal" autocomplete="off"> 만원</label>
+      <label class="fc-pct">정가 <input type="text" id="bkList" class="fc-in fc-in-md" inputmode="decimal" autocomplete="off" data-auto="1"> 만원</label>
       <label class="fc-pct">금액 <input type="text" id="bkAmount" class="fc-in fc-in-md" inputmode="decimal" autocomplete="off" placeholder="미판 칸·특수 원금"> 만원</label>
-      <label class="fc-pct fc-warnc">광고비 <input type="number" id="adCost" value="0" readonly tabindex="-1" class="fc-in fc-in-md"> 만원</label>
-      <span class="fc-subtxt" data-bkpreview></span>
+      <label class="fc-pct fc-em">광고비 <input type="number" id="adCost" value="0" readonly tabindex="-1" class="fc-in fc-in-md"> 만원</label>
     </div>
-  </div>`;
+    <p class="fc-subtxt" data-bkpreview></p>
+  </div></div>`;
 }
 
 /** 이 PC에 둔 정가표 {tb: {ym: card}, sp: {ym: card}} */
@@ -46,13 +47,16 @@ export function bkState(values, rates, isHoliday, agency = RATES.agency) {
   const kind = kindOf(values.schedType);
   const date = values.schedDate || '', hourOk = values.schedHour !== '' && values.schedHour != null && !Number.isNaN(parseInt(values.schedHour, 10));
   if (!date || !hourOk) return { bk: null, kind, adCost: null, preview: '날짜와 시간을 고르면 정가표에서 정가를 불러옵니다.', listMan: null, ym: null };
-  const { card, ym } = cardFor((rates || {})[kind], date);
+  // 이 PC 정가표(부킹 파일)에 그 달·앞 달이 없으면 기본 정가표(slot-cost DEFAULT_CARDS)
+  const found = cardFor((rates || {})[kind], date), dflt = !found.card;
+  const card = found.card || DEFAULT_CARDS[kind], ym = found.ym;
   const isHol = isWeekend(date) || !!isHoliday(date);
   const bk = bkFromForm(values, card, isHol);
   const fromCard = bkFromForm({ ...values, bkList: '' }, card, isHol).listPrice;
   const adCost = adCostMan(bk, kind, agency);
   let preview = costPreview(bk, kind, agency);
   if (adCost != null && ym && ym !== date.slice(0, 7) && !values.bkList) preview += ' (' + (+ym.slice(5)) + '월 정가표)';
+  if (adCost != null && dflt && !values.bkList) preview += ' (기본 정가표)';
   return { bk, kind, adCost, preview, listMan: fromCard ? Math.round(fromCard / 1000) / 10 : null, ym };
 }
 
@@ -114,7 +118,8 @@ export const fileEditNote = s => (s && s.bk && s.bk.source === 'file' ? FILE_EDI
 export function readBkValues(root) {
   const g = id => root.querySelector('#' + id);
   const cls = root.querySelector('input[name="bkCls"]:checked');
-  return { bkCls: cls ? cls.value : '정가', bkList: g('bkList') ? g('bkList').value : '', bkPct: g('bkPct') ? g('bkPct').value : '', bkAmount: g('bkAmount') ? g('bkAmount').value : '', bkHol: !!(g('bkHol') && g('bkHol').checked) };
+  const li = g('bkList');
+  return { bkCls: cls ? cls.value : '정가', bkList: li && !(li.dataset && li.dataset.auto === '1') ? li.value : '', bkPct: g('bkPct') ? g('bkPct').value : '', bkAmount: g('bkAmount') ? g('bkAmount').value : '', bkHol: !!(g('bkHol') && g('bkHol').checked) };
 }
 
 /** 칸이 바뀔 때마다: 광고비 칸·미리보기·정가 칸 안내 글 */
@@ -124,7 +129,10 @@ export function applyBkForm(root, values, rates, isHoliday, agency, ed) {
   const ad = root.querySelector('#adCost'), pv = root.querySelector('[data-bkpreview]'), li = root.querySelector('#bkList');
   if (ad) ad.value = st.adCost == null ? '' : String(st.adCost);
   if (pv) { pv.textContent = st.preview; pv.classList.toggle('fc-warnc', st.adCost == null); }
-  if (li) li.placeholder = st.listMan ? String(st.listMan) + ' (정가표)' : '정가표에 없음';
+  if (li) {
+    if (!li.dataset || li.dataset.auto !== '0') { li.value = st.listMan ? String(st.listMan) : ''; if (li.dataset) li.dataset.auto = '1'; }
+    li.placeholder = st.listMan ? '' : '정가표에 없음';
+  }
   const cls = values.bkCls;
   const pct = root.querySelector('#bkPct'), amt = root.querySelector('#bkAmount');
   if (pct) pct.disabled = cls !== '미판';
@@ -137,7 +145,12 @@ export function setBkFields(root, f) {
   const r = root.querySelector('input[name="bkCls"][value="' + f.bkCls + '"]');
   if (r) r.checked = true;
   for (const id of ['bkList', 'bkPct', 'bkAmount']) { const el = root.querySelector('#' + id); if (el) el.value = f[id]; }
+  const li = root.querySelector('#bkList'); if (li && li.dataset) li.dataset.auto = f.bkList ? '0' : '1'; // 비었으면 정가표 값이 저절로
   const h = root.querySelector('#bkHol'); if (h) h.checked = !!f.bkHol;
+}
+/** 정가 칸을 사람이 고침: 값이 있으면 그 값으로 계산, 지우면 다시 정가표 값이 저절로 */
+export function markBkListTyped(el) {
+  if (el && el.dataset) el.dataset.auto = String(el.value || '').trim() === '' ? '1' : '0';
 }
 export const EMPTY_BK = { bkCls: '정가', bkList: '', bkPct: '', bkAmount: '', bkHol: false };
 
