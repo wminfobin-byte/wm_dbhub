@@ -52,6 +52,8 @@ body[data-hub-group="settings"] #targetHost .toprow, body[data-hub-group="settin
 .hub-login input:focus-visible { outline: 2px solid var(--pri); outline-offset: 1px; }
 .hub-login .hub-btn { justify-self: start; }
 .hub-login-sub { margin-top: 14px; font-size: 13px; }
+.hub-steps { margin: 10px 0 6px; padding-left: 20px; font-size: 13px; line-height: 1.6; color: var(--ink); }
+.hub-steps li + li { margin-top: 4px; }
 .hub-login-first { margin-top: 18px; border-top: 1px solid var(--line2); padding-top: 12px; }
 /* 로그인 전: 빈 메뉴 막대를 숨기고 카드를 화면 가운데에(사용자 12-10). 화면 가운데 규칙은 좁은 화면 규칙(@media)보다 뒤에 오도록 파일 끝에 둔다 */
 .hub-login { width: 100%; }

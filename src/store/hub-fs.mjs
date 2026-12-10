@@ -40,13 +40,16 @@ export async function isRoot(h) {
   return false;
 }
 
+/** 폴더를 잘못 골랐을 때(흔히 700_영업관리실을 두 번 눌러 안으로 들어간 경우) */
+export const wrongFolderNote = name => '고른 폴더: ' + name + '\nY: 드라이브 바로 아래의 700_영업관리실 폴더를 골라 주세요. 700_영업관리실을 한 번만 클릭하고(안으로 들어가지 않습니다) [폴더 선택]을 누릅니다.';
+
 // 버튼 클릭 안에서. 취소하면 null. 목표 도구 [공용폴더 연결]과 같은 창 id·같은 확인.
 export async function connectRoot() {
   if (!supported()) throw new Error('이 브라우저는 폴더 연결을 지원하지 않습니다. 크롬이나 엣지에서 열어 주세요.');
   let h;
   try { h = await window.showDirectoryPicker({ id: 'wmtarget', mode: 'readwrite' }); }
   catch (e) { if (e && e.name === 'AbortError') return null; throw e; }
-  if (!await isRoot(h)) throw new Error('고른 폴더: ' + h.name + '\nY: 드라이브 바로 아래의 700_영업관리실 폴더를 골라 주세요.');
+  if (!await isRoot(h)) throw new Error(wrongFolderNote(h.name));
   await kvSet('root', h);
   return h;
 }
