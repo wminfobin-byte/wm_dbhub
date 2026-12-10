@@ -298,20 +298,30 @@ function rebuild(s) {
 }
 
 /** 그린 뒤: 매체 칸([수정]이면 그 스케줄 매체, 저장·취소 뒤면 비움)·비중 칸 잠금·표의 매체 글 */
-function afterRender(s, { fill, clear } = {}) {
+/** 다시 그린 뒤 매체 칸에 넣을 값(null = 그대로). 저장하는 사이 사람이 넣은 매체는 지우지 않음(QA P7-13 I-1) */
+export function mediaAfterRender(cur, { fill, clear, typed } = {}) {
+  if (fill) return fill.media ? mediaText(fill.media) : '';
+  if (clear) return typed && keepTyped(cur, typed.schedMedia) ? null : '';
+  return null;
+}
+function afterRender(s, { fill, clear, typed } = {}) {
   const inp = s.root.querySelector('#schedMedia');
-  if (inp && fill) inp.value = fill.media ? mediaText(fill.media) : '';
-  else if (inp && clear) inp.value = '';
+  const v = inp ? mediaAfterRender(inp.value, { fill, clear, typed }) : null;
+  if (v !== null) inp.value = v;
   applyMediaForm(s.root);
   markMediaRows(s.root, s.session ? s.session.vars().schedules : []);
 }
 
 /** t = data-act 요소, args = 정해 준 인자(끌어다 놓은 파일처럼 요소에서 못 읽는 것) */
 /** 계산 중(앞 동작이 아직 도는 중)에 누른 [추가]/[수정]은 버리지 않고 끝난 뒤 한 번 누른다. 다른 동작은 예전처럼 건너뜀 */
-export function queueWhileBusy(s, t) {
+export function queueWhileBusy(s, t, editing = null) {
   if (!s.busy || !t || !t.dataset || t.dataset.act !== 'addSchedule') return false;
-  s.queued = t;
+  s.queued = { t, editing };
   return true;
+}
+/** 줄 선 클릭을 지금 눌러도 되나: 줄 설 때 고치던 스케줄이 그대로여야(그사이 지워져 수정이 풀렸으면 새로 추가하지 않음, QA P7-13 M-1) */
+export function queuedStillValid(q, nowEditing) {
+  return !!q && (q.editing ?? null) === (nowEditing ?? null);
 }
 /** 다시 그릴 때 이 칸을 그대로 둘까: 누를 때 값(snap)과 지금 값이 다르면 계산하는 사이 사람이 고친 것 */
 export function keepTyped(now, snap) {
@@ -320,8 +330,10 @@ export function keepTyped(now, snap) {
 
 async function runAct(t, args) {
   const s = screen;
-  if (!s || queueWhileBusy(s, t) || s.busy) return;
+  // 줄 설 때는 앞 동작이 시작할 때 고치던 스케줄(사람이 본 상태)을 기억한다 — 앞 동작이 지우기였으면 이미 풀려 있으므로(QA P7-13 M-1)
+  if (!s || queueWhileBusy(s, t, s.busyEditing ?? null) || s.busy) return;
   s.busy = true;
+  s.busyEditing = s.session ? s.session.vars().editingScheduleId : null;
   const lock = t.tagName === 'BUTTON' ? t : null;
   if (lock) lock.disabled = true;
   try {
@@ -376,6 +388,7 @@ async function runAct(t, args) {
     afterRender(s, {
       fill: name === 'editSchedule' ? (v.schedules || []).find(x => x.id === usedArgs[0]) || {} : null,
       clear: (name === 'addSchedule' && !!puts.schedules) || (wasEditing && v.editingScheduleId == null),
+      typed: values,
     });
     showSync(s.root);
   } catch (err) {
@@ -386,7 +399,7 @@ async function runAct(t, args) {
   } finally {
     s.busy = false;
     if (lock && lock.isConnected) lock.disabled = false;
-    if (s.queued) { const q = s.queued; s.queued = null; if (q.isConnected) runAct(q); }
+    if (s.queued) { const q = s.queued; s.queued = null; if (q.t.isConnected && queuedStillValid(q, s.session ? s.session.vars().editingScheduleId : null)) runAct(q.t); }
   }
 }
 

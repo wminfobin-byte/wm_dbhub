@@ -105,6 +105,9 @@ export function startJump(doc = document) {
       if ((cs.position === 'sticky' || cs.position === 'fixed') && h.getClientRects().length) sticky = Math.max(sticky, (parseFloat(cs.top) || 0) + h.offsetHeight);
     }
     window.scrollTo({ top: jumpTop(it.el.getBoundingClientRect().top, window.scrollY, sticky), behavior: still ? 'auto' : 'smooth' });
+    // 다음 Tab이 그 항목 다음 칸으로 가게 초점을 옮긴다(화면은 움직이지 않게, QA P7-13 M-4)
+    if (!it.el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(it.el.tagName)) it.el.setAttribute('tabindex', '-1');
+    it.el.focus({ preventScroll: true });
   });
   list.addEventListener('keydown', e => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

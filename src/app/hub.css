@@ -89,7 +89,7 @@ a.hub-btn { text-decoration: none; }
 .hub-btn-soft { background: var(--pri-soft); color: var(--pri); border-color: var(--pri-soft); }
 .acc-bypass { margin-top: 14px; font-size: 12px; }
 
-@media print { .hub-jump { display: none; } } /* ☰는 인쇄·PDF에 안 찍힘 */
+@media print { body .hub-jump { display: none; } } /* ☰는 인쇄·PDF에 안 찍힘 */
 /* 로그인 전 화면(body[data-hub-group="login"]): 메뉴 막대 없이 카드 하나를 가운데에 */
 body[data-hub-group="login"] .hub-side { display: none; }
 body[data-hub-group="login"] .hub-body { margin-left: 0; }
