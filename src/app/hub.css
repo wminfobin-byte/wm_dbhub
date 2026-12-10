@@ -93,3 +93,17 @@ a.hub-btn { text-decoration: none; }
 body[data-hub-group="login"] .hub-side { display: none; }
 body[data-hub-group="login"] .hub-body { margin-left: 0; }
 body[data-hub-group="login"] #hubView { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+
+/* 화면 안 항목 바로가기(우측 하단 ☰, jump.mjs) */
+.hub-jump { position: fixed; right: 24px; bottom: 24px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.hub-jump[hidden], .hub-jump-list[hidden] { display: none; }
+.hub-jump-btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow-lg); cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.hub-jump-btn:hover, .hub-jump-btn[aria-expanded="true"] { border-color: var(--pri); background: var(--card); } /* 목표 도구 전역 button:hover(파랑) 덮음 */
+.hub-jump-bar { display: block; width: 18px; height: 2px; border-radius: 1px; background: var(--ink); }
+.hub-jump-btn:hover .hub-jump-bar, .hub-jump-btn[aria-expanded="true"] .hub-jump-bar { background: var(--pri); }
+.hub-jump-list { min-width: 200px; max-width: 320px; max-height: min(60vh, 480px); overflow-y: auto; padding: 6px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-lg); }
+.hub-jump-item { font: inherit; font-size: var(--fs-body); text-align: left; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; box-shadow: none; font-weight: 400; }
+.hub-jump-item:hover { background: var(--pri-soft); color: var(--pri-d); }
+.hub-jump-btn:focus-visible, .hub-jump-item:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+#hubView h2, #hubView h3, #hubView [id], #targetHost h2, #targetHost h3 { scroll-margin-top: 16px; }
+body #toast { bottom: 80px; }

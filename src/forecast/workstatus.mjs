@@ -23,7 +23,7 @@ const ACTIONS = new Set([...WS_ACTIONS, 'wsPreviewPaste', ...LOCAL_ACTS]);
 export const WS_FRAME_IDS = ['wsRoot', 'wsPasteText', 'wsPasteMode', 'wsPastePreview', 'wsPasteApply'];
 /** 읽기용 SheetJS가 있어야 하는 버튼(누를 때 받는다). 엑셀 받기는 xlsx-js-style(loadStyleXlsx), 휴일 파일 준비는 JSZip만 써서 SheetJS를 받지 않는다 */
 export const NEEDS_XLSX = new Set(['wsAttendanceUpload', 'wsHsDownloadWorkers']);
-export const EXTERNAL_NOTE = '옛 화면에서 바뀐 내용을 반영했습니다.';
+export const EXTERNAL_NOTE = '다른 창이나 공용폴더에서 바뀐 내용을 반영했습니다.';
 
 const act = (fn, args = [], on = 'click', extra = '') => `data-act="${fn}" data-on="${on}" data-args='${JSON.stringify(args)}'${extra}`;
 

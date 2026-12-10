@@ -27,7 +27,7 @@ export const FRAME_INPUTS = ['schedType', 'schedDate', 'schedHour', 'schedMedia'
 /** 엑셀 라이브러리가 있어야 하는 버튼(누를 때 받는다) */
 const NEEDS_XLSX = new Set(['ysLearnUpload', 'wkHoldUpload', 'bkUpload', 'downloadPredExcel', 'downloadYesangExcel']);
 const DATE_EDIT_NOTE = '날짜가 바뀌어 화면을 새로 계산했습니다. 고치던 일정은 표에서 [수정]을 다시 눌러 주세요.';
-export const EXTERNAL_NOTE = '옛 화면에서 바뀐 내용을 반영했습니다. 고치던 스케줄은 다시 눌러 주세요.';
+export const EXTERNAL_NOTE = '다른 창이나 공용폴더에서 바뀐 내용을 반영했습니다. 고치던 스케줄은 다시 눌러 주세요.';
 
 const HTML2CANVAS_URL = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
 
@@ -65,6 +65,15 @@ export function linkIdsAfterSave(name, puts, pre) {
 const TYPE_LABEL = { timeboard: '타임보드', special: '스페셜' };
 const schedText = x => (x ? String(x.schedDate || '').slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/') + ' ' + x.hour + '시 ' + (TYPE_LABEL[x.type] || x.type || '') : '').trim();
 
+/** 같은 날짜·같은 시각에 같은 종류(타임보드끼리, 스페셜끼리) 스케줄이 이미 있으면 그것. 고치는 스케줄 자신은 뺀다. 시각 없음은 비교하지 않는다(사용자 12-10) */
+export function dupSchedule(list, values, editingId) {
+  const type = values.schedType, date = values.schedDate, hour = values.schedHour === '' || values.schedHour == null ? null : parseInt(values.schedHour, 10);
+  if (!date || hour == null || Number.isNaN(hour)) return null;
+  const orig = editingId != null ? (list || []).find(x => x.id === editingId) : null;
+  if (orig && orig.type === type && orig.schedDate === date && orig.hour === hour) return null; // 자리 그대로 고침은 막지 않음(옛 중복 쌍도 고칠 수 있게)
+  return (list || []).find(x => x.id !== editingId && x.type === type && x.schedDate === date && x.hour === hour) || null;
+}
+export const dupNote = x => schedText(x) + ' 스케줄이 이미 있습니다. 같은 날짜·같은 시각에는 타임보드 하나, 스페셜 하나만 넣을 수 있습니다. 바꾸려면 목록에서 그 스케줄을 [수정]해 주세요.';
 /** 저장한 스케줄 변화 → 작업 기록 [[종류, 내용]] (설계 7장: 날짜·시각·종류만) */
 export function scheduleLogs(name, puts, pre) {
   if (!puts || !Array.isArray(puts.schedules)) return [];
@@ -128,7 +137,7 @@ export function markMediaRows(root, schedules) {
 /** 매체 코드·비중, DB 종류별 비중 칸에서 엔터를 누르면 [추가]/[수정](같은 버튼)을 누른다(사용자 12-10). 한글 조합을 끝내는 엔터는 빼고 */
 export const ENTER_FIELDS = '#schedMedia, [id^="pct_"]';
 export function enterSubmits(e) {
-  return !!e && e.key === 'Enter' && !e.isComposing && !!e.target && typeof e.target.matches === 'function' && e.target.matches(ENTER_FIELDS);
+  return !!e && e.key === 'Enter' && !e.isComposing && !e.repeat && !!e.target && typeof e.target.matches === 'function' && e.target.matches(ENTER_FIELDS);
 }
 
 /** 고치는 중인 스케줄의 매체 글(고치는 중이 아니면 null). 메뉴를 다녀온 뒤 매체 칸을 다시 채운다(QA P5-6) */
@@ -313,6 +322,7 @@ async function runAct(t, args) {
     const pv = s.session.vars();
     const pre = { ids: new Set((pv.schedules || []).map(x => x.id)), editing: pv.editingScheduleId, list: (pv.schedules || []).map(x => ({ id: x.id, schedDate: x.schedDate, hour: x.hour, type: x.type })) };
     const wasEditing = pre.editing != null;
+    if (name === 'addSchedule') { const d = dupSchedule(pv.schedules, values, pre.editing); if (d) { band(s.root, dupNote(d)); return; } }
     const r = await actChain(s.session, name, args || argsOf(t.dataset.args, t), values, (t.dataset.then || '').split(' ').filter(Boolean));
     const puts = r.puts;
     if (Object.keys(puts).length) {

@@ -41,7 +41,7 @@ export function bandHtml(m) {
     '). <button type="button" class="small" data-hub-fill>스케줄대로 채우기</button></div>');
   for (const d of m.differ) out.push('<div class="msg warn">' + esc(slotLabel(d.slotId) + ' 스케줄과 다름 — 스케줄 ' + pairText(d.want) + ', 지금 ' + pairText(d.have)) +
     ' <button type="button" class="small ghost" data-hub-refill="' + esc(d.scheduleId) + '">스케줄대로 다시 채우기</button></div>');
-  for (const o of orphan) out.push('<div class="msg warn">' + esc(slotLabel(o.slotId) + ' ① 값은 스케줄에서 채웠는데 지금 그 슬롯에 매체가 든 스케줄이 없습니다(옮기거나 지웠거나 옛 화면에서 고침).') +
+  for (const o of orphan) out.push('<div class="msg warn">' + esc(slotLabel(o.slotId) + ' ① 값은 스케줄에서 채웠는데 지금 그 슬롯에 매체가 든 스케줄이 없습니다(옮기거나 지웠거나 매체를 고침).') +
     ' <button type="button" class="small ghost" data-hub-clear="' + esc(o.slotId) + '">① 값 지우기</button></div>');
   return out.join('');
 }

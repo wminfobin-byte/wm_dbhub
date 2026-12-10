@@ -11,6 +11,7 @@ import { auth, fs as hubFs, log, flushSoon } from './session.mjs';
 import { guardRoute, visibleRoutes, userLine } from './access.mjs';
 import { renderLogin } from './login.mjs';
 import { restartIfLoggedOut, restarting, takeLoginNote } from './relogin.mjs';
+import { startJump } from './jump.mjs';
 
 const openForecast = makeForecastOpener();
 
@@ -167,6 +168,7 @@ export function start() {
   window.addEventListener('hashchange', route);
   setInterval(markNow, 60000);
   route();
+  startJump();
   // 화면이 뜬 뒤 쉬는 틈에 공용폴더 계정 목록 확인·작업 기록 올리기, 그 뒤 10분마다
   const later = () => syncAccounts();
   if (typeof requestIdleCallback === 'function') requestIdleCallback(later, { timeout: 4000 }); else setTimeout(later, 1500);
