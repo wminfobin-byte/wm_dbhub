@@ -199,6 +199,7 @@
 
 /* 분배일 토글(옛 wd-*) */
 .fc-pred .wd-toggle-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fc-pred .wd-note { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: var(--fs-small); color: var(--sub); }
 .fc-pred .wd-label { color: var(--sub); margin-right: 8px; font-weight: 600; }
 .fc-pred .wd-day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; }
 .fc-pred .wd-day span { color: var(--sub); font-size: var(--fs-small); }

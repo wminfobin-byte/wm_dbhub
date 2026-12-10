@@ -18,7 +18,8 @@ export const PRED_BOXES = ['predWeekLabel', 'workingDayToggles', 'manualAdjustRo
 export const PRED_ACTIONS = ['addSchedule', 'editSchedule', 'cancelEdit', 'removeSchedule', 'clearAllSchedules', 'toggleOldSchedules', 'updatePctTotal',
   'toggleWorkingDay', 'setAdjustLevel', 'setAdjustOffset', 'resetManualAdjust', 'setPredMode', 'setPredDropLast', 'setPredCutoff',
   'wkSetStrength', 'wkSetRatio', 'wkSetHold', 'wkHoldUpload', 'wkClearHold', 'saveTierConfig', 'syncSecWeights', 'ysLearnUpload', 'ysLearnReset',
-  'bkUpload', 'bkSel', 'bkSelAll', 'bkRegister', 'bkManual', 'bkClose', 'downloadPredExcel', 'downloadYesangExcel', 'saveToGitHub'];
+  'bkUpload', 'bkSel', 'bkSelAll', 'bkRegister', 'bkManual', 'bkClose', 'downloadPredExcel', 'downloadYesangExcel', 'saveToGitHub',
+  'saveWorkdayDefault'];
 
 const clone = v => (v === undefined ? undefined : structuredClone(v));
 

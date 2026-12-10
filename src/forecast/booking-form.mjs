@@ -3,12 +3,12 @@
 //   저장한 스케줄에 부킹 칸(bk)을 붙이고, [수정] 때 입력 칸을 채우고, 스케줄 표에 구분·확인 필요·부킹 파일에 없음을 표시한다.
 // 읽고 쓰는 저장소 키: localStorage hubBookingRates(읽기, booking-feed.mjs가 부킹 파일에서 둠)
 // 부르는 감시 프로그램 파일: 없음
-import { RATES, adCostMan, baseCost, costPreview, cardFor, DEFAULT_CARDS } from '../lib/slot-cost.mjs';
+import { RATES, adCostMan, baseCost, costPreview, cardFor, DEFAULT_CARDS, DEFAULT_CARD_YEAR } from '../lib/slot-cost.mjs';
 import { bkFromForm, kindOf } from '../lib/booking-sync.mjs';
 import { esc } from './common.mjs';
 
 const CLASSES = ['정가', '미판', '무상', '특수'];
-const TIPS = { 정가: '그 날짜·시간 정가 × 70%', 무상: '그날 정가 × 50%(토·일·공휴일이면 주말 정가)', 특수: '금액 칸에 원금(만원)을 넣습니다' };
+const TIPS = { 정가: '그날 정가 × 70%', 무상: '그날 정가 × 50%(토·일·공휴일이면 주말 정가)', 특수: '금액 칸에 원금(만원)을 넣습니다' };
 const radio = c => `<label class="fc-pct" title="${TIPS[c] || ''}"><input type="radio" name="bkCls" value="${c}"${c === '정가' ? ' checked' : ''}> ${c === '특수' ? '특수(금액 직접)' : c}</label>`;
 
 /** 입력 칸 틀(광고비 줄). 차주 예상 입력 칸 한 덩어리(prediction.mjs data-schedform)의 둘째 줄. 미판 %는 미판 옆, 금액 칸은 미판 칸 금액·특수 원금.
@@ -56,7 +56,7 @@ export function bkState(values, rates, isHoliday, agency = RATES.agency) {
   const adCost = adCostMan(bk, kind, agency);
   let preview = costPreview(bk, kind, agency);
   if (adCost != null && ym && ym !== date.slice(0, 7) && !values.bkList) preview += ' (' + (+ym.slice(5)) + '월 정가표)';
-  if (adCost != null && dflt && !values.bkList) preview += ' (기본 정가표)';
+  if (adCost != null && dflt && !values.bkList) preview += ' (' + DEFAULT_CARD_YEAR + '년 기본 정가표' + (date.slice(0, 4) === DEFAULT_CARD_YEAR ? '' : ', 새 정가 확인 필요') + ')';
   return { bk, kind, adCost, preview, listMan: fromCard ? Math.round(fromCard / 1000) / 10 : null, ym };
 }
 

@@ -17,6 +17,9 @@ export const WRITABLE_KEYS = ['schedules', 'workingDays', 'manualAdjust', 'tierC
   // 데이터 올리기(5-1단계)
   'dbData', 'dbFiles'];
 
+/** 이 PC에만 남는 키(forecast-state overlayPayload가 로컬 값 유지): 이것만 쓰면 localDirty를 켜지 않는다 */
+export const LOCAL_ONLY_KEYS = ['workingDays', 'holidayClosed'];
+
 function openDb() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('db_forecast_idb', 1);
@@ -143,7 +146,8 @@ export async function writeForecast(puts, deps = {}) {
   const rev = newRev();
   try { await idb.putMany([...keys.map(k => [k, puts[k]]), [REV_KEY, rev]], check); }
   catch (err) { if (err && err.code === 'conflict' && err.message !== CONFLICT_NOTE) throw conflictError(); throw err; }
-  try { storage.setItem('localDirty', '1'); } catch { /* 저장 공간 없음 — IDB는 이미 씀 */ }
+  // 원격 받기에서 이 PC 값을 그대로 두는 키(영업일 토글)만 바꿨으면 동기화할 것이 없다 → ● 동기화를 띄우지 않음(QA M-1)
+  if (!keys.every(k => LOCAL_ONLY_KEYS.includes(k))) { try { storage.setItem('localDirty', '1'); } catch { /* 저장 공간 없음 — IDB는 이미 씀 */ } }
   post(keys);
   applyLocalPuts(puts);
   return { rev };
