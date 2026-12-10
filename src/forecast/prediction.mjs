@@ -125,6 +125,12 @@ export function markMediaRows(root, schedules) {
   }
 }
 
+/** 매체 코드·비중, DB 종류별 비중 칸에서 엔터를 누르면 [추가]/[수정](같은 버튼)을 누른다(사용자 12-10). 한글 조합을 끝내는 엔터는 빼고 */
+export const ENTER_FIELDS = '#schedMedia, [id^="pct_"]';
+export function enterSubmits(e) {
+  return !!e && e.key === 'Enter' && !e.isComposing && !!e.target && typeof e.target.matches === 'function' && e.target.matches(ENTER_FIELDS);
+}
+
 /** 고치는 중인 스케줄의 매체 글(고치는 중이 아니면 null). 메뉴를 다녀온 뒤 매체 칸을 다시 채운다(QA P5-6) */
 export function editingMedia(vars) {
   if (!vars || vars.editingScheduleId == null) return null;
@@ -435,6 +441,12 @@ function paint(view, data, lib, note, { reuse = false } = {}) {
       runAct(t);
     });
   }
+  root.addEventListener('keydown', e => {
+    if (!enterSubmits(e)) return;
+    e.preventDefault();
+    const b = root.querySelector('#schedAddBtn');
+    if (b && !b.disabled && !b.hidden) b.click();
+  });
 }
 
 /** 메뉴에 마우스를 잠깐 올리면 셸이 부른다: 데이터·차트 라이브러리·CSS만 미리 받는다(계산은 클릭 뒤) */
