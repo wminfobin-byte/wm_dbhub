@@ -32,7 +32,6 @@ export function wsFrame() {
   return `<div class="fc fc-ws" data-fc="ws">
 <div class="fc-actions"><button type="button" class="fc-btn small" data-sync hidden>동기화</button> <button type="button" class="fc-btn small" data-adopt hidden>원격 받기</button> <button type="button" class="fc-btn small" data-fsallow hidden>공용폴더 허용</button></div>
 <p class="fc-band" data-band hidden></p>
-<p class="fc-band" data-synchint hidden></p>
 <div data-wsatt></div>
 <section class="fc-card ws-paste" data-wspaste hidden>
   <div class="fc-row"><h3>휴일근무 명단 붙여넣기</h3><button type="button" class="fc-btn ghost small" ${act('wsClosePaste')}>닫기</button></div>

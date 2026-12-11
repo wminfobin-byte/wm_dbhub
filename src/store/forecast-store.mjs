@@ -1,6 +1,6 @@
 // 이 파일이 하는 일: 「유입 분석」「DB 예상」「차주 예상」이 쓸 예상 데이터를 읽는다. 쓰기는 forecast-writer.mjs가 하고 결과를 applyLocalPuts로 알려 준다.
 //   1) 이 브라우저 IndexedDB db_forecast_idb에서 그 메뉴가 쓰는 키만 읽는다.
-//   2) 옛 대시보드 data.json(공개 레포) 앞부분의 저장 시각을 보고, 원격이 더 새것일 때만 전체를 받아 메모리에서 덮는다(옛 loadFromJSON 규칙).
+//   2) 공용폴더 예상_데이터.json(옛 data.json 자리) 앞부분의 저장 시각을 보고, 원격이 더 새것일 때만 전체를 받아 메모리에서 덮는다(옛 loadFromJSON 규칙).
 //   3) 공휴일은 마지막으로 받아 둔 목록을 먼저 쓰고, 공용 파일을 뒤에서 받아 바뀌면 구독자에게 알린다.
 //   한 번 읽은 것은 메모리에 두어 메뉴를 다시 열 때 저장소·네트워크를 다시 부르지 않는다.
 //   4) 허브 탭으로 돌아오거나 옛 화면이 저장소 표시를 바꾸면 '다시 확인' 표시를 하고, 화면은 지금 것으로 먼저 그린 뒤
@@ -10,7 +10,7 @@
 //   manualAdjust, holidayClosed, ws*, yesangLearn, predCutoff, predMode, weekAdj, predDropLast), localStorage lastSyncTime·localDirty·shared_holidays_v1·
 //   dbRetentionWeeks·actualRetentionWeeks
 // 부르는 감시 프로그램 파일: 없음
-import { oldAssetFetch, remoteFetch, remoteMode } from './forecast-remote.mjs';
+import { oldAssetFetch, remoteFetch } from './forecast-remote.mjs';
 import { stateFromIdb, overlayPayload, purgeOld } from '../lib/forecast-state.mjs';
 import { makeHolidays, adoptShared, KR_HOLIDAYS } from '../lib/forecast-core.mjs';
 
@@ -39,15 +39,15 @@ export function localPresent(raw) {
 }
 export const EMPTY_NOTE = '아직 예상 데이터가 없습니다. 「예상 → 데이터 올리기」에서 DB 파일을 올리고 [동기화]를 눌러 주세요.';
 export const OFFLINE_NOTE = '예상 데이터를 받지 못했습니다. 인터넷 연결을 확인하고 메뉴를 다시 눌러 주세요.';
-/** folder 모드(바꾸는 날 뒤)에서 못 받음 — 대개 크롬을 다시 켜서 공용폴더 권한이 풀린 것 */
+/** 공용폴더에서 못 받음 — 대개 크롬을 다시 켜서 공용폴더 권한이 풀린 것 */
 export const FOLDER_OFFLINE_NOTE = '공용폴더의 예상 데이터를 읽지 못했습니다. Y: 드라이브가 연결되어 있는지 확인하고, 권한이 없으면 [공용폴더 허용]을 눌러 주세요.';
 /** 공용폴더는 읽히는데 예상_데이터.json이 없을 때(바꾸는 날 복사 전·누가 지움). 권한 버튼은 소용없으므로 따로 안내(QA P7-6 M-3) */
 export const FOLDER_MISSING_NOTE = '공용폴더에 예상 데이터 파일(예상_데이터.json)이 없습니다. 관리자에게 알려 주세요. 파일이 생길 때까지 이 PC 자료로 고치거나 올리지 않습니다.';
 
 export const NO_SYNC_TS_NOTE = '이 PC는 공용폴더 예상 데이터와 한 번도 맞춘 적이 없어서 올리지 않았습니다. [원격 받기]로 최신 데이터를 받은 뒤 다시 고쳐 주세요.';
-/** folder 모드에서 한 번도 맞춘 적 없는데(lastSyncTime 없음) 안 올린 변경이 있는 PC: 비교할 기준이 없어 올릴 수 없으므로 쓰기를 막고 [원격 받기]로 보낸다(QA P7-6 M-1) */
+/** 한 번도 맞춘 적 없는데(lastSyncTime 없음) 안 올린 변경이 있는 PC: 비교할 기준이 없어 올릴 수 없으므로 쓰기를 막고 [원격 받기]로 보낸다(QA P7-6 M-1) */
 function neverSynced(storage) {
-  try { return remoteMode(storage) === 'folder' && !storage.getItem('lastSyncTime') && storage.getItem('localDirty') === '1'; } catch (e) { return false; }
+  try { return !storage.getItem('lastSyncTime') && storage.getItem('localDirty') === '1'; } catch (e) { return false; }
 }
 
 /** data.json 글자 → payload. {ts, z}면 z(gzip+base64)를 푼다. */
@@ -232,11 +232,10 @@ async function loadNow(menu, deps) {
  * 돌려줌: payload(원격을 씀) | null(로컬을 씀) | undefined(로컬이 없는데 원격을 못 받음)
  */
 let lastUnchecked = false; // 마지막 checkRemote가 이 PC 자료를 쓰기로 한 까닭이 「원격을 못 읽음」인가
-/** folder 모드에서 원격(공용폴더)을 확인 못 한 채 이 PC 자료를 쓰는 중 — 크롬을 다시 켜 권한이 풀린 경우. 안내를 달고 쓰기를 막는다(최종 리뷰 I-2).
- *  github 모드는 예전처럼(인터넷이 끊겨도 이 PC 자료로 일함) */
-const uncheckedNow = e => lastUnchecked && remoteMode(e.storage) === 'folder';
+/** 원격(공용폴더)을 확인 못 한 채 이 PC 자료를 쓰는 중 — 크롬을 다시 켜 권한이 풀린 경우. 안내를 달고 쓰기를 막는다(최종 리뷰 I-2) */
+const uncheckedNow = () => lastUnchecked;
 let lastMissing = false; // 마지막 checkRemote가 못 읽은 까닭이 「파일 없음(404)」인가
-const missingNow = e => lastMissing && remoteMode(e.storage) === 'folder';
+const missingNow = () => lastMissing;
 async function checkRemote(hasLocal, e, prev) {
   lastUnchecked = false; lastMissing = false;
   if (hasLocal && e.storage.getItem('localDirty') === '1') return null; // 동기화 안 한 이 PC 수정이 우선(옛: if(!localDirty||!allDataFull.length))
@@ -357,7 +356,7 @@ function result() {
   // base: 이 결과를 만든 저장소 값(얕은 복사). 화면은 이 값으로 계산하므로 저장 직전 확인도 이것과 비교한다
   //   (저장소만 다시 읽고 화면이 아직 낡았을 때 낡은 값으로 덮지 않게). 값 객체는 바꾸지 않고 갈아 끼우므로 얕은 복사로 충분.
   r.base = { known: [...cache.keys], raw: { ...cache.raw } };
-  if (cache.source === 'empty') r.note = !cache.offline ? EMPTY_NOTE : remoteMode(envOf(lastDeps).storage) === 'folder' ? lockNote() : OFFLINE_NOTE;
+  if (cache.source === 'empty') r.note = !cache.offline ? EMPTY_NOTE : lockNote();
   else if (cache.unchecked) r.note = lockNote();
   else if (cache.source === 'local' && neverSynced(envOf(lastDeps).storage)) r.note = NO_SYNC_TS_NOTE;
   return r;

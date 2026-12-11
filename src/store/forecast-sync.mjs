@@ -1,12 +1,12 @@
 // 이 파일이 하는 일: 차주 예상 [동기화]와 5분 자동 동기화. 옛 saveToGitHub를 엔진에서 원문 그대로 돌려 옛 화면과 같은 data.json을 올린다.
-//   옛 5분 타이머와 같은 규칙: 이 PC 변경이 있으면 올리고(원격이 더 새것이면 자동은 쉼), 없으면 원격 시각만 보고 더 새것이면 다시 읽는다.
+//   옛 5분 타이머와 같은 규칙: 이 PC 변경이 있으면 올리고(원격이 더 새것이면 자동은 쉼), 없으면 원격 시각만 보고 더 새것이면 이 PC에 받는다.
 //   옛 탭이 살아 있으면(BroadcastChannel 2분 안 소식) 자동은 쉰다 — 옛 탭도 5분마다 올리므로 두 곳이 번갈아 올리지 않게.
 //   옛 [취소](원격 받기)·loadFromJSON 자리에서는 원격을 이 PC에 받는다(adoptRemote, 7단계).
-// 읽고 쓰는 저장소 키: localStorage gh_token(읽기), lastSyncTime·localDirty(옛 함수가 씀), hub.remoteMode / 바꾸는 날 전 GitHub wminfobin-byte/wmdbpick data.json, 뒤 공용폴더 _자동백업/예상_데이터.json(올림)
+// 읽고 쓰는 저장소 키: localStorage lastSyncTime·localDirty(옛 함수가 씀) / 공용폴더 _자동백업/예상_데이터.json(올림)
 // 부르는 감시 프로그램 파일: 없음
 import { formatDate } from '../lib/forecast-core.mjs';
 import { loadForecast, markForecastStale, refreshForecast, oldTabAlive, writeCount, remoteSyncTs, NO_SYNC_TS_NOTE, forecastUnchecked } from './forecast-store.mjs';
-import { remoteFetch, syncStorage, remoteMode } from './forecast-remote.mjs';
+import { remoteFetch, syncStorage } from './forecast-remote.mjs';
 import { realFs } from './hub-fs.mjs';
 import { adoptRemote } from './forecast-writer.mjs';
 
@@ -17,7 +17,6 @@ export const SYNC_REMOTE_NOTE = '이 PC의 예상 데이터가 원격보다 오�
 export const FOLDER_CONNECT_NOTE = '공용폴더 권한이 없어서 예상 데이터를 올리거나 받을 수 없습니다. [공용폴더 허용]을 눌러 주세요.';
 export { NO_SYNC_TS_NOTE };
 export const PULL_CHANGED_NOTE = '받는 사이 이 PC에서 저장한 것이 있어서 원격 예상 데이터를 받지 않았습니다. 다시 눌러 주세요.';
-export const NO_TOKEN_NOTE = '아직 올리지 않은 변경이 있는데 이 PC에 GitHub 토큰이 없습니다(만료됐을 수 있습니다). 옛 DB 유입 예상 대시보드에서 [동기화]를 눌러 토큰을 다시 넣어 주세요.';
 
 let running = false;
 let current = null; // 돌고 있는 동기화가 끝나면 풀리는 약속
@@ -36,14 +35,12 @@ export function syncQueued(opts, deps = {}) {
 function defaults(deps) {
   const raw = deps.storage || globalThis.localStorage;
   const fetch = deps.fetch || (globalThis.fetch && globalThis.fetch.bind(globalThis));
-  const folder = remoteMode(raw) === 'folder';
   return {
-    folder,
-    // folder 모드: 공용폴더 쓰기 허용이 있나(묻지 않음). 없으면 세션을 만들기 전에 쉰다(QA P7-1 M-4)
+    // 공용폴더 쓰기 허용이 있나(묻지 않음). 없으면 세션을 만들기 전에 쉰다(QA P7-1 M-4)
     canFolder: async () => { try { const r = await (deps.fs || realFs).getRoot(); return !!r && r.permission === 'granted'; } catch { return false; } },
-    // 원격 통로(바꾸는 날 전 GitHub, 뒤 공용폴더)와 그에 맞춘 저장소(folder 모드면 토큰 자리만 바꿈)
+    // 원격 통로(공용폴더)와 그에 맞춘 저장소(옛 함수가 보는 토큰 자리만 바꿈)
     storage: syncStorage(raw),
-    net: remoteFetch(fetch, deps.fs, raw),
+    net: remoteFetch(fetch, deps.fs),
     oldTabAlive: deps.oldTabAlive || oldTabAlive,
     markStale: deps.markStale || markForecastStale,
     refresh: deps.refresh || (() => refreshForecast()),
@@ -63,25 +60,20 @@ export async function syncNow({ auto }, deps = {}) {
   const d = defaults(deps);
   if (auto && d.oldTabAlive()) return 'skipped';
   if (running) return 'skipped'; // 옛: 버튼이 잠겨 있으면(올리는 중) 타이머는 건너뜀
-  const token = d.storage.getItem('gh_token');
-  if (auto && !token) return 'skipped';
   running = true;
   let release;
   current = new Promise(r => { release = r; });
   try {
-    if (d.folder && !await d.canFolder()) { if (!auto) d.onNote(FOLDER_CONNECT_NOTE); return 'skipped'; }
-    // 맞춘 시각이 없으면 옛 규칙은 원격 시각을 비교하지 않고 바로 올린다 → folder 모드에서는 권한 있는 모든 PC라 더 새 공용 파일을 덮을 수 있다(최종 리뷰 I-1)
-    if (d.folder && !d.storage.getItem('lastSyncTime') && d.storage.getItem('localDirty') === '1') { if (!auto) d.onNote(NO_SYNC_TS_NOTE); return 'skipped'; }
+    if (!await d.canFolder()) { if (!auto) d.onNote(FOLDER_CONNECT_NOTE); return 'skipped'; }
+    // 맞춘 시각이 없으면 옛 규칙은 원격 시각을 비교하지 않고 바로 올린다 → 공용폴더는 권한 있는 모든 PC라 더 새 공용 파일을 덮을 수 있다(최종 리뷰 I-1)
+    if (!d.storage.getItem('lastSyncTime') && d.storage.getItem('localDirty') === '1') { if (!auto) d.onNote(NO_SYNC_TS_NOTE); return 'skipped'; }
     const dirty = d.storage.getItem('localDirty') === '1';
     if (auto && !dirty) {
-      // 옛 5분 타이머: 시각만(200바이트) 보고 원격이 더 새것일 때만(세션을 만들지 않음).
-      //   github 모드는 다시 읽기(원격 자료를 보여 줌), folder 모드는 옛 화면이 없으니 이 PC에 받는다(옛 loadFromJSON 자리)
+      // 옛 5분 타이머: 시각만(200바이트) 보고 원격이 더 새것일 때만(세션을 만들지 않음). 옛 화면이 없으니 이 PC에 받는다(옛 loadFromJSON 자리)
       const rts = await remoteSyncTs(d.net);
       const lts = d.storage.getItem('lastSyncTime') || '';
-      if (rts && lts && rts > lts) {
-        if (d.folder) await d.adopt();
-        else { d.markStale(); await d.refresh(); }
-      } else if (rts !== undefined && d.unchecked()) { d.markStale(); await d.refresh(); } // Y:가 다시 붙음·다른 탭에서 허용 → 잠긴 화면을 푼다(QA P7-6 M-2)
+      if (rts && lts && rts > lts) await d.adopt();
+      else if (rts !== undefined && d.unchecked()) { d.markStale(); await d.refresh(); } // Y:가 다시 붙음·다른 탭에서 허용 → 잠긴 화면을 푼다(QA P7-6 M-2)
       return 'skipped';
     }
     // 올리기 전에는 늘 저장소(IDB)를 다시 읽는다 — 다른 허브 탭·옛 탭이 막 바꾼 것을 빼고 올리지 않게
@@ -120,19 +112,14 @@ export async function syncNow({ auto }, deps = {}) {
   }
 }
 
-/** 5분마다 syncNow({auto:true}), 끝나면 deps.onDone(결과). 돌려주는 함수를 부르면 멈춘다. */
-/** 자동 동기화를 하는 주소(github 모드). Live Server 같은 개발 주소는 작업 폴더의 data.json(git pull 때만 바뀜)으로 원격 시각을 보므로
- *  늘 "원격이 더 오래됨"으로 나와 다른 PC의 새 자료를 덮을 수 있다 → 자동은 배포 주소에서만([동기화] 버튼은 그대로). folder 모드는 어디서나 */
-export const AUTO_SYNC_ORIGIN = 'https://wminfobin-byte.github.io';
-
 let autoStop = null; // 타이머는 하나(차주 예상·근무현황 어느 화면에서 먼저 열든)
-/** 이 주소에서 자동 동기화를 하나: 배포 주소이거나 folder 모드(공용폴더가 원본이라 개발 주소에서도 맞음). 데이터 올리기의 「읽은 뒤 자동 동기화」도 같은 규칙 */
-export function autoSyncAllowed(origin, storage) {
-  return origin === AUTO_SYNC_ORIGIN || remoteMode(storage) === 'folder';
+/** 이 주소에서 자동 동기화를 하나: 공용폴더가 원본이라 어느 주소에서나 한다(옛 공개 data.json 때는 배포 주소에서만 했다).
+ *  데이터 올리기의 「읽은 뒤 자동 동기화」도 같은 규칙. 부르는 곳 모양은 그대로 둔다(origin·storage는 받기만 함) */
+export function autoSyncAllowed() {
+  return true;
 }
+/** 5분마다 syncNow({auto:true}), 끝나면 deps.onDone(결과). 돌려주는 함수를 부르면 멈춘다. */
 export function startAutoSync(deps = {}) {
-  const origin = 'origin' in deps ? deps.origin : (globalThis.location && globalThis.location.origin);
-  if (!autoSyncAllowed(origin, deps.storage || globalThis.localStorage)) return () => {};
   if (autoStop) return autoStop;
   const si = deps.setInterval || globalThis.setInterval, ci = deps.clearInterval || globalThis.clearInterval;
   const id = si(() => { syncNow({ auto: true }, deps).then(r => { if (deps.onDone) deps.onDone(r); }).catch(() => {}); }, AUTO_SYNC_MS);

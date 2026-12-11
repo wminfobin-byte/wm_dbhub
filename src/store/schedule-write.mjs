@@ -5,7 +5,7 @@
 // 부르는 감시 프로그램 파일: 없음
 import { writeForecast, adoptRemote, CONFLICT_NOTE } from './forecast-writer.mjs';
 import { writeBlockedReason, remoteSyncTs, writeCount, NO_SYNC_TS_NOTE, WRITE_BLOCKED_NOTE, FOLDER_OFFLINE_NOTE } from './forecast-store.mjs';
-import { remoteMode, remoteFetch } from './forecast-remote.mjs';
+import { remoteFetch } from './forecast-remote.mjs';
 import { realFs } from './hub-fs.mjs';
 
 export const FOLDER_NOTE = '공용폴더 권한이 없어서 스케줄을 고치지 않았습니다. [공용폴더 허용]을 눌러 주세요.';
@@ -33,7 +33,7 @@ function defaults(deps) {
   const storage = deps.storage || globalThis.localStorage;
   return {
     storage,
-    folder: deps.folder ?? remoteMode(storage) === 'folder',
+    folder: deps.folder ?? true, // 공용폴더 확인을 건너뛰는 것은 테스트만
     canFolder: deps.canFolder || (async () => { try { const r = await realFs.getRoot(); return !!r && r.permission === 'granted'; } catch { return false; } }),
     remoteTs: deps.remoteTs || (() => remoteSyncTs(remoteFetch(globalThis.fetch.bind(globalThis)))),
     adopt: deps.adopt || (expect => adoptRemote(expect ? { expect } : {})),

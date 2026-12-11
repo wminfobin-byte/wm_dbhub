@@ -10,8 +10,8 @@ import { writeForecast, mergeBase } from '../store/forecast-writer.mjs';
 import { startAutoSync } from '../store/forecast-sync.mjs';
 import { linkSchedules } from '../store/target-allocs.mjs';
 import { log } from '../app/session.mjs';
-import { band, showSync, clickSync, clickAdopt, openNote, syncLabel, syncHint, SAVE_FAIL } from './sync-ui.mjs';
-export { openNote, syncLabel, syncHint, SAVE_FAIL };
+import { band, showSync, clickSync, clickAdopt, openNote, syncLabel, SAVE_FAIL } from './sync-ui.mjs';
+export { openNote, syncLabel, SAVE_FAIL };
 import { newSession, needsNewSession, beforeAct, actChain, PRED_ACTIONS } from '../lib/forecast-prediction.mjs';
 import { DB_TYPES, formatDate } from '../lib/forecast-core.mjs';
 import { parseMediaText, pctsFromMedia, mediaText, mediaLangNotes } from '../lib/media.mjs';
@@ -160,7 +160,6 @@ export function predFrame() {
   <button type="button" class="fc-btn small" data-sync hidden>동기화</button> <button type="button" class="fc-btn small" data-adopt hidden>원격 받기</button> <button type="button" class="fc-btn small" data-fsallow hidden>공용폴더 허용</button>
 </div>
 <p class="fc-band" data-band hidden></p>
-<p class="fc-band" data-synchint hidden></p>
 <section class="fc-card fc-pred-head"><p id="predWeekLabel" class="fc-muted"></p><div class="wd-toggle-row" id="workingDayToggles"></div></section>
 <section class="fc-card" id="manualAdjustSection">
   <div class="fc-row"><h3>수동 조정 <span class="fc-chip warn">실제 감각 반영</span></h3><button type="button" class="fc-btn ghost small" ${act('resetManualAdjust')}>초기화</button></div>

@@ -1,11 +1,10 @@
 // 이 파일이 하는 일: DB 유입 예상 화면(차주 예상·근무현황)이 같이 쓰는 띠 안내·[동기화] 버튼·처음 안내.
 //   다른 화면 파일을 통째로 부르지 않게(근무현황을 처음 열 때 차주 예상 화면 코드를 받지 않게) 따로 둔다.
-// 읽고 쓰는 저장소 키: localStorage gh_token·localDirty·hub.remoteMode 읽기(버튼 보이기만) / 동기화는 forecast-sync가 함 / [공용폴더 허용]은 wmTargetFS root 권한
+// 읽고 쓰는 저장소 키: localStorage localDirty 읽기(버튼 보이기만) / 동기화는 forecast-sync가 함 / [공용폴더 허용]은 wmTargetFS root 권한
 // 부르는 감시 프로그램 파일: 없음
 import { WRITE_BLOCKED_NOTE, writeBlockedReason, markForecastStale, FOLDER_OFFLINE_NOTE, FOLDER_MISSING_NOTE } from '../store/forecast-store.mjs';
-import { syncNow, NO_TOKEN_NOTE, PULL_FAIL_NOTE, PULL_CHANGED_NOTE } from '../store/forecast-sync.mjs';
+import { syncNow, PULL_FAIL_NOTE, PULL_CHANGED_NOTE } from '../store/forecast-sync.mjs';
 import { adoptRemote } from '../store/forecast-writer.mjs';
-import { syncStorage, remoteMode } from '../store/forecast-remote.mjs';
 import { realFs } from '../store/hub-fs.mjs';
 import { log } from '../app/session.mjs';
 
@@ -20,16 +19,10 @@ export function band(root, text) {
 }
 
 const storage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
-/** [동기화]는 GitHub 토큰이 있는 PC에서만(옛 화면에서 한 번 넣으면 같은 주소라 같이 씀). folder 모드는 토큰 없이 늘. 이 PC 변경이 있으면 ● */
+/** [동기화] 글자: 늘 보이고(공용폴더라 토큰이 필요 없음) 이 PC 변경이 있으면 ●. 저장소를 못 쓰면 숨김 */
 export function syncLabel(st) {
-  st = st && syncStorage(st);
-  if (!st || !st.getItem('gh_token')) return null;
+  if (!st) return null;
   return st.getItem('localDirty') === '1' ? '● 동기화' : '동기화';
-}
-/** 토큰이 없는데(만료돼 지워졌을 수도) 올리지 않은 변경이 있으면 안내 글 */
-export function syncHint(st) {
-  st = st && syncStorage(st);
-  return st && !st.getItem('gh_token') && st.getItem('localDirty') === '1' ? NO_TOKEN_NOTE : null;
 }
 /** [원격 받기]: 원격 자료를 보여 주는 중(이 PC 자료가 없거나 원격보다 오래됨)일 때만 보인다 */
 export function showAdopt(root) {
@@ -73,15 +66,13 @@ export async function clickAdopt(b, cur, deps = {}) {
   showAdopt(cur().root);
 }
 
-// ── [공용폴더 허용](folder 모드): 크롬을 다시 켜면 공용폴더 쓰기 권한이 'prompt'로 돌아간다. 권한은 버튼 누름 안에서만 받을 수 있다 ──
+// ── [공용폴더 허용]: 크롬을 다시 켜면 공용폴더 쓰기 권한이 'prompt'로 돌아간다. 권한은 버튼 누름 안에서만 받을 수 있다 ──
 export const FOLDER_ALLOWED_NOTE = '공용폴더 권한을 받았습니다.';
 export const FOLDER_DENIED_NOTE = '공용폴더 권한을 받지 못했습니다. 다시 눌러 허용해 주세요.';
-const lsOr = st => st || storage();
-/** folder 모드에서 권한이 없을 때만 버튼을 보인다(묻지 않음) */
+/** 공용폴더 권한이 없을 때만 버튼을 보인다(묻지 않음) */
 export async function showFolderAllow(root, deps = {}) {
   const b = root && root.querySelector('[data-fsallow]');
   if (!b) return;
-  if (remoteMode(lsOr(deps.storage)) !== 'folder') { b.hidden = true; return; }
   let ok = false;
   try { const r = await (deps.fs || realFs).getRoot(); ok = !!r && r.permission === 'granted'; } catch { ok = false; }
   b.hidden = ok;
@@ -115,8 +106,6 @@ export async function clickFolderAllow(b, cur, deps = {}) {
 export function showSync(root) {
   showAdopt(root);
   showFolderAllow(root);
-  const hint = root && root.querySelector('[data-synchint]');
-  if (hint) { const h = syncHint(storage()); hint.hidden = !h; hint.textContent = h || ''; }
   const b = root && root.querySelector('[data-sync]');
   if (!b || b.disabled) return;
   const label = syncLabel(storage());

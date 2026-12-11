@@ -68,7 +68,6 @@ export function viewHtml(m) {
     `<li><span>${esc(f)}</span><button type="button" class="fc-btn ghost small" data-up="rmac" data-idx="${i}"${dis}>지우기</button></li>`).join('') + '</ul>' : '';
   return `<div class="fc-actions"><button type="button" class="fc-btn small" data-sync hidden>동기화</button> <button type="button" class="fc-btn small" data-adopt hidden>원격 받기</button> <button type="button" class="fc-btn small" data-fsallow hidden>공용폴더 허용</button></div>
 <p class="fc-band" data-band hidden></p>
-<p class="fc-band" data-synchint hidden></p>
 ${lockNote ? `<p class="fc-band">${esc(lockNote)}</p>` : ''}
 <section class="fc-card up-fs">${fsHtml(m.fs || { kind: 'none' }, blocked)}</section>
 <section class="fc-card">
