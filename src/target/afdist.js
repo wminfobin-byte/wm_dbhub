@@ -298,11 +298,11 @@ function afParseSheet(wb,fileName,buf){
       const raw=r&&r[nc];if(typeof raw!=='string'||!/^\s*\(R_/.test(raw))return;
       const center=afCenter(raw),pool=afPoolOf(center);
       const vals={};cols.forEach(col=>{vals[col.c]=afNum(r[col.c]);});
-      // 근태 글자(2026-12-09): 오후 반차·조퇴·결근·휴가·연차·공석은 오후 분배를 받지 않는다(off → 오후 칸 0). 오전 반차·지각은 오후에 일하므로 출근과 같다
+      // 근태 글자(2026-12-09, 조퇴는 12-11 출근으로): 오후 반차·결근·휴가·연차·공석은 오후 분배를 받지 않는다(off → 오후 칸 0). 오전 반차·지각·조퇴는 오후에 일하므로 출근과 같다
       // 오늘 근태는 첫 「근태」 머리글 열(G열)만 읽는다. 다음 근태 열(H열)은 어제·오늘 근태를 손으로 적어 패널티를 점검하는 칸이라 쓰지 않는다(사용자 설명)
       const attTxt=ac>=0?String(r[ac]==null?'':r[ac]).trim():'';
-      const off=/오후\s*반차|조퇴|결근|휴가|연차|공석/.test(attTxt);
-      const att=!off&&(attTxt==='출근'||/오전\s*반차|지각/.test(attTxt)||(ac<0&&(r||[]).some(v=>typeof v==='string'&&v.trim()==='출근')));
+      const off=/오후\s*반차|결근|휴가|연차|공석/.test(attTxt);
+      const att=!off&&(attTxt==='출근'||/오전\s*반차|지각|조퇴/.test(attTxt)||(ac<0&&(r||[]).some(v=>typeof v==='string'&&v.trim()==='출근')));
       const grp=String((r||[])[gc]==null?'':r[gc]).trim();
       const cv={};cats.forEach(x=>{cv[x.key]=afNum(r[x.c]);});
       let am=0;if(ocAll>gc)for(let c=gc+1;c<ocAll;c++){const v=r[c];if(typeof v==='number')am+=v;}   // 오전까지 받은 DB (2시 분배 전)
@@ -916,9 +916,9 @@ function afClearInflow(){afInflow=null;afTotOv={};afSaveState();afRender();}
 // 15-1 랜딩DB관리 뇌새김·톡이즈 목록(고객 정보 칸은 뺀 것)과 바탕화면 현황표 복사본을 같은 폴더에 둔다. 화면을 복사해 엑셀로 올리던 일을 대신한다.
 let afDeskBusy=false,afDeskMsg='';
 // CMS 15-14 코디 관리 「당일 근태 현황」 {date, rows:[{name,att}]} — 불러오기 때 같이 받는다(2026-12-11 사용자 요청).
-//  톡이즈는 여기서 오후 반차·결근·조퇴·휴가·연차·공석이면 현황표 G열이 「출근」이어도 오후 0 (G열은 아침에 적어 오후 결근을 놓쳤음)
+//  톡이즈는 여기서 오후 반차·결근·휴가·연차·공석이면 현황표 G열이 「출근」이어도 오후 0 (G열은 아침에 적어 오후 결근을 놓쳤음)
 let afCmsAtt=null;
-const AF_OFF_RE=/오후\s*반차|조퇴|결근|휴가|연차|공석/;
+const AF_OFF_RE=/오후\s*반차|결근|휴가|연차|공석/;   // 조퇴 = 출근 (12-11 사용자)
 function afWithCmsAtt(r){
   if(!afCmsAtt||afCmsAtt.date!==afTodayISO()||r.off)return r;
   const k=String(r.raw).replace(/\s+/g,''),hit=(afCmsAtt.rows||[]).find(x=>String(x.name).replace(/\s+/g,'')===k);
