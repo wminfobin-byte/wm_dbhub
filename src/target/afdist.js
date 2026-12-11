@@ -915,6 +915,16 @@ function afClearInflow(){afInflow=null;afTotOv={};afSaveState();afRender();}
 // 브라우저는 바탕화면·CMS를 못 쓰므로 공용폴더 _자동백업에 요청을 남기면 감시 프로그램(cms_auto/inflow_fetch.mjs)이
 // 15-1 랜딩DB관리 뇌새김·톡이즈 목록(고객 정보 칸은 뺀 것)과 바탕화면 현황표 복사본을 같은 폴더에 둔다. 화면을 복사해 엑셀로 올리던 일을 대신한다.
 let afDeskBusy=false,afDeskMsg='';
+// CMS 15-14 코디 관리 「당일 근태 현황」 {date, rows:[{name,att}]} — 불러오기 때 같이 받는다(2026-12-11 사용자 요청).
+//  톡이즈는 여기서 오후 반차·결근·조퇴·휴가·연차·공석이면 현황표 G열이 「출근」이어도 오후 0 (G열은 아침에 적어 오후 결근을 놓쳤음)
+let afCmsAtt=null;
+const AF_OFF_RE=/오후\s*반차|조퇴|결근|휴가|연차|공석/;
+function afWithCmsAtt(r){
+  if(!afCmsAtt||afCmsAtt.date!==afTodayISO()||r.off)return r;
+  const k=String(r.raw).replace(/\s+/g,''),hit=(afCmsAtt.rows||[]).find(x=>String(x.name).replace(/\s+/g,'')===k);
+  if(!hit||!AF_OFF_RE.test(hit.att))return r;
+  return Object.assign({},r,{off:true,att:false,attTxt:'CMS '+hit.att});
+}
 async function afLoadDesk(){
   if(afDeskBusy)return;
   const root=(typeof S!=='undefined'&&S&&S.fsRoot)||null;
@@ -944,6 +954,7 @@ async function afLoadDesk(){
       await afIngest([new File([buf],res.sheet.name)]);
       msgs.push('현황표: '+res.sheet.name+(res.sheet.today?'':' ⚠️ 오늘 날짜 파일이 아닙니다'));
     }
+    if(res.att&&Array.isArray(res.att.rows)){afCmsAtt={date:res.att.date||afTodayISO(),rows:res.att.rows};const n=res.att.rows.filter(x=>AF_OFF_RE.test(x.att)).length;msgs.push(`15-14 근태: 오후에 없는 사람 ${n}명`);}
     msgs.push(...(res.errors||[]).map(e=>'⚠️ '+e));
     afDeskMsg='✓ '+hm+' 불러옴 — '+msgs.join(' / ')+' (엑셀에서 저장하지 않은 고침은 안 들어갑니다)';
   }catch(e){afDeskMsg='불러오기 오류: '+e.message;}
@@ -1035,13 +1046,8 @@ function afAllocRoles(pk,cols,all,ex,out){
   for(const p of N2.concat(N0)){const n=q.get(p)||0;for(let i=0;i<n&&bi<bag.length;i++)give(p,bag[bi++]);p.how=p.amt?(p.score>=AF_MIN_SCORE?'점수':'기본'):'';}
   ppl.forEach(p=>{if(p.f<1&&p.how)p.how+=' · 오전 반차 50%';});
   const bTot=N0.reduce((x,p)=>x+p.amt,0),nTot=N2.reduce((x,p)=>x+p.amt,0),left=bag.length-bi;
-  // 현황표에 쓰기: 항목 열이 있으면 항목별로(영어 「오후 일반」은 비움), 없으면 「오후」 열에 합계
-  ppl.forEach(p=>{
-    if(cats.length){
-      cats.forEach(x=>out.changes.set(x.letter+p.r,{old:p.cv[x.key],nw:p.cat[x.key]||0}));
-      if(p.vals[col.c])out.changes.set(col.letter+p.r,{old:p.vals[col.c],nw:0});
-    }else out.changes.set(col.letter+p.r,{old:p.vals[col.c],nw:p.amt});
-  });
+  // 현황표에 쓰기: 「오후 일반」 한 칸에 합계 (2026-12-11 사용자 요청 — 항목 열 이름이 날마다 달라 항목별로 쓰면 빠졌다). 항목별 수량은 화면에만 보인다
+  ppl.forEach(p=>out.changes.set(col.letter+p.r,{old:p.vals[col.c],nw:p.amt}));
   const ord={W:0,H:1,N:2};
   const list=ppl.sort((a,b)=>ord[a.role]-ord[b.role]||b.score-a.score||a.bare.localeCompare(b.bare,'ko'));
   list.forEach(p=>{p.total=p.amt;p.by={[col.c]:p.amt};});
@@ -1056,7 +1062,7 @@ function afAllocate(){
   for(const pk in AF_POOLS){
     const cols=afSheet.cols.filter(c=>c.pools.includes(pk));
     if(!cols.length)continue;
-    const all=afSheet.rows.filter(r=>r.pool===pk);
+    const all=afSheet.rows.filter(r=>r.pool===pk).map(r=>pk==='tz'?afWithCmsAtt(r):r);
     // 받을 수 있는 사람 = 대상 그룹(I열) · 써놓은 값이 있거나 근태 「출근」 · 제외 명단 아님. H그룹은 무조건 0
     const gs=afGroupSet(pk);
     const zero=all.filter(r=>(AF_ZERO_GROUPS.has(r.grp.toUpperCase())||r.off)&&!ex.has(r.bare));   // H그룹과 오후에 없는 사람(오후 반차 등)은 무조건 0
@@ -1107,16 +1113,17 @@ function afRenderSrc(){
      (afFolderMsg==='perm'?`<button class="pv-btn pv-dark tg-mini" onclick="afRefreshYest(true)">공용폴더 허용</button>`:
       `<button class="pv-btn tg-mini" onclick="afRefreshYest(true)">다시 찾기</button>`));
   const sh=afSheet,inf=afInflow;
-  const infBox=`<div class="af-src${inf?'':' af-src-empty'}"><div class="af-src-t">실제 유입 DB (나눌 수량)</div>${inf?`<div class="af-src-d" style="font-size:15px">영어 ${inf.eng}건 · 톡이즈 ${inf.tz}건</div><div class="af-src-f">${afEsc(inf.fileName)} · 유입 ${afEsc(inf.from.slice(5))} ~ ${afEsc(inf.to.slice(11))}${inf.other?` · 기타 ${inf.other}건 제외`:''}</div><button class="pv-btn tg-mini" onclick="afClearInflow()">지우기</button> ${afDeskBtn()}`:'<div class="af-src-f"><b>[불러오기]를 누르거나 DB수 파일을 끌어놓아 주세요</b><br>CMS 15-1 뇌새김+톡이즈 목록의 제품(코드)타입 뇌새김 → 영어, 톡이즈 → 톡이즈 건수를 「오후」 열 수량으로 씁니다. 없으면 현황표에 써놓은 값 합계</div>'+afDeskBtn()}</div>`;
+  const infBox=`<div class="af-src${inf?'':' af-src-empty'}"><div class="af-src-t">실제 유입 DB (나눌 수량)</div>${inf?`<div class="af-src-d" style="font-size:15px">영어 ${inf.eng}건 · 톡이즈 ${inf.tz}건</div><div class="af-src-f">${afEsc(inf.fileName)} · 유입 ${afEsc(inf.from.slice(5))} ~ ${afEsc(inf.to.slice(11))}${inf.other?` · 기타 ${inf.other}건 제외`:''}</div><button class="pv-btn tg-mini" onclick="afClearInflow()">지우기</button>`:'<div class="af-src-f"><b>[불러오기]를 누르거나 DB수 파일을 끌어놓아 주세요</b><br>CMS 15-1 뇌새김+톡이즈 목록의 제품(코드)타입 뇌새김 → 영어, 톡이즈 → 톡이즈 건수를 「오후」 열 수량으로 씁니다. 없으면 현황표에 써놓은 값 합계</div>'}</div>`;
   const cy=afCrdY,ct=afCrdT,crdUp=!!((cy&&cy.src==='올림')||(ct&&ct.src==='올림'));
   const crdBox=`<div class="af-src${cy||ct?'':' af-src-empty'}"><div class="af-src-t">톡이즈 신용정보 보류 (1-2)</div>
     <div class="af-src-d" style="font-size:15px">어제 ${cy?cy.n+'건':'-'} · 오늘 ${ct?ct.n+'건':'-'}</div>
     <div class="af-src-f">${[cy,ct].filter(Boolean).map(x=>`${x.src==='올림'?'올림':afIsCrdAuto(x)?afEsc(x.src):'공용폴더'} · ${afEsc(x.fileName||'')}`).filter((v,i,a)=>a.indexOf(v)===i).join('<br>')||'1-2 고객관리 파일을 올려 주세요 (고객상태 「신용정보 보류」만 셈)'}</div>
     <label class="pv-btn pv-dark tg-mini" style="cursor:pointer">파일 올리기<input type="file" accept=".xlsx,.xls" multiple hidden onchange="afIngest([...this.files]);this.value=''"></label>${crdUp?` <button class="pv-btn tg-mini" onclick="afClearCrd()">지우기</button>`:''}</div>`;
-  el.innerHTML=box('어제 계약 (×1점)',afYest,yExtra,yMsg||'파일 없음')+
+  // [바탕화면 현황표 + 15-1 불러오기]는 파일 칸 밖 맨 위 한 줄에 한 번만, 안내 글 자리는 늘 둔다 — 칸 안에 있으면 버튼이 칸을 넘고, 글이 생겼다 없어지면 칸이 움직였다(2026-12-11)
+  const deskBar=`<div class="af-desk-bar">${afDeskBtn()}<span style="color:${/⚠️|오류|없어요|없습니다|못/.test(afDeskMsg)?'#c0392b':'#1e7e45'}">${afEsc(afDeskMsg||'')}</span></div>`;
+  el.innerHTML=deskBar+box('어제 계약 (×1점)',afYest,yExtra,yMsg||'파일 없음')+
     box('오늘 오전 일계약 (×2점)',afToday,(afToday?`<button class="pv-btn tg-mini" onclick="afClearToday()">지우기</button> `:'')+`<button class="pv-btn tg-mini" onclick="afLoadTodayAuto()">CMS 파일 불러오기</button>`,'<b>오늘 신청자관리(일마감) 파일을 끌어놓아 주세요</b><br>분배일 = 오늘인 계약만 2점 (IN·재콜 제외)')+
-    `<div class="af-src${sh?'':' af-src-empty'}"><div class="af-src-t">DB 분배 현황표</div>${sh?`<div class="af-src-d" style="font-size:15px">${afEsc(sh.fileName)}</div><div class="af-src-f">${afEsc(sh.sheetName)} 시트 · 대상 열 ${sh.cols.map(c=>`<b>${c.letter}</b> ${afEsc(c.label)}`).join(', ')}</div><button class="pv-btn tg-mini" onclick="afClearSheet()">지우기</button> ${afDeskBtn()}`:'<div class="af-src-f"><b>[불러오기]를 누르거나 현황표 엑셀을 끌어놓아 주세요</b><br>바탕화면의 오늘 DB 분배 현황표를 가져옵니다. 「오후…」「…(영)」「…(톡)」 열만 다시 나눕니다</div>'+afDeskBtn()}</div>`+infBox+crdBox+
-    (afDeskMsg?`<div class="af-src-f" style="grid-column:1/-1;margin-top:-4px;color:${/⚠️|오류|없어요|없습니다|못/.test(afDeskMsg)?'#c0392b':'#1e7e45'}">${afEsc(afDeskMsg)}</div>`:'');
+    `<div class="af-src${sh?'':' af-src-empty'}"><div class="af-src-t">DB 분배 현황표</div>${sh?`<div class="af-src-d" style="font-size:15px">${afEsc(sh.fileName)}</div><div class="af-src-f">${afEsc(sh.sheetName)} 시트 · 대상 열 ${sh.cols.map(c=>`<b>${c.letter}</b> ${afEsc(c.label)}`).join(', ')}</div><button class="pv-btn tg-mini" onclick="afClearSheet()">지우기</button>`:'<div class="af-src-f"><b>[불러오기]를 누르거나 현황표 엑셀을 끌어놓아 주세요</b><br>바탕화면의 오늘 DB 분배 현황표를 가져옵니다. 「오후…」「…(영)」「…(톡)」 열만 다시 나눕니다</div>'}</div>`+infBox+crdBox;
   const w=[];
   if(afToday&&afToday.date!==afTodayISO())w.push(`오늘 오전 파일 날짜가 오늘이 아닙니다 (${afFmtD(afToday.date)})`);
   if(!afToday)w.push('오늘 오전 파일이 아직 없어서 어제 계약만으로 계산하고 있습니다');
@@ -1155,7 +1162,7 @@ function afRenderResult(){
       if(!Q.W&&Q.wWant)h+=`<div class="af-warn">⚠ W그룹 인원이 없어 W 몫 ${Q.wWant}건을 N그룹 점수 분배로 돌렸습니다.</div>`;
       if(Q.hLack>0)h+=`<div class="af-warn">⚠ ML5계열이 모자라 H그룹에 ${Q.hLack}건을 덜 주었습니다.</div>`;
       if(Q.left>0)h+=`<div class="af-warn">⚠ 2점 이상인 N그룹이 없어 ${Q.left}건이 나눠지지 않습니다.</div>`;
-      if(P.catMode)h+=`<div class="tg-help">현황표 항목 열(${P.cats.map(x=>x.letter+' '+afEsc(x.label)).join(', ')})에 항목별로 나눠 쓰고, 영어 대상자의 「${afEsc(P.cols[0].label)}」은 비웁니다. W = 홈페이지 → 브랜드검색 → 타임보드 더위크 → ML0 → ML1 → ML2 순으로 하루 상한까지, H = ML5계열, N = 남은 DB를 모두 섞어 무작위(같은 날·같은 파일이면 같은 결과).</div>`;
+      if(P.catMode)h+=`<div class="tg-help">현황표에는 영어 대상자의 「${afEsc(P.cols[0].label)}」 한 칸에 합계로 씁니다(항목별 수량은 아래 표에만 보입니다). W = 홈페이지 → 브랜드검색 → 타임보드 더위크 → ML0 → ML1 → ML2 순으로 하루 상한까지, H = ML5계열, N = 남은 DB를 모두 섞어 무작위(같은 날·같은 파일이면 같은 결과).</div>`;
       if(Q.miss)h+=`<div class="af-warn">⚠ 항목 수량이 모자라 ${Q.miss}건을 항목 열에 못 썼습니다.</div>`;
     }else
     h+=`<div class="af-sum">대상 <b>${P.elig.length}명</b> · 총 <b>${P.S}점</b> · 나눌 수량 <b>${P.total.toLocaleString()}건</b>${P.S&&P.total?` · 1점당 <b>${(P.total/P.S).toFixed(2)}건</b>`:''}</div>`;
