@@ -702,6 +702,8 @@ function afPane(p){
 function afPaneNow(){try{return localStorage.getItem('af_pane')==='calc'?'calc':'rooms';}catch(e){return 'rooms';}}
 let afRoomErr='';
 const afRoomPick=`<label class="pv-btn" style="cursor:pointer">파일 고르기<input type="file" accept=".xlsx" hidden onchange="afRoomFile(this.files[0]);this.value=''"></label>`;
+// 칸은 맞았어도 저장하다 실패(error)한 방은 「확인 OK」가 아니다 (QA 12-11: 저장 시간 초과 방이 파란 확인 OK로 보였음)
+function afRoomOk(x){return !!(x&&x.ok&&!x.error);}
 // 진행 상황 한 줄(큰 띠): 차례로 만들기 중이면 몇 번째 묶음·무엇을 기다리는지 + [멈추기]
 function afRoomBanner(st,onN){
   if(!st)return '';
@@ -713,8 +715,8 @@ function afRoomBanner(st,onN){
   if(st.state==='running')return `<div class="af-banner af-run"><b>⏳ 방 만드는 중 ${res.length}/${onN}</b></div>`;
   if(st.state==='error')return `<div class="af-banner af-bad"><div><b>멈췄습니다</b><div class="af-banner-sub">${afEsc(st.error||'')}</div></div></div>`;
   if(st.state==='done'){
-    const bad=n(r=>!r.ok&&!r.skip);
-    return `<div class="af-banner ${bad?'af-bad':'af-ok'}"><div><b>${bad?'끝났지만 문제 '+bad+'개':'✓ 끝'}</b><div class="af-banner-sub">저장 ${n(r=>r.saved)} · 확인 ${n(r=>r.ok&&!r.saved)} · 건너뜀 ${n(r=>r.skip)}${bad?' — 아래 표의 빨간 줄을 확인해 주세요':''}</div></div></div>`;
+    const bad=n(r=>!afRoomOk(r)&&!r.skip&&!r.saved);
+    return `<div class="af-banner ${bad?'af-bad':'af-ok'}"><div><b>${bad?'끝났지만 문제 '+bad+'개':'✓ 끝'}</b><div class="af-banner-sub">저장 ${n(r=>r.saved)} · 확인 ${n(r=>afRoomOk(r)&&!r.saved)} · 건너뜀 ${n(r=>r.skip)}${bad?' — 아래 표의 빨간 줄을 확인해 주세요':''}</div></div></div>`;
   }
   return '';
 }
@@ -755,7 +757,7 @@ function afRenderRooms(st){
     let cls='',stTxt='';
     if(P.done.has(r.title.trim())||(x&&x.saved)){cls='af-row-ok';stTxt='<span class="af-done">저장됨</span>';}
     else if(x&&x.skip){stTxt=`<span class="tg-src">${afEsc(x.skip)}</span>`;}
-    else if(x&&x.ok){stTxt=`<span style="color:#2563eb">확인 OK (CMS ${x.calc})</span>`;}
+    else if(afRoomOk(x)){stTxt=`<span style="color:#2563eb">확인 OK (CMS ${x.calc})</span>`;}
     else if(x){cls='af-row-bad';why.push(...[x.error,x.calc!=null?'CMS '+x.calc+' / 현황표 '+r.total:'',x.missing&&x.missing.length?'CMS에 없는 이름: '+x.missing.join(', '):'',x.wrongN?'개인 수량 다름 '+x.wrongN+'명':'',x.noMark&&x.noMark.length?'CMS 전일 결근 차감인데 H열에 50% 결근 표시 없음: '+x.noMark.join(', ')+' — 현황표를 반으로 줄였는지 확인':''].filter(Boolean));}
     if(bad)cls='af-row-bad';
     if(x&&x.adjusted&&x.adjusted.length)stTxt+=` <span class="tg-src" title="${afEsc(x.adjusted.join(', '))}">결근 보정 ${x.adjusted.length}명</span>`;
