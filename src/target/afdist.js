@@ -925,6 +925,13 @@ function afWithCmsAtt(r){
   if(!hit||!AF_OFF_RE.test(hit.att))return r;
   return Object.assign({},r,{off:true,att:false,attTxt:'CMS '+hit.att});
 }
+// 불러오기 안내 글: 현황표 톡이즈 줄 중 CMS 근태 때문에 새로 0이 되는 사람만 (G열에 이미 적힌 사람은 빼고, QA 12-11 M-1)
+function afCmsAttMsg(){
+  if(!afCmsAtt||afCmsAtt.date!==afTodayISO())return '';
+  if(!afSheet)return '15-14 근태 받음 — 현황표를 올리면 반영합니다';
+  const hit=afSheet.rows.filter(r=>r.pool==='tz').map(r=>[r,afWithCmsAtt(r)]).filter(([a,b])=>b!==a).map(([a,b])=>a.bare+'('+b.attTxt.replace(/^CMS /,'')+')');
+  return hit.length?'15-14 근태로 오후 0: '+hit.join(', '):'15-14 근태: 더 뺄 사람 없음';
+}
 async function afLoadDesk(){
   if(afDeskBusy)return;
   const root=(typeof S!=='undefined'&&S&&S.fsRoot)||null;
@@ -954,7 +961,7 @@ async function afLoadDesk(){
       await afIngest([new File([buf],res.sheet.name)]);
       msgs.push('현황표: '+res.sheet.name+(res.sheet.today?'':' ⚠️ 오늘 날짜 파일이 아닙니다'));
     }
-    if(res.att&&Array.isArray(res.att.rows)){afCmsAtt={date:res.att.date||afTodayISO(),rows:res.att.rows};const n=res.att.rows.filter(x=>AF_OFF_RE.test(x.att)).length;msgs.push(`15-14 근태: 오후에 없는 사람 ${n}명`);}
+    if(res.att&&Array.isArray(res.att.rows)){afCmsAtt={date:res.att.date||afTodayISO(),rows:res.att.rows};}   // 안내 글은 afRenderSrc가 지금 현황표로 그때그때 붙인다(QA M-1)
     msgs.push(...(res.errors||[]).map(e=>'⚠️ '+e));
     afDeskMsg='✓ '+hm+' 불러옴 — '+msgs.join(' / ')+' (엑셀에서 저장하지 않은 고침은 안 들어갑니다)';
   }catch(e){afDeskMsg='불러오기 오류: '+e.message;}
@@ -1120,7 +1127,7 @@ function afRenderSrc(){
     <div class="af-src-f">${[cy,ct].filter(Boolean).map(x=>`${x.src==='올림'?'올림':afIsCrdAuto(x)?afEsc(x.src):'공용폴더'} · ${afEsc(x.fileName||'')}`).filter((v,i,a)=>a.indexOf(v)===i).join('<br>')||'1-2 고객관리 파일을 올려 주세요 (고객상태 「신용정보 보류」만 셈)'}</div>
     <label class="pv-btn pv-dark tg-mini" style="cursor:pointer">파일 올리기<input type="file" accept=".xlsx,.xls" multiple hidden onchange="afIngest([...this.files]);this.value=''"></label>${crdUp?` <button class="pv-btn tg-mini" onclick="afClearCrd()">지우기</button>`:''}</div>`;
   // [바탕화면 현황표 + 15-1 불러오기]는 파일 칸 밖 맨 위 한 줄에 한 번만, 안내 글 자리는 늘 둔다 — 칸 안에 있으면 버튼이 칸을 넘고, 글이 생겼다 없어지면 칸이 움직였다(2026-12-11)
-  const deskBar=`<div class="af-desk-bar">${afDeskBtn()}<span style="color:${/⚠️|오류|없어요|없습니다|못/.test(afDeskMsg)?'#c0392b':'#1e7e45'}">${afEsc(afDeskMsg||'')}</span></div>`;
+  const deskBar=`<div class="af-desk-bar">${afDeskBtn()}<span style="color:${/⚠️|오류|없어요|없습니다|못/.test(afDeskMsg)?'#c0392b':'#1e7e45'}">${afEsc(afDeskMsg||'')}</span>${afCmsAttMsg()?`<span style="color:#334155">${afEsc(afCmsAttMsg())}</span>`:''}</div>`;
   el.innerHTML=deskBar+box('어제 계약 (×1점)',afYest,yExtra,yMsg||'파일 없음')+
     box('오늘 오전 일계약 (×2점)',afToday,(afToday?`<button class="pv-btn tg-mini" onclick="afClearToday()">지우기</button> `:'')+`<button class="pv-btn tg-mini" onclick="afLoadTodayAuto()">CMS 파일 불러오기</button>`,'<b>오늘 신청자관리(일마감) 파일을 끌어놓아 주세요</b><br>분배일 = 오늘인 계약만 2점 (IN·재콜 제외)')+
     `<div class="af-src${sh?'':' af-src-empty'}"><div class="af-src-t">DB 분배 현황표</div>${sh?`<div class="af-src-d" style="font-size:15px">${afEsc(sh.fileName)}</div><div class="af-src-f">${afEsc(sh.sheetName)} 시트 · 대상 열 ${sh.cols.map(c=>`<b>${c.letter}</b> ${afEsc(c.label)}`).join(', ')}</div><button class="pv-btn tg-mini" onclick="afClearSheet()">지우기</button>`:'<div class="af-src-f"><b>[불러오기]를 누르거나 현황표 엑셀을 끌어놓아 주세요</b><br>바탕화면의 오늘 DB 분배 현황표를 가져옵니다. 「오후…」「…(영)」「…(톡)」 열만 다시 나눕니다</div>'}</div>`+infBox+crdBox;
