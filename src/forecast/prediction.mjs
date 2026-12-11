@@ -512,17 +512,17 @@ function paint(view, data, lib, note, { reuse = false } = {}) {
   if (!lib || !lib.Chart) root.querySelector('.fc-cv').innerHTML = '<p class="fc-muted">차트를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>';
   band(root, openNote(data, note));
   showSync(root);
-  // 부킹 파일 끌어다 놓기: 옛 bkUpload가 받는 모양({files})으로
-  const drop = root.querySelector('[data-bkdrop]');
-  if (drop) {
-    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
-    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-    drop.addEventListener('drop', e => {
-      e.preventDefault(); drop.classList.remove('over');
-      const files = e.dataTransfer && e.dataTransfer.files;
-      if (files && files.length) runAct(drop.querySelector('input[type="file"]'), [{ files: [...files] }]);
-    });
-  }
+  // 파일 끌어다 놓기: 부킹 상자·예상 파일 학습 라벨(상자는 다시 그려지므로 root에서 받는다)
+  const zoneOf = e => (e.target && e.target.closest ? e.target.closest(DROP_ZONES) : null);
+  const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  root.addEventListener('dragover', e => { const z = zoneOf(e); if (!z || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; z.classList.add('over'); });
+  root.addEventListener('dragleave', e => { const z = zoneOf(e); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+  root.addEventListener('drop', e => {
+    const z = zoneOf(e); if (!z) return;
+    e.preventDefault(); z.classList.remove('over');
+    const p = dropPlan(e.target, [...((e.dataTransfer && e.dataTransfer.files) || [])]);
+    if (p) runAct(p.input, p.args);
+  });
   for (const ev of ['click', 'input', 'change']) {
     root.addEventListener(ev, e => {
       if (ev === 'click') {
@@ -546,6 +546,17 @@ function paint(view, data, lib, note, { reuse = false } = {}) {
     const b = root.querySelector('#schedAddBtn');
     if (b && !b.disabled && !b.hidden) b.click();
   });
+}
+
+// 끌어놓을 수 있는 곳 → 옛 함수가 받는 모양. 부킹(bkUpload)은 {files}, 예상 파일 학습(ysLearnUpload)은 파일 배열(옛 화면 문서 위임과 같게)
+const DROP_ZONES = '[data-bkdrop], [data-drop="ys"]';
+export function dropPlan(target, files) {
+  if (!target || !target.closest || !files || !files.length) return null;
+  const bk = target.closest('[data-bkdrop]');
+  if (bk) return { input: bk.querySelector('input[type="file"]'), args: [{ files }] };
+  const ys = target.closest('[data-drop="ys"]');
+  if (ys) return { input: ys.querySelector('input[type="file"]'), args: [files] };
+  return null;
 }
 
 /** 메뉴에 마우스를 잠깐 올리면 셸이 부른다: 데이터·차트 라이브러리·CSS만 미리 받는다(계산은 클릭 뒤) */

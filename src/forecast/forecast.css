@@ -270,6 +270,7 @@
 .fc-pred .btn { font: inherit; padding: 6px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); cursor: pointer; font-weight: 500; }
 .fc-pred .btn-primary { background: var(--pri); border-color: var(--pri); color: var(--card); }
 .fc-pred .hw-drop { cursor: pointer; }
+.fc-pred .hw-drop.over { outline: 2px solid var(--pri); outline-offset: 2px; }
 .fc-pred details.fc-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
 .fc-pred details.fc-fold > summary::-webkit-details-marker { display: none; }
 .fc-pred details.fc-fold > summary::after { content: '펼치기'; color: var(--sub); font-size: var(--fs-small); margin-left: auto; }
