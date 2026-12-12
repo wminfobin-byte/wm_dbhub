@@ -925,7 +925,7 @@ function afWithCmsAtt(r){
   if(!hit)return r;
   if(AF_OFF_RE.test(hit.att))return Object.assign({},r,{off:true,att:false,attTxt:'CMS '+hit.att});
   // 오전 반차는 G열 「오전 반차」와 똑같이 오후 분배 50% (2026-12-12 사용자)
-  if(/오전\s*반차/.test(hit.att)&&r.f!==0.5)return Object.assign({},r,{att:true,f:0.5,attTxt:'CMS '+hit.att});
+  if(r.att&&/오전\s*반차/.test(hit.att)&&r.f!==0.5)return Object.assign({},r,{f:0.5,attTxt:'CMS '+hit.att});   // 받던 사람만 줄인다(G열이 빈 사람을 새로 넣지 않음, QA 12-12 I-1)
   return r;
 }
 // 불러오기 안내 글: 현황표 톡이즈 줄 중 CMS 근태 때문에 새로 0이 되는 사람만 (G열에 이미 적힌 사람은 빼고, QA 12-11 M-1)
