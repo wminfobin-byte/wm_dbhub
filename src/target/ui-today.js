@@ -433,15 +433,22 @@ function shareBoard(text) {
   for (const l of String(text || '').split('\n')) { const m = /^\s*(대전|유성|당산|강동|송내|인천)\s+(\d+)\s*$/.exec(l); if (m) out[m[1]] = +m[2]; }
   return out;
 }
+// 보내는 사람: 허브는 로그인한 계정 이름(작업 기록에도 남아 칸이 필요 없음, 2026-12-12 사용자). 로그인이 없는 옛 도구만 이름 칸
+function shareSender() {
+  const u = typeof authUser !== 'undefined' && authUser ? String(authUser.name || authUser.id || '').trim() : '';
+  if (u) return u.slice(0, 20);
+  const box = $('#shareBy');
+  return box ? box.value.trim() : '';
+}
 async function onShare() {
   const target = ($('#outTarget') || {}).value || '', boardText = ($('#outBoard') || {}).value || '';
   const message = shareMessage(target), board = shareBoard(boardText);
   const order = ['당산', '강동', '송내', '인천', '대전', '유성'];
   if (!message) { sayShare('bad', '목표 보고 문구가 아직 없습니다'); return; }
   if (order.some(n => board[n] === undefined)) { sayShare('bad', '현황판 목표를 읽지 못했습니다'); return; }
-  const by = $('#shareBy').value.trim();
-  if (!by) { sayShare('bad', '보내는 사람 이름을 적어 주세요'); $('#shareBy').focus(); return; }
-  try { localStorage.setItem('wmt.shareBy', by); } catch (e) { /* 저장 못 해도 보낸다 */ }
+  const by = shareSender(), box = $('#shareBy');
+  if (!by) { sayShare('bad', box ? '보내는 사람 이름을 적어 주세요' : '로그인 계정을 읽지 못했습니다. 다시 로그인해 주세요'); if (box) box.focus(); return; }
+  if (box) { try { localStorage.setItem('wmt.shareBy', by); } catch (e) { /* 저장 못 해도 보낸다 */ } }
   if (!S.fsRoot) { sayShare('bad', '공용폴더를 먼저 연결해 주세요'); return; }
   if (!(await M.fsaccess.ensureWritable(S.fsRoot))) { sayShare('bad', '공용폴더에 쓸 권한이 없습니다'); return; }
   const boardLine = order.map(n => n + ' ' + board[n]).join(' · ');
@@ -465,7 +472,7 @@ async function onShare() {
     sayShare('warn', '3분 안에 답이 없습니다. 감시 프로그램이 켜져 있는지 확인해 주세요(요청은 15분까지 유효합니다)');
   } finally { $('#btnShare').disabled = false; }
 }
-UI_INIT.push(() => { try { $('#shareBy').value = localStorage.getItem('wmt.shareBy') || ''; } catch (e) { /* 없으면 빈칸 */ } });
+UI_INIT.push(() => { const box = $('#shareBy'); if (box) { try { box.value = localStorage.getItem('wmt.shareBy') || ''; } catch (e) { /* 없으면 빈칸 */ } } });
 UI_INIT.push(() => { $('#btnShare').onclick = () => { onShare().catch(e => { console.error(e); sayShare('bad', '공유 오류: ' + e.message); $('#btnShare').disabled = false; }); }; });
 
 // ---------- 보고 문구 [발송](2026-12-09 사용자 요청): 메터모스트 [WM]센터 영업 논의(wmsales) 채널 ----------
@@ -490,7 +497,7 @@ async function sendReportNow(what, text) {
   const again = prev ? '\n\n※ 이 문구는 이미 ' + hmOf(prev.at) + '에 보냈습니다. 또 보내시겠습니까?' : '';
   if (!confirm('메터모스트 [WM]센터 영업 논의 방으로 바로 발송됩니다. 발송하시겠습니까?' + again + '\n\n[' + what + ']\n' + message)) { saySend(what, '', '보내지 않았습니다'); return; }
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const by = (($('#shareBy') || {}).value || '').trim();
+  const by = shareSender();   // ⑤ 공유와 같은 보내는 사람(허브는 로그인 계정)
   const req = { id, at: Date.now(), distDate: S.distDate, what, message, by };
   await M.fsaccess.writeFile(S.fsRoot, shareDir() + SEND_REQ + id + '.json', new TextEncoder().encode(JSON.stringify(req)), { overwrite: true });
   saySend(what, '', '보내는 중…');
