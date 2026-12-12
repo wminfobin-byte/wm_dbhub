@@ -92,7 +92,7 @@ function defaultIdb() {
 }
 
 // ---------- 원격 data.json ----------
-// 원격 통로(GitHub data.json 또는 공용폴더)는 forecast-remote가 고른다. oldAssetFetch는 예전 자리에서도 부를 수 있게 다시 내보냄
+// 원격 통로는 공용폴더 하나(forecast-remote, 2026-12-11부터 GitHub data.json 길 없음). oldAssetFetch는 예전 자리에서도 부를 수 있게 다시 내보냄
 export { oldAssetFetch };
 /** 원격 data.json 앞머리 시각(200바이트만). undefined = 못 받음, null = 받았지만 시각 없음 */
 export function remoteSyncTs(fetchImpl) { return remoteTs(fetchImpl); }

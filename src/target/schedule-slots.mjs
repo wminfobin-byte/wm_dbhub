@@ -35,8 +35,8 @@ export function splitConfirm(ids, slots, schedules) {
  * 목표 도구 슬롯에 쓸 스케줄을 어디서 가져오나(최종 검토 I-3). rts = 공용 파일 시각(undefined·null = 못 읽음)
  * 'local' 이 PC / 'adopt' 받아서 이 PC(뒤처졌고 안 올린 변경 없음 — 5분 자동과 같은 규칙) / 'remote' 공용 파일을 읽기만(맞춘 적 없는 PC)
  */
-export function slotSource({ folder, lts, dirty, rts }) {
-  if (!folder || !rts) return 'local';
+export function slotSource({ lts, dirty, rts }) {
+  if (!rts) return 'local';
   if (!lts) return 'remote';
   if (dirty) return 'local';
   return rts > lts ? 'adopt' : 'local';
@@ -65,7 +65,7 @@ export function attach() {
 }
 
 async function run() {
-  const [{ localSchedules: readLocal, onForecastChange, onHubWrite, remoteSyncTs, fetchRemotePayload }, { targetCtx }, { schedulesFromChange }, { remoteFetch, remoteMode }, { adoptRemote }] = await Promise.all([
+  const [{ localSchedules: readLocal, onForecastChange, onHubWrite, remoteSyncTs, fetchRemotePayload }, { targetCtx }, { schedulesFromChange }, { remoteFetch }, { adoptRemote }] = await Promise.all([
     import('../store/forecast-store.mjs'), import('../store/target-allocs.mjs'), import('./schedule-band.mjs'), import('../store/forecast-remote.mjs'), import('../store/forecast-writer.mjs')]);
   // 부킹 파일을 직접 반영하지 못하는 PC도 오늘 슬롯이 나오게: 1분에 한 번 공용 파일 시각을 보고 받거나(뒤처짐) 읽기만(맞춘 적 없음) — 최종 검토 I-3
   let source = 'local', remoteList = null, remoteAt = '', checkedAt = 0;
@@ -73,10 +73,10 @@ async function run() {
     if (Date.now() - checkedAt < 60000) return;
     checkedAt = Date.now();
     try {
-      const st = globalThis.localStorage, folder = remoteMode(st) === 'folder';
+      const st = globalThis.localStorage;
       const net = remoteFetch(globalThis.fetch.bind(globalThis));
-      const rts = folder ? await remoteSyncTs(net) : undefined;
-      let src = slotSource({ folder, lts: st.getItem('lastSyncTime') || '', dirty: st.getItem('localDirty') === '1', rts });
+      const rts = await remoteSyncTs(net);
+      let src = slotSource({ lts: st.getItem('lastSyncTime') || '', dirty: st.getItem('localDirty') === '1', rts });
       if (src === 'adopt') { const a = await adoptRemote(); src = a === 'adopted' || a === 'same' ? 'local' : 'remote'; }
       if (src === 'remote' && remoteAt !== rts) {
         const p = await fetchRemotePayload(net);

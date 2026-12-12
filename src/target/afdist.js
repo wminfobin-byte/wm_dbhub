@@ -758,7 +758,7 @@ function afRenderRooms(st){
     if(P.done.has(r.title.trim())||(x&&x.saved)){cls='af-row-ok';stTxt='<span class="af-done">저장됨</span>';}
     else if(x&&x.skip){stTxt=`<span class="tg-src">${afEsc(x.skip)}</span>`;}
     else if(afRoomOk(x)){stTxt=`<span style="color:#2563eb">확인 OK (CMS ${x.calc})</span>`;}
-    else if(x){cls='af-row-bad';why.push(...[x.error,x.calc!=null?'CMS '+x.calc+' / 현황표 '+r.total:'',x.missing&&x.missing.length?'CMS에 없는 이름: '+x.missing.join(', '):'',x.wrongN?'개인 수량 다름 '+x.wrongN+'명':'',x.noMark&&x.noMark.length?'CMS 전일 결근 차감인데 H열에 50% 결근 표시 없음: '+x.noMark.join(', ')+' — 현황표를 반으로 줄였는지 확인':''].filter(Boolean));}
+    else if(x){cls='af-row-bad';why.push(...[x.error,x.calc!=null&&x.calc!==r.total?'CMS '+x.calc+' / 현황표 '+r.total:'',x.missing&&x.missing.length?'CMS에 없는 이름: '+x.missing.join(', '):'',x.wrongN?'개인 수량 다름 '+x.wrongN+'명':'',x.noMark&&x.noMark.length?'CMS 전일 결근 차감인데 H열에 50% 결근 표시 없음: '+x.noMark.join(', ')+' — 현황표를 반으로 줄였는지 확인':''].filter(Boolean));}
     if(bad)cls='af-row-bad';
     if(x&&x.adjusted&&x.adjusted.length)stTxt+=` <span class="tg-src" title="${afEsc(x.adjusted.join(', '))}">결근 보정 ${x.adjusted.length}명</span>`;
     if(why.length)stTxt+=`<div class="af-why">${why.map(afEsc).join('<br>')}</div>`;
@@ -922,15 +922,21 @@ const AF_OFF_RE=/오후\s*반차|결근|휴가|연차|공석/;   // 조퇴 = 출
 function afWithCmsAtt(r){
   if(!afCmsAtt||afCmsAtt.date!==afTodayISO()||r.off)return r;
   const k=String(r.raw).replace(/\s+/g,''),hit=(afCmsAtt.rows||[]).find(x=>String(x.name).replace(/\s+/g,'')===k);
-  if(!hit||!AF_OFF_RE.test(hit.att))return r;
-  return Object.assign({},r,{off:true,att:false,attTxt:'CMS '+hit.att});
+  if(!hit)return r;
+  if(AF_OFF_RE.test(hit.att))return Object.assign({},r,{off:true,att:false,attTxt:'CMS '+hit.att});
+  // 오전 반차는 G열 「오전 반차」와 똑같이 오후 분배 50% (2026-12-12 사용자)
+  if(/오전\s*반차/.test(hit.att)&&r.f!==0.5)return Object.assign({},r,{att:true,f:0.5,attTxt:'CMS '+hit.att});
+  return r;
 }
 // 불러오기 안내 글: 현황표 톡이즈 줄 중 CMS 근태 때문에 새로 0이 되는 사람만 (G열에 이미 적힌 사람은 빼고, QA 12-11 M-1)
 function afCmsAttMsg(){
   if(!afCmsAtt||afCmsAtt.date!==afTodayISO())return '';
   if(!afSheet)return '15-14 근태 받음 — 현황표를 올리면 반영합니다';
-  const hit=afSheet.rows.filter(r=>r.pool==='tz').map(r=>[r,afWithCmsAtt(r)]).filter(([a,b])=>b!==a).map(([a,b])=>a.bare+'('+b.attTxt.replace(/^CMS /,'')+')');
-  return hit.length?'15-14 근태로 오후 0: '+hit.join(', '):'15-14 근태: 더 뺄 사람 없음';
+  const ch=afSheet.rows.filter(r=>r.pool==='tz').map(r=>[r,afWithCmsAtt(r)]).filter(([a,b])=>b!==a);
+  const txt=l=>l.map(([a,b])=>a.bare+'('+b.attTxt.replace(/^CMS /,'')+')').join(', ');
+  const z=ch.filter(([,b])=>b.off),h=ch.filter(([,b])=>!b.off);
+  const out=[z.length?'15-14 근태로 오후 0: '+txt(z):'',h.length?'15-14 근태로 오후 50%: '+txt(h):''].filter(Boolean);
+  return out.length?out.join(' · '):'15-14 근태: 더 뺄 사람 없음';
 }
 async function afLoadDesk(){
   if(afDeskBusy)return;

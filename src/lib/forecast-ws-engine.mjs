@@ -130,7 +130,7 @@ async function hwBook(zip){
     while((m=re.exec(wb))){
         var at=m[1],name=hwUnesc(at.match(/name="([^"]*)"/)[1]),rid=at.match(/r:id="([^"]+)"/)[1];
         var rm=rels.match(new RegExp('<Relationship [^>]*Id="'+rid+'"[^>]*>'))[0],tgt=rm.match(/Target="([^"]+)"/)[1];
-        sheets.push({name:name,rid:rid,id:+at.match(/sheetId="(\d+)"/)[1],path:tgt.charAt(0)==='/'?tgt.slice(1):'xl/'+tgt,hidden:/state="/.test(at)});
+        sheets.push({name:name,rid:rid,id:+at.match(/sheetId="(\d+)"/)[1],path:tgt.charAt(0)==='/'?tgt.slice(1):'xl/'+tgt,hidden:/state="(hidden|veryHidden)"/.test(at)});
     }
     var sf=zip.file('xl/sharedStrings.xml');
     return {wb:wb,rels:rels,sheets:sheets,sst:hwSST(sf?await sf.async('string'):'')};
