@@ -174,7 +174,7 @@ function checklistHtml(c) {
   else rows.push(ck(!!S.talkisName && S.talkisRows.length > 0, '톡이즈', S.talkisName ? esc(S.talkisName) + ' · 분배일 행 ' + S.talkisRows.length + '개' + (OC.isOutputTalkis(S.talkisName) ? ' <span class="tag warn">결과 파일(로우 광고비)의 ' + esc(S.talkisSheet) + ' 시트</span>' : '') : '이 카드에 올려 주세요', 'raw'));
   rows.push(ck(!!eff, '온마 광고비', eff ? (eff.source === 'mm' ? '메터모스트 ' : '직접 넣은 글 ') + period(eff) : '쓸 글이 없습니다', 'settings|post'));
   rows.push(ck(S.slots.length > 0, '부킹', S.slots.length ? esc(bookingSourceText(S.bookingSource) || '저장된 슬롯 ' + S.slots.length + '개') : '슬롯이 없습니다', 'settings|booking'));
-  rows.push(ck(S.idMap.length > 0, 'ID 매핑', S.idMap.length ? S.idMap.length + '명' + (T.files.users ? ' · ' + esc(T.files.users.name) + ' 반영' : '') : 'WM_사용자 파일을 올려 주세요', 'settings|base'));
+  rows.push(ck(S.idMap.length > 0, 'ID 매핑', S.idMap.length ? S.idMap.length + '명' + (T.files.users ? ' · ' + esc(T.files.users.name) + ' 반영' : S.usersFeed && (S.usersFeed.added || S.usersFeed.removed) ? ' · ' + esc(S.usersFeed.name) + ' 저절로 반영' : '') : 'WM_사용자 파일을 올려 주세요', 'settings|base'));
   const rosterSrc = S.rosterName ? (T.files.roster && T.files.roster.name === S.rosterName ? '올린 파일' : '공용폴더') : '';
   rows.push(ck(S.rosterName ? true : 'opt', '근태', S.rosterName ? esc(S.rosterName) + ' (' + rosterSrc + ')' : '없으면 기준표 그룹으로 소속을 정합니다'));
   const hol = holidayNow() ? holidayPrevNow() : null;
@@ -192,7 +192,7 @@ function numbersHtml(c, prev) {
   const f = prev && (prev.src === 'calc' || prev.src === 'holiday') ? prev.exp.final : null; // 분배표에 붙어 있던 지난 값은 보여 주지 않는다
   const prevSum = f ? f.뇌새김 + f.제2외국어 + f.톡이즈 : null;
   return '<div class="cards">' +
-    card('뇌새김 광고비', t ? won(t.일반) : '-') + card('제2외국어(실제) 광고비', t ? won(t.제2외국어실제) : '-') + card('톡이즈 광고비', t ? won(t.톡이즈) : '-') +
+    card('뇌새김 광고비', t ? won(t.일반) : '-') + card('제2외국어(실제) 광고비', t ? won(t.제2외국어실제) : '-') + card('제2외국어(적용) 광고비', t ? won(t.제2외국어목표) : '-') + card('톡이즈 광고비', t ? won(t.톡이즈) : '-') +
     card('이전계약 합계', f ? prevSum.toFixed(2) : '-', f ? '뇌새김 ' + f.뇌새김.toFixed(2) + ' · 제2외국어 ' + f.제2외국어.toFixed(2) + ' · 톡이즈 ' + f.톡이즈.toFixed(2) : '') + '</div>';
 }
 // 합계 맞추기·휴일 근무 줄(2026-12-01 사용자 요청): ③ [세 브랜드 합계 한꺼번에 맞추기]와 같은 버튼, 휴일 근무 칸

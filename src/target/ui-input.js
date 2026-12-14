@@ -273,6 +273,20 @@ async function loadPostFeed() {
   $('#postFeedHeld').innerHTML = held ? '<div class="msg warn">' + esc(held) + '</div>' : '';
   return m;
 }
+// 감시 프로그램(cms_auto/users_feed.mjs)이 마감 때 CMS 1-3에서 받은 아웃바운드 사용자 파일 → ID 매핑에 새 사람을 저절로 붙인다(2026-12-14)
+async function loadUsersFeed() {
+  let meta, buf;
+  try { meta = await fetchFeed('users-latest.json'); buf = await fetchFeed('users-latest.xls', 'buf'); }
+  catch (e) {
+    feedMsg('#usersFeedMsg', 'warn', 'CMS 사용자 파일을 저절로 불러오지 못했습니다. ' + feedWhy() + ' 아래 칸에 WM_사용자 파일을 끌어 놓아도 됩니다.');
+    return { error: e.message };
+  }
+  const p = U.usersFeedPlan(S.idMap, M.inputs.readIdMapFromUsers(readBook(buf)), meta, feedTime);
+  if (p.apply) { S.idMap = p.list; await M.store.replaceAll('idMap', S.idMap); renderIdMapBanner(); }
+  S.usersFeed = { name: meta.cmsFileName || 'CMS 사용자 파일', added: p.added, removed: p.removed };
+  feedMsg('#usersFeedMsg', 'ok', p.note);
+  return p;
+}
 async function loadBookingFeed(force) {
   feedMsg('#bookingFeedMsg', '', '부킹 파일을 확인하는 중…');
   try {
@@ -291,6 +305,7 @@ async function loadFeeds(forceBooking) {
   const out = {};
   try { out.posts = await loadPostFeed(); } catch (e) { console.error(e); out.posts = { error: e.message }; }
   try { out.booking = await loadBookingFeed(forceBooking); } catch (e) { console.error(e); out.booking = { error: e.message }; }
+  try { out.users = await loadUsersFeed(); } catch (e) { console.error(e); out.users = { error: e.message }; feedMsg('#usersFeedMsg', 'bad', 'CMS 사용자 파일을 읽지 못했습니다: ' + e.message); }
   rerender();
   return out;
 }
@@ -298,6 +313,7 @@ UI_INIT.push(() => {
   $('#btnPostFeed').onclick = async () => { await loadPostFeed().catch(e => alert(e.message)); rerender(); };
   // [다시 불러오기]는 같은 파일이어도 다시 읽는다
   $('#btnBookingFeed').onclick = async () => { await loadBookingFeed(true).catch(e => alert(e.message)); rerender(); };
+  $('#btnUsersFeed').onclick = async () => { await loadUsersFeed().catch(e => alert(e.message)); rerender(); };
   window.UI_FEED = loadFeeds(false);
 });
 

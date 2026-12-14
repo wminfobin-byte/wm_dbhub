@@ -278,6 +278,15 @@
     }
     return { list, added, removed, kept };
   }
+  // 감시 프로그램이 마감 때 받아 둔 CMS 1-3 사용자 파일(users-latest.xls)로 ID 매핑을 저절로 보강한다(2026-12-14). 손으로 올릴 때와 같은 규칙(mergeUsersIntoIdMap).
+  function usersFeedPlan(idMap, users, meta, fmt) {
+    const r = mergeUsersIntoIdMap(idMap, users);
+    const src = 'CMS 1-3 사용자 파일' + (meta && meta.savedAt ? '(' + fmt(meta.savedAt) + ')' : '');
+    const base = { list: r.list, added: r.added, removed: r.removed };
+    if (!r.added && !r.removed) return Object.assign(base, { apply: false, note: src + ': 새로 붙일 사람이 없습니다 (ID 매핑 ' + r.list.length + '명)' });
+    const did = [r.added ? '에 ' + r.added + '명을 붙였' : '', r.removed ? (r.added ? '고 퇴사 ' : '에서 퇴사 ') + r.removed + '명을 뺐' : ''].join('');
+    return Object.assign(base, { apply: true, note: src + '로 ID 매핑' + did + '습니다 (모두 ' + r.list.length + '명)' });
+  }
   function idMapBanner(d) {
     return '기준표가 바뀌었습니다: ' + d.added + '명 추가, ' + d.changed + '명 변경' + (d.removed ? ', ' + d.removed + '명 빠짐' : '') +
       (d.reordered && !d.added && !d.changed && !d.removed ? ' (순서 바뀜)' : '');
@@ -571,7 +580,7 @@
     coeffFresh, coeffStaleText, planDateFromName, planDateWarning,
     newHireBlock, NEW_HIRE_REASON, COEFF_PAIRS, sumLine, TALKIS_CLASSES, personalDefaults, personalLine, mergeTalkisClass, coeffAds, coeffView, fitBrand,
     outputPaths, pickDayFolder, backupName, backupsToPrune, reportCenters, DIST_DIR,
-    pickPrevDay, diffIdMap, mergeUsersIntoIdMap, idMapBanner, unmatchedSummary, unmatchedConfirmText, shareProblems, validShareText, shouldOfferToday,
+    pickPrevDay, diffIdMap, mergeUsersIntoIdMap, usersFeedPlan, idMapBanner, unmatchedSummary, unmatchedConfirmText, shareProblems, validShareText, shouldOfferToday,
     RATE_KEYS, normalizeRate, shareFromPercent, pickCum, computeChain,
     parseHolidays, formatHolidays, addApiHolidays,
     SETTINGS_DEFAULTS, stripEmpty, mergeSettings, parseNum, addDays, prevYm, inCurPrevMonth, slotId,
