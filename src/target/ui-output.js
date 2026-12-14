@@ -197,6 +197,8 @@ UI_INIT.push(() => {
 });
 
 // ================= ④ 보고 =================
+// 오후 분배 화면에서 50% 명단이 바뀌면 보고를 다시 그린다(2026-12-12)
+window.addEventListener('af-half', () => { if (S.distDate) Promise.resolve().then(renderReport).catch(() => {}); });
 function onStatus(buf, name) {
   S.reportSrc = 'status'; // 방금 올린 현황표 값을 먼저 쓴다
   S.status = null; S.statusError = ''; S.statusWb = null; S.statusName = name;
@@ -361,16 +363,18 @@ async function renderReport() {
     $('#distBox').innerHTML = '<p class="help">분배 현황 보고는 분배표나 현황표의 사람별 배분이 있어야 만듭니다.</p>'; $('#groupBox').innerHTML = '';
   } else {
     M.reports.setGroups(S.saved.reportGroups); // ⑤ 설정 추가 보고 그룹
+    // 오후 분배 50%(CMS 오전 반차·톡이즈 신입)는 정상 평균에서 뺀다. 명단은 오늘 기준이라 오늘 분배일 보고에만(QA M-1)
+    M.reports.setHalf(S.distDate === todayStr() && typeof window.afHalfNames === 'function' ? window.afHalfNames() : []);
     const ro = { persons, names: S.saved.reportNames || [], distDate: S.distDate, slotLabel, slotLabels: slotLabelsByBrand() };
     const issues = M.reports.reportIssues(ro);
     S.distIssues = issues.length ? '<div class="msg bad">' + issues.map(esc).join('<br>') + '</div>' : '';
     S.distView = distView(ro);
     $('#distBox').innerHTML = distHtml(S.distView, 'out', S.distIssues);
-    const gs = M.reports.groupSummary(persons);
+    const gs = M.reports.groupSummary(persons, S.distDate);
     const sum = a => (a || []).reduce((s, x) => s + x, 0);
     $('#groupBox').innerHTML = '<h4>그룹별 대표 배분</h4>' + table(['그룹', '브랜드', { t: '대표 오전', cls: 'n' }, { t: '대표 오후', cls: 'n' }, { t: '대표와 다른 사람', cls: 'n' }],
       gs.map(g => '<tr class="' + (g.outliers ? 'check' : '') + '"><td>' + esc(g.label) + '</td><td>' + esc(g.brand) + '</td><td class="n">' + sum(g.rep) + '</td><td class="n">' + sum(g.repPm) + '</td><td class="n">' + (g.outliers ? g.outliers + '명' : '-') + '</td></tr>')) +
-      '<p class="help">대표와 다른 사람은 반차 등으로 배분이 다른 상담원입니다. 보고에는 대표값을 쓰고, 뇌새김 영어·톡이즈 오후 줄만 오후 DB를 받은 사람들의 평균(반올림)을 씁니다.</p>';
+      '<p class="help">대표와 다른 사람은 반차·패널티 등으로 배분이 다른 상담원입니다. 12/12부터 보고의 그룹 수량은 정상 분배자(G열 출근, H열에 50%·지각·결근 같은 패널티·차감 표시 없음, 오후 분배에서 50%를 받은 CMS 오전 반차·톡이즈 신입도 뺌) 평균(반올림)을 씁니다. 정상 분배자가 없는 그룹은 예전처럼 대표값을 씁니다.</p>';
   }
   saveDay({ slotLabel }).catch(console.error);
 }

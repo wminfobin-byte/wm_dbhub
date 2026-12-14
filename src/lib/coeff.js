@@ -8,9 +8,12 @@
   const SHEET = '기준표';
   // 사람 행(11/27은 4~92)과 이전계약 합계 행(11/27은 104)은 layout이 이름·데이터로 찾는다.
   // 브랜드별 센터와 열. 센터 이름은 사람 행 A열이다.
+  // 기본 여섯 센터 + 사람 행 A열의 새 센터(2026-12-14 평촌 등, 브랜드는 그 센터 사람들 그룹으로 — reports.centerBrands)
   const BRAND_CENTERS = { 뇌새김: ['대전', '유성'], 제2외국어: ['당산', '강동'], 톡이즈: ['송내', '인천'] };
   const BRAND_COLS = { 뇌새김: ['CB', 'BZ'], 제2외국어: ['CJ', 'CM'], 톡이즈: ['CP', 'CS'] };
-  const CENTERS = ['대전', '유성', '당산', '강동', '송내', '인천'];
+  // 상담원 행(C열 「(R_…)」, 이름이 없는 합성 행 포함)만으로 센터 → 브랜드
+  // 이름이 없는 합성 행은 A열 그대로, 이름이 있으면 A열이 C열 접두와 같은 행만(QA I-1)
+  const brandsOf = persons => reports.centerBrands((persons || []).filter(p => !p.name || reports.prefixCenter(p.name) === p.center));
   const DEFAULTS = {
     뇌새김: { A: 1.35, B: 1, C: 0.65, D: 0.4, H: 0.4 },
     제2외국어: { 제2외국어1: 1.3, 제2외국어2: 1.05, 제2외국어3: 0.7, 제2외국어4: 0.35 },
@@ -86,6 +89,7 @@
         row: r, id, att,
         group: txt(ws['I' + r] && ws['I' + r].v),
         center: txt(ws['A' + r] && ws['A' + r].v),
+        name: txt(ws['C' + r] && ws['C' + r].v),
         team: txt(ws['B' + r] && ws['B' + r].v),
         ad: { CE: pn('CE', r), CF: pn('CF', r), CH: pn('CH', r), CN: pn('CN', r) },
         share: { BZ: pn('BZ', r), CM: pn('CM', r), CS: pn('CS', r) },
@@ -118,6 +122,11 @@
     }
     const prevTotals = { BY104: n('BY104'), CK104: n('CK104'), CT104: n('CT104') };
     // blankAtt: 근태가 빈칸인데 비율·비중이 있는 사람('ID(칸 값, …)'). 화면에서 사용자에게 판단을 묻는다.
+    // 새 센터(2026-12-14 평촌 등): 사람은 있는데 센터 표에 행이 없으면 목표를 엑셀에 쓸 곳이 없다(보고에는 들어감, QA M-2)
+    warnings.push(...reports.unknownCenterWarnings(persons, brandsOf(persons)));
+    for (const c of Object.keys(brandsOf(persons))) {
+      if (!reports.BASE_BRAND[c] && !L.centerRow[c]) warnings.push('기준표 센터 표(I열)에 ' + c + ' 행이 없어 ' + c + ' 목표를 엑셀 센터 표에 쓰지 못합니다(보고에는 들어갑니다). 센터 표에 ' + c + ' 행을 넣어 주세요.');
+    }
     return { persons, prevTotals, warnings, offset: L.offset, cols, zeroed, blankAtt };
   }
 
@@ -160,7 +169,7 @@
   function roundCenters(centers, requested) {
     const rc = reports.roundCenters(centers, requested);
     const out = {};
-    for (const n of Object.keys(rc)) out[n] = { day: rc[n].day, prev: rc[n].prev, total: rc[n].tot };
+    for (const n of Object.keys(rc)) out[n] = Object.assign({ day: rc[n].day, prev: rc[n].prev, total: rc[n].tot }, rc[n].brand ? { brand: rc[n].brand } : {});
     Object.defineProperty(out, 'warning', { value: rc.warning || '', enumerable: false });
     return out;
   }
@@ -228,8 +237,9 @@
       return row;
     });
 
-    // 이전계약: 합계 / (여섯 센터의 비중 합) x 사람 비중
-    const shareSum = col => persons.reduce((s, p) => s + (CENTERS.includes(p.center) ? p.share[col] : 0), 0);
+    // 이전계약: 합계 / (센터 사람들의 비중 합) x 사람 비중. 센터 = 기본 여섯 + 새 센터
+    const brands = brandsOf(persons);
+    const shareSum = col => persons.reduce((s, p) => s + (brands[p.center] ? p.share[col] : 0), 0);
     const den = { 뇌새김: shareSum('BZ'), 제2외국어: shareSum('CM'), 톡이즈: shareSum('CS') };
     const prevOf = (brand, share) => (den[brand] ? prev[brand] / den[brand] * share : 0);
     persons.forEach((p, i) => {
@@ -242,13 +252,11 @@
     for (const r of rows) for (const c of Object.keys(sums)) sums[c] += r[c];
 
     const centers = {};
-    for (const [brand, names] of Object.entries(BRAND_CENTERS)) {
+    for (const [n, brand] of Object.entries(brands)) {
       const [col, shareCol] = BRAND_COLS[brand];
-      for (const n of names) {
-        let day = 0, sh = 0;
-        persons.forEach((p, i) => { if (p.center === n) { day += rows[i][col]; sh += p.share[shareCol]; } });
-        centers[n] = { day, prev: prevOf(brand, sh) };
-      }
+      let day = 0, sh = 0;
+      persons.forEach((p, i) => { if (p.center === n) { day += rows[i][col]; sh += p.share[shareCol]; } });
+      centers[n] = Object.assign({ day, prev: prevOf(brand, sh) }, reports.BASE_BRAND[n] ? {} : { brand });   // brand는 새 센터만
     }
     return { persons: rows, sums, centers, warnings };
   }
@@ -256,10 +264,12 @@
   // 휴일 근무 이전계약(2026-12-01 사용자 규칙): 브랜드마다 그날 출근자 수 ÷ 2. 출근자 = 근태가 출근·지각·오전·오후·조퇴인 사람(센터로 브랜드를 정함).
   // 반환 {final: {브랜드: 값}, counts: {브랜드: 명}, total: 세 브랜드 합(반올림 전)}
   function holidayPrev(persons) {
+    const brands = brandsOf(persons);
     const counts = { 뇌새김: 0, 제2외국어: 0, 톡이즈: 0 };
     for (const p of persons || []) {
       if (!WORKING.test(p.att || '')) continue;
-      for (const b of Object.keys(BRAND_CENTERS)) if (BRAND_CENTERS[b].includes(p.center)) counts[b]++;
+      const b = brands[p.center];
+      if (b) counts[b]++;
     }
     const final = {};
     for (const b of Object.keys(counts)) final[b] = counts[b] / 2;

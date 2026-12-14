@@ -24,6 +24,7 @@
   // 11/27 센터 표 머리글(97행): 이전계약 합계 열(BY·CK·CT, 104행 손입력)과 브랜드 라벨(CF·CO·CX, 센터 일계약 손입력 열)
   const CENTER_HEAD = { BY: '이전계약', CF: '뇌새김 영어', CK: '이전계약', CO: '제2외국어', CT: '이전계약', CX: '톡이즈' };
   const CENTERS = Object.values(CENTER_ROWS);
+  // 새 센터(2026-12-14 평촌 등)는 논리 행이 없다. 상담원 행(C열 「(R_…)」) A열에 나온 센터 이름을 센터 표에서도 찾고, 없어도 빠진 센터로 치지 않는다
 
   function colIndex(letters) {
     let n = 0;
@@ -67,18 +68,29 @@
     //    (사람 행과 센터 표 사이에 이름·그룹이 있는 행이 있으면 아래 빈 행 확인에서 멈춘다).
     //    종합은 마지막 센터 바로 아래(2행 안). 더 아래(팀·그룹 표, 11/27은 133행 당산 등)에 같은 이름이 또 있어
     //    표 밖에서 찾으면 엉뚱한 행을 읽는다. 표 안에 없으면 그 센터는 없는 것으로 본다(쓸 때 오류).
+    const extraCenters = [];
+    for (let r = firstRow; r <= lastRow; r++) {
+      const a = txt(cell(r, 0));
+      const m = txt(cell(r, COL_C)).match(/^\(R_([^)]*)\)/);   // A열이 C열 접두 (R_X)의 X와 같을 때만(QA I-1)
+      if (a && m && m[1].trim() === a && !CENTERS.includes(a) && !extraCenters.includes(a)) extraCenters.push(a);
+    }
+    const ALL = CENTERS.concat(extraCenters);
     const centerRow = {};
     let totalRow = 0, centerTop = 0;
     for (let r = lastRow + 1; r <= rows.length; r++) {
       if (CENTERS.includes(txt(cell(r, COL_I)))) { centerTop = r; break; }
     }
     if (centerTop) {
-      for (let r = centerTop; r <= Math.min(rows.length, centerTop + CENTERS.length); r++) {
+      for (let r = centerTop; r <= Math.min(rows.length, centerTop + ALL.length); r++) {
         const v = txt(cell(r, COL_I));
-        if (CENTERS.includes(v) && !centerRow[v]) centerRow[v] = r;
+        if (ALL.includes(v) && !centerRow[v]) centerRow[v] = r;
       }
-      const bottom = Math.max(...Object.values(centerRow));
-      for (let r = bottom + 1; r <= Math.min(rows.length, bottom + 2); r++) if (txt(cell(r, COL_I)) === TOTAL_LABEL) { totalRow = r; break; }
+      // 종합은 꼭 있는 여섯 센터 맨 아래 기준으로 찾는다. 평촌을 종합 아래에 넣었으면 평촌으로 보지 않는다(QA M-3, 2026-12-14)
+      const req = Object.entries(centerRow).filter(([n]) => CENTERS.includes(n)).map(([, r]) => r);
+      const bottom = Math.max(...(req.length ? req : Object.values(centerRow)));
+      // 새 센터 행이 유성과 종합 사이에 들어갈 수 있어 새 센터 수만큼 더 내려가 본다(QA M-1: 중간 글자에서 멈추지 않음)
+      for (let r = bottom + 1; r <= Math.min(rows.length, bottom + 2 + extraCenters.length); r++) if (txt(cell(r, COL_I)) === TOTAL_LABEL) { totalRow = r; break; }
+      for (const n of extraCenters) if (centerRow[n] && totalRow && centerRow[n] > totalRow) delete centerRow[n];   // 종합 아래는 센터 표 밖
     }
     const missingCenters = CENTERS.filter(n => !centerRow[n]);
     const blockTop = centerTop || rows.length + 1;
@@ -127,7 +139,7 @@
       if (!centerTop) row(98); // 센터 표가 없다는 오류
       expect(centerTop - 1, CENTER_HEAD, '센터 표 머리글');
     };
-    return { offset, idCol: at, headerRow, firstRow, lastRow, centerRow, centerTop, missingCenters, totalRow, idx, col, row, ref, text, requireHeaders, requireCenterHeader };
+    return { offset, idCol: at, headerRow, firstRow, lastRow, centerRow, centerTop, missingCenters, extraCenters, totalRow, idx, col, row, ref, text, requireHeaders, requireCenterHeader };
   }
 
   function sheetRowsOf(ws) {

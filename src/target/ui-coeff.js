@@ -147,8 +147,10 @@ function renderCoeffResults() {
   }
   // 센터 목표
   if (v.centers) {
-    const order = ['대전', '유성', '당산', '강동', '송내', '인천'];
-    const brandOf = n => (['대전', '유성'].includes(n) ? '뇌새김' : ['당산', '강동'].includes(n) ? '제2외국어' : '톡이즈');
+    // 센터는 계산 결과에 있는 것 모두(새 센터 포함, 2026-12-14). 순서는 브랜드별로 뇌새김 → 제2외국어 → 톡이즈
+    const BR = ['뇌새김', '제2외국어', '톡이즈'];
+    const brandOf = n => v.centers[n].brand || M.reports.BASE_BRAND[n] || '';
+    const order = M.reports.orderCenters(Object.keys(v.centers).filter(n => v.res.centers[n]), brandOf).sort((a, b) => BR.indexOf(brandOf(a)) - BR.indexOf(brandOf(b)));
     const f2 = x => (Number.isFinite(x) ? x.toFixed(2) : '-');
     const rows = order.map(n => '<tr><td>' + esc(brandOf(n)) + '</td><td>' + esc(n) + '</td><td class="n">' + f2(v.res.centers[n].day) + '</td><td class="n"><strong>' + v.centers[n].day + '</strong></td>' +
       '<td class="n">' + f2(v.res.centers[n].prev) + '</td><td class="n"><strong>' + v.centers[n].prev + '</strong></td><td class="n"><strong>' + v.centers[n].total + '</strong></td></tr>');

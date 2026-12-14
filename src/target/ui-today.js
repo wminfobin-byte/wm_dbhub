@@ -430,7 +430,8 @@ const shareMessage = text => String(text || '').split('\n').map(l => l.replace(/
 // 현황판 목표 문구('센터\t숫자' 줄) → {센터: 숫자}
 function shareBoard(text) {
   const out = {};
-  for (const l of String(text || '').split('\n')) { const m = /^\s*(대전|유성|당산|강동|송내|인천)\s+(\d+)\s*$/.exec(l); if (m) out[m[1]] = +m[2]; }
+  // 「센터<탭>숫자」 줄 모두(새 센터 포함, 2026-12-14). 합계 줄은 뺀다
+  for (const l of String(text || '').split('\n')) { const m = /^\s*([가-힣]{1,10})\s+(\d+)\s*$/.exec(l); if (m && m[1] !== '합계') out[m[1]] = +m[2]; }
   return out;
 }
 // 보내는 사람: 허브는 로그인한 계정 이름(작업 기록에도 남아 칸이 필요 없음, 2026-12-12 사용자). 로그인이 없는 옛 도구만 이름 칸

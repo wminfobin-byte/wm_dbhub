@@ -77,7 +77,7 @@ window.AF_BOOT=()=>{
 // ═══════════════════════════════════════════
 const AF_MIN_SCORE=2, AF_W_YEST=1, AF_W_TODAY=2;
 // 사업부별 대상 센터 — 이 센터만 다시 나누고 나머지(강동·당산 등)는 써놓은 값 그대로
-const AF_POOLS={eng:{label:'영어',centers:['대전','유성']},tz:{label:'톡이즈',centers:['송내','인천']}};
+const AF_POOLS={eng:{label:'영어',centers:['대전','유성']},tz:{label:'톡이즈',centers:['송내','인천','평촌']}};   // 평촌: 2026-12-14 신설
 const afEl=id=>document.getElementById(id);
 const afEsc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 let afCrdY=null, afCrdT=null, afHol=null;   // 톡이즈: 1-2 신용정보 보류(어제·오늘), 휴일 근무자
@@ -94,6 +94,13 @@ const afFmtD=d=>{if(!d)return '-';const w='일월화수목금토'[new Date(d+'T0
 const afIsOff=d=>typeof isHoliday==='function'&&isHoliday(new Date(d+'T00:00:00'));
 function afTodayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function afPoolOf(center){for(const k in AF_POOLS)if(AF_POOLS[k].centers.includes(center))return k;return null;}
+// 목록에 없는 새 센터(2026-12-14 사용자 「새 센터도 자동으로」): 그 센터 사람들 그룹(톡이즈 → 톡이즈, A~D → 영어) 중 많은 쪽으로
+function afAssignPools(rows){
+  const cnt={};
+  rows.forEach(r=>{if(r.pool)return;const b=/톡이즈/.test(r.grp)?'tz':/^[A-DWN]$/i.test(r.grp)?'eng':'';if(b)(cnt[r.center]=cnt[r.center]||{})[b]=(cnt[r.center][b]||0)+1;});
+  rows.forEach(r=>{if(r.pool)return;const m=cnt[r.center];if(m)r.pool=Object.entries(m).sort((a,b)=>b[1]-a[1])[0][0];});
+}
+const afPoolCenters=pk=>[...new Set(AF_POOLS[pk].centers.concat(afSheet?afSheet.rows.filter(r=>r.pool===pk).map(r=>r.center):[]))];
 // 열 이름 → 다시 나눌 사업부. 「오후」 = 영어·톡이즈 둘 다, 「(영)」 = 영어, 「(톡)」 = 톡이즈, 그 외(14(일) 등) = 손대지 않음
 function afColPools(label){
   const s=String(label||'').replace(/\s+/g,'');
@@ -308,6 +315,7 @@ function afParseSheet(wb,fileName,buf){
       let am=0;if(ocAll>gc)for(let c=gc+1;c<ocAll;c++){const v=r[c];if(typeof v==='number')am+=v;}   // 오전까지 받은 DB (2시 분배 전)
       rows.push({r:i+rg.s.r+1,raw:raw.trim(),bare:afBare(raw),center,pool,grp,vals,cv,am,att,off,attTxt,f:attTxt.startsWith('오전')?0.5:1});   // f: 오전 반차는 오후 분배 50%(영어·톡이즈, 2026-12-09 사용자 규칙)
     });
+    afAssignPools(rows);
     // 시트 XML 경로 (내려받을 때 그 칸만 고쳐 쓴다)
     return {fileName,buf,sheetName:sn,headRow:best+rg.s.r+1,grpLetter:XLSX.utils.encode_col(gc+rg.s.c),cols,cats,rows};
   }
@@ -1068,6 +1076,18 @@ function afAllocRoles(pk,cols,all,ex,out){
     parts:{W:W.length,wTot,wWant,wCap,isMon,H:H.length,hTot,hLack,low5:afInflow.low5,N0:N0.length,bTot,b,N2:N2.length,nTot,left,miss:0}};
 }
 // 사업부마다: ① 대상 열 수량을 모두 합쳐 사람별 총 개수를 점수 비례로 ② 열별로는 남은 몫에 비례해 채운다
+// 오후 분배에서 50%를 받는 사람 이름(CMS·G열 오전 반차, 톡이즈 신입) — 분배 현황 보고가 정상 평균에서 뺀다(2026-12-12 사용자)
+function afHalfNames(){
+  if(!afSheet||(!afYest&&!afToday))return [];
+  try{
+    const a=afAllocate(),s=new Set();
+    for(const pk in a.pools)(a.pools[pk].elig||[]).forEach(p=>{if(p.f<1||p.half)s.add(p.raw||p.bare);});   // 센터 붙은 이름(QA M-2)
+    return [...s].sort();
+  }catch(e){return [];}   // 계산이 실패해도 보고·화면 그리기는 막지 않는다(QA M-3)
+}
+window.afHalfNames=afHalfNames;
+let afHalfKey='';
+function afHalfNotify(){const k=afHalfNames().join('|');if(k===afHalfKey)return;afHalfKey=k;if(typeof window.dispatchEvent==='function')window.dispatchEvent(new Event('af-half'));}
 function afAllocate(){
   if(!afSheet)return null;
   const ex=new Set(afExcludes());
@@ -1146,6 +1166,7 @@ function afRenderSrc(){
   const warn=afEl('afWarn');warn.innerHTML=w.map(x=>`<div>⚠ ${x}</div>`).join('');warn.classList.toggle('hidden',!w.length);
 }
 function afRenderResult(){
+  afHalfNotify();   // 50% 명단이 바뀌면 분배 현황 보고를 다시 그리게 알린다
   const el=afEl('afResult');if(!el)return;
   const btns=['afSheetBtn','afExcelBtn','afCopyBtn'];
   const dis=v=>btns.forEach(id=>{const b=afEl(id);if(b)b.disabled=v;});
@@ -1156,7 +1177,7 @@ function afRenderResult(){
   for(const pk in a.pools){
     const P=a.pools[pk];
     const multi=P.cols.length>1;
-    h+=`<div class="tg-h3" style="margin-top:6px">${AF_POOLS[pk].label} <span class="tg-src">(${AF_POOLS[pk].centers.join('·')})</span><label class="af-tot" style="margin-left:14px"><span class="tg-src">대상 그룹(${afSheet.grpLetter}열)</span><input class="pv-input tg-in" style="width:70px" value="${afEsc(afGroups()[pk])}" placeholder="전체" onchange="afSetGroups('${pk}',this.value)"></label></div>`;
+    h+=`<div class="tg-h3" style="margin-top:6px">${AF_POOLS[pk].label} <span class="tg-src">(${afPoolCenters(pk).join('·')})</span><label class="af-tot" style="margin-left:14px"><span class="tg-src">대상 그룹(${afSheet.grpLetter}열)</span><input class="pv-input tg-in" style="width:70px" value="${afEsc(afGroups()[pk])}" placeholder="전체" onchange="afSetGroups('${pk}',this.value)"></label></div>`;
     h+=`<div class="af-tots">${P.cols.map((c,i)=>{const k=c.c+'|'+pk;const ov=k in afTotOv;return `<label class="af-tot"><span>${c.letter} ${afEsc(c.label)}</span><input class="pv-input tg-in" type="number" min="0" style="width:80px;text-align:right${ov?';border-color:#4361ee':''}" value="${P.colTot[i]}" onchange="afSetTot('${k}',this.value)"> 건${!ov&&i===P.infCol?' <span class="tg-src">← 실제 유입 DB</span>':''}${ov?` <button class="pv-btn tg-x" title="현황표 합계로" onclick="afSetTot('${k}','')">↺</button>`:''}</label>`;}).join('')}</div>`;
     if(pk==='tz'){
       const hs=afHol?Object.keys(afHol.names):[];

@@ -4,14 +4,56 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const layout = typeof require === 'function' ? require('./layout.js') : WMT.layout;
   const SHEET = '기준표';
+  // 기본 여섯 센터(꼭 있어야 함). 새 센터(2026-12-14 평촌 등)는 현황표 사람 행에서 저절로 찾는다(centerBrands, 사용자 12-14 「새 센터도 자동으로」)
   const CENTER_ORDER = ['당산', '강동', '송내', '인천', '대전', '유성'];
-  const BRAND_CENTERS = [
-    ['뇌새김', '뇌새김', ['대전', '유성']],
-    ['제2외국어', '뇌새김 제2외국어', ['당산', '강동']],
-    ['톡이즈', '톡이즈', ['송내', '인천']],
-  ];
-  const TIE_ORDER = ['대전', '유성', '당산', '강동', '송내', '인천']; // 소수부가 같을 때 조정 순서
+  const BASE_BRAND = { 대전: '뇌새김', 유성: '뇌새김', 당산: '제2외국어', 강동: '제2외국어', 송내: '톡이즈', 인천: '톡이즈' };
+  const BRAND_LABELS = [['뇌새김', '뇌새김'], ['제2외국어', '뇌새김 제2외국어'], ['톡이즈', '톡이즈']];
+  const TIE_ORDER = ['대전', '유성', '당산', '강동', '송내', '인천']; // 소수부가 같을 때 조정 순서(새 센터는 뒤에)
   const BRANDS = ['뇌새김', '제2외국어', '톡이즈'];
+  // 그룹(I열) 글자 → 브랜드. ⑤ 추가 보고 그룹·기본 그룹표를 먼저 보고, 없으면 글자 모양으로
+  function groupBrand(g) {
+    g = String(g == null ? '' : g).trim();
+    const hit = activeGroups().find(x => x.key === g);
+    if (hit) return hit.brand;
+    if (/톡이즈/.test(g)) return '톡이즈';
+    if (/^제2외국어/.test(g)) return '제2외국어';
+    if (/^[A-DHWN]$/i.test(g)) return '뇌새김';   // W·N = 영어 오후 역할 그룹(QA M-1)
+    return '';
+  }
+  // 센터 → 브랜드. 기본 여섯 센터는 고정, 그 밖의 센터는 사람({center, group}) 그룹 브랜드 중 가장 많은 것
+  function centerBrands(people) {
+    const cnt = {};
+    for (const p of people || []) {
+      const c = String(p.center == null ? '' : p.center).trim();
+      if (!c || BASE_BRAND[c]) continue;
+      const b = groupBrand(p.group);
+      if (b) (cnt[c] = cnt[c] || {})[b] = (cnt[c][b] || 0) + 1;
+    }
+    const out = Object.assign({}, BASE_BRAND);
+    for (const [c, m] of Object.entries(cnt)) out[c] = Object.entries(m).sort((a, b) => b[1] - a[1])[0][0];
+    return out;
+  }
+  // 보고 순서: 기본 순서에 새 센터를 같은 브랜드 마지막 센터 바로 뒤에(평촌 → 인천 다음, CMS 5-4 화면과 같음)
+  function orderCenters(names, brandOf) {
+    const order = CENTER_ORDER.filter(n => names.includes(n));
+    for (const n of names.filter(n => !CENTER_ORDER.includes(n)).sort((a, b) => a.localeCompare(b, 'ko'))) {
+      let at = -1;
+      order.forEach((m, i) => { if (brandOf(m) === brandOf(n)) at = i; });
+      order.splice(at < 0 ? order.length : at + 1, 0, n);
+    }
+    return order;
+  }
+  // C열 이름 접두 「(R_X)」의 X
+  const prefixCenter = s => { const m = String(s == null ? '' : s).match(/^\s*\(R_([^)]*)\)/); return m ? m[1].trim() : ''; };
+  // 새 센터는 A열이 C열 접두와 같은 상담원 행에서만 찾는다(본사·송내센터 같은 글자로 가짜 센터가 생기지 않게, QA I-1)
+  const sameCenter = p => { const x = prefixCenter(p.name); return !!x && x === String(p.center == null ? '' : p.center).trim(); };
+  function realCenters(people) { return centerBrands((people || []).filter(sameCenter)); }
+  // 브랜드를 못 정한 새 센터(그룹 글자를 모름) 경고 문구
+  function unknownCenterWarnings(people, brands) {
+    const miss = [...new Set((people || []).filter(p => sameCenter(p) && !BASE_BRAND[p.center] && !brands[p.center]).map(p => p.center))];
+    return miss.map(n => '새 센터 ' + n + '의 브랜드를 그룹(I열)으로 정하지 못해 목표 보고에서 뺐습니다. 그룹 글자를 확인해 주세요.');
+  }
+  const brandOfCenter = (centers, n) => (centers && centers[n] && centers[n].brand) || BASE_BRAND[n] || '';
   // 11/27 기준 열. 상담원 ID는 머리글로 실제 열을 찾는다(layout).
   // 오전·오후 블록은 날마다 분류명 행으로 찾는다(parsePersons). BW offset은 두 블록 너비 변화의 합이라 경계를 알려 주지 못한다.
   const COL_G = 6, COL_I = 8, COL_AM = 9, COL_BW = 74;
@@ -226,7 +268,7 @@
         if (num(row[amBlank]) === sum(am.slice(0, amN - 1))) am[amN - 1] = 0;
         else strayAm.add(amBlank);
       }
-      persons.push({ group, att: txt(row[COL_G]), id: txt(row[colId]), am, pm });
+      persons.push({ group, att: txt(row[COL_G]), note: txt(row[COL_G + 1]), name: txt(row[2]), center: txt(row[0]), id: txt(row[colId]), am, pm });   // name = C열(오후 50% 명단과 맞춰 봄)   // note = H열 특이사항(50%·-1 지각 등)
     }
     if (strayAm.size) warnings.push('분류명이 없는 ' + [...strayAm].map(colLetter).join(', ') + '열(오전 블록 끝 빈 칸)에 분배 값이 있어 오전 그룹 합계에만 들어갔습니다(항목 줄에는 없음).');
     if (stray.size) warnings.push('분류명이 없는 ' + [...stray].sort((a, b) => a - b).map(colLetter).join(', ') + '열에 분배 값이 있어 오후 예상·보고에서 빠졌습니다.');
@@ -295,15 +337,17 @@
     const L = layout.fromRows(rows);
     const pairCols = findPairCols(rows, L);
 
-    const centers = {}, missing = [];
-    for (const [brand, , names] of BRAND_CENTERS) {
-      for (const name of names) {
-        const found = L.centerRow[name] ? rows[L.centerRow[name] - 1] : null; // 사람 행 아래 I열 센터 이름
-        if (found) centers[name] = { day: num(found[pairCols[brand]]), prev: num(found[pairCols[brand] + 1]) };
-        else missing.push(name);
-      }
-    }
     const { persons, colNames, warnings } = parsePersons(rows);
+    // 센터 = 기본 여섯 + 상담원 행(C열 「(R_…)」) A열에 나온 새 센터. 브랜드는 그 센터 사람들 그룹으로
+    const brands = realCenters(persons);
+    warnings.push(...unknownCenterWarnings(persons, brands));
+    const centers = {}, missing = [];
+    for (const [name, brand] of Object.entries(brands)) {
+      const found = L.centerRow[name] ? rows[L.centerRow[name] - 1] : null; // 사람 행 아래 I열 센터 이름
+      if (found) centers[name] = Object.assign({ day: num(found[pairCols[brand]]), prev: num(found[pairCols[brand] + 1]) }, BASE_BRAND[name] ? {} : { brand });   // brand는 새 센터만
+      else if (BASE_BRAND[name]) missing.push(name);
+      else warnings.push('현황표 센터 표(I열)에 ' + name + ' 행이 없어 목표 보고에서 ' + name + '을 뺐습니다. 센터 표에 ' + name + ' 행을 넣어 주세요.');
+    }
     return { centers, missing, persons, colNames, warnings };
   }
 
@@ -327,27 +371,31 @@
   function roundCenters(centers, requested) {
     const miss = CENTER_ORDER.filter(n => !centers || !centers[n]);
     if (miss.length) throw new Error('현황표에서 센터를 찾지 못함: ' + miss.join(', '));
+    // 새 센터는 브랜드를 아는 것만(값에 brand가 붙어 온다). 순서는 같은 브랜드 뒤, 조정 순서는 맨 뒤
+    const bOf = n => brandOfCenter(centers, n);
+    const ORDER = orderCenters(Object.keys(centers).filter(n => bOf(n)), bOf);
+    const TIES = TIE_ORDER.concat(ORDER.filter(n => !TIE_ORDER.includes(n)));
     const out = {};
-    for (const name of CENTER_ORDER) {
+    for (const name of ORDER) {
       const c = centers[name];
       const day = Math.round(num(c.day)), prev = Math.round(num(c.prev));
-      out[name] = { day, prev, tot: day + prev };
+      out[name] = Object.assign({ day, prev, tot: day + prev }, BASE_BRAND[name] ? {} : { brand: bOf(name) });
     }
     let warning = '';
     const rawTot = {};
-    for (const n of CENTER_ORDER) rawTot[n] = Math.round(num(centers[n].day) + num(centers[n].prev));
+    for (const n of ORDER) rawTot[n] = Math.round(num(centers[n].day) + num(centers[n].prev));
     if (requested != null && isFinite(requested)) {
       const raw = {};
-      for (const n of CENTER_ORDER) raw[n] = num(centers[n].prev);
+      for (const n of ORDER) raw[n] = num(centers[n].prev);
       const frac = n => raw[n] - Math.floor(raw[n]);
       const done = new Set();
-      const total = () => sum(CENTER_ORDER.map(n => out[n].prev));
-      for (let guard = 0; guard < CENTER_ORDER.length; guard++) {
+      const total = () => sum(ORDER.map(n => out[n].prev));
+      for (let guard = 0; guard < ORDER.length; guard++) {
         const diff = total() - requested;
         if (diff === 0) break;
         const over = diff > 0;
         // 넘치면 올림된 센터만, 모자라면 내림된 센터만(정수였던 센터는 후보가 아니다)
-        const cand = TIE_ORDER.filter(n => !done.has(n) && (over ? out[n].prev > raw[n] : out[n].prev < raw[n]));
+        const cand = TIES.filter(n => !done.has(n) && (over ? out[n].prev > raw[n] : out[n].prev < raw[n]));
         if (!cand.length) break;
         // 안정 정렬: 같은 소수부는 센터 고정 순서 유지
         cand.sort((a, b) => (over ? frac(a) - frac(b) : frac(b) - frac(a)));
@@ -362,7 +410,7 @@
       for (const n of done) bumps[n] = 1;
       for (let guard = 0; guard < 1000 && total() !== requested; guard++) {
         const over = total() > requested;
-        const cand = TIE_ORDER.filter(n => !over || out[n].prev > 0);
+        const cand = TIES.filter(n => !over || out[n].prev > 0);
         if (!cand.length) break;
         const b = n => bumps[n] || 0;
         cand.sort((x, y) => b(x) - b(y) || (over ? out[y].prev - out[x].prev : frac(y) - frac(x)));
@@ -373,7 +421,7 @@
       if (got !== requested) warning = '이전계약 센터 합이 ' + got + '건이라 요청 ' + requested + '건에 맞추지 못했습니다.';
     }
     // 실계약(일계약+이전계약)은 센터마다 합을 먼저 반올림하고, 일계약 = 실계약 − 이전계약으로 맞춘다(2026-12-01 사용자 규칙)
-    for (const n of CENTER_ORDER) {
+    for (const n of ORDER) {
       const day = Math.max(0, rawTot[n] - out[n].prev);
       out[n].day = day; out[n].tot = day + out[n].prev;
     }
@@ -397,7 +445,8 @@
     L.push('톡이즈 : ' + comma(man.톡이즈) + '만원');
     L.push('');
     let allDay = 0, allPrev = 0;
-    for (const [, label, names] of BRAND_CENTERS) {
+    for (const [brand, label] of BRAND_LABELS) {
+      const names = Object.keys(rc).filter(n => brandOfCenter(rc, n) === brand);   // rc는 보고 순서
       const day = sum(names.map(n => rc[n].day)), prev = sum(names.map(n => rc[n].prev));
       allDay += day; allPrev += prev;
       L.push('* ' + label + ' 목표 : ' + (day + prev) + '건(일계약 ' + day + '건, 이전계약 ' + prev + '건)');
@@ -412,7 +461,7 @@
     const rc = roundCenters(centers, requested);
     const L = ['[현황판 목표]'];
     let total = 0;
-    for (const n of CENTER_ORDER) { L.push(n + '\t' + rc[n].tot); total += rc[n].tot; }
+    for (const n of Object.keys(rc)) { L.push(n + '\t' + rc[n].tot); total += rc[n].tot; }
     L.push('합계\t' + total);
     return L.join('\n');
   }
@@ -518,18 +567,42 @@
     return best ? best.v : null;
   }
 
+  // 2026-12-12 사용자: 분배일 12/12부터 그룹 수량은 「정상적으로 분배받은 사람」 평균(칸마다 반올림).
+  //   정상 = G열 출근 + H열에 패널티·차감 표시(50%·-1 지각·결근·반차·차감) 없음 + 받은 수량 있음. 그런 사람이 없으면 예전 방식
+  const NORMAL_AVG_FROM = '2026-12-12';
+  // '-1 지각'처럼 앞이 줄 처음·공백·] 인 -숫자만 차감으로 본다('12-15 입사' 같은 날짜는 정상, QA M-1)
+  const PENALTY_NOTE = /\d\s*%|(^|[\s\]])-\s*\d|지각|결근|반차|차감|패널티|절반|(^|\D)1\s*\/\s*2(?!\d)|(^|\D)0\.5(?!\d)|\d\s*프로/;
+  // H열에 표시가 없어도 오후 분배에서 50%만 받은 사람(CMS 오전 반차·톡이즈 신입)은 뺀다 — 명단은 오후 분배 화면이 setHalf로 넘김(2026-12-12 사용자)
+  // 센터까지 붙은 이름에서 띄어쓰기만 빼고 맞춘다(다른 센터의 같은 이름과 섞이지 않게, QA M-2)
+  const bareName = s => String(s || '').replace(/\s+/g, '');
+  let halfNames = new Set();
+  function setHalf(list) { halfNames = new Set((list || []).map(bareName).filter(Boolean)); }
+  const isNormal = p => p.att === '출근' && !PENALTY_NOTE.test(String(p.note || '')) && !(halfNames.size && halfNames.has(bareName(p.name)));
+  const normalOn = distDate => !!distDate && distDate >= NORMAL_AVG_FROM;
+  function normalAvgVec(list, field) {
+    const got = list.filter(p => isNormal(p) && sum(p[field] || []) > 0);
+    if (!got.length) return null;
+    const n = Math.max(...got.map(p => (p[field] || []).length));
+    return Array.from({ length: n }, (_, i) => Math.round(got.reduce((t, p) => t + ((p[field] || [])[i] || 0), 0) / got.length));
+  }
+
   // 화면용: 그룹별 대표 오전·오후 벡터와 대표와 다른 사람 수(출근이거나 오전 배분이 있는데 벡터가 다른 사람)
-  function groupSummary(persons) {
+  // distDate가 12/12 이후면 대표 = 정상 분배자 평균(위)
+  function groupSummary(persons, distDate) {
     persons = noCallback(persons);
     return activeGroups().map(g => {
       const list = persons.filter(p => p.group === g.key);
       // 대표값이 0인데 그룹에 DB가 있으면(기타처럼 한두 명만 받는 그룹, 2026-12-09) 그룹 합계를 쓴다
       const total = f => { const out = []; for (const p of list) (p[f] || []).forEach((v, i) => { out[i] = (out[i] || 0) + (v || 0); }); return out; };
       const orSum = (v, f) => (v && sum(v) > 0) || !list.some(p => sum(p[f] || []) > 0) ? v : total(f);
-      const rep = orSum(representative(list, 'am'), 'am');
-      const repPm = orSum(representative(list, 'pm'), 'pm');
+      const avg = f => (normalOn(distDate) ? normalAvgVec(list, f) : null);
+      const rep = avg('am') || orSum(representative(list, 'am'), 'am');
+      const repPm = avg('pm') || orSum(representative(list, 'pm'), 'pm');
       const repKey = rep ? rep.join(',') : null;
-      const outliers = rep ? list.filter(p => (p.att === '출근' || sum(p.am) > 0) && p.am.join(',') !== repKey).length : 0;
+      // 평균을 쓰면 정상인 사람도 평균과 다를 수 있어서, 출근했거나 받은 사람 중 정상이 아닌 사람만 센다(QA M-4)
+      const outliers = !rep ? 0 : avg('am')
+        ? list.filter(p => (p.att === '출근' || sum(p.am) > 0) && !isNormal(p)).length
+        : list.filter(p => (p.att === '출근' || sum(p.am) > 0) && p.am.join(',') !== repKey).length;
       return { group: g.key, label: g.label, brand: g.brand, rep, repPm, outliers };
     }).filter(s => s.rep || s.repPm);
   }
@@ -591,7 +664,7 @@
     persons = noCallback(persons);
     const rounds = roundsOf(persons);
     const P0 = roundView(persons, rounds[0], true);
-    const sums = groupSummary(P0), cols = colsOf(P0), table = nameTable(names);
+    const sums = groupSummary(P0, distDate), cols = colsOf(P0), table = nameTable(names);
     const L = ['금일 분배 현황 보고 드립니다.', ''];
     for (const brand of BRANDS) {
       L.push('[' + brand + ']');
@@ -622,7 +695,12 @@
     return got.length ? Math.round(got.reduce((t, v) => t + v, 0) / got.length) : 0;
   }
   // 그룹의 오후 줄 개수
-  const pmOf = (s, persons, distDate) => usesAvgPm(s, distDate) ? avgPm(persons.filter(p => p.group === s.group)) : sum(s.repPm || []);
+  // 12/12부터는 모든 그룹이 정상 분배자 평균(없으면 오후 받은 사람 평균)
+  const pmOf = (s, persons, distDate) => {
+    const list = persons.filter(p => p.group === s.group);
+    if (normalOn(distDate)) return avgPm(list.filter(isNormal)) || avgPm(list);
+    return usesAvgPm(s, distDate) ? avgPm(list) : sum(s.repPm || []);
+  };
 
   // slotLabels: 브랜드별 오후 슬롯 이름 {뇌새김: '13시 타임보드(영어)', 제2외국어: '13시 타임보드(일본어)'}.
   // 그 브랜드 그룹이 오후 슬롯 DB도 받았으면 'W그룹 13시 타임보드(영어) + 오후 일반 8개'(2026-12-02 사용자 요청, 영어 슬롯은 영어 그룹에만).
@@ -719,7 +797,7 @@
     // 재보고: 그룹마다 오전 일반 대표값 + 고른 회차까지 회차별 오후 줄 개수
     const R = ['추가 분배로 인한 금일 분배 현황 재보고 드립니다.', ''];
     const upList = list.slice(0, u);
-    const s0 = groupSummary(P0);
+    const s0 = groupSummary(P0, distDate);
     for (const sa of groupSummary(persons)) {
       const s = s0.find(t => t.group === sa.group) || { ...sa, rep: [] };
       let n = sum(s.rep || []);
@@ -745,5 +823,5 @@
   }
 
   return { readStatus, readBlock, roundCenters, formatManwon, targetReport, boardBlock, distributionReport, afternoonReports, morningTotal, groupSummary,
-    reportIssues, setGroups, parseGroups, formatGroups, BASE_GROUPS, baseGroupList, parseNames, formatNames, effectiveNames, savedNames, DEFAULT_NAMES };
+    reportIssues, setGroups, setHalf, centerBrands, realCenters, unknownCenterWarnings, prefixCenter, orderCenters, groupBrand, BASE_BRAND, parseGroups, formatGroups, BASE_GROUPS, baseGroupList, parseNames, formatNames, effectiveNames, savedNames, DEFAULT_NAMES };
 });

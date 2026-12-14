@@ -88,6 +88,12 @@
       const rr = L.row(r); // 센터 이름으로 찾은 실제 행
       out.push({ ref: L.col(dc) + rr, v: num(t.day) }, { ref: L.col(pc) + rr, v: num(t.prev) });
     }
+    // 새 센터(2026-12-14 평촌 등)는 논리 행이 없어 센터 표에 행이 있을 때만 그 브랜드 열에 쓴다
+    const BRAND_TYPED = { 뇌새김: ['CF', 'CG'], 제2외국어: ['CO', 'CP'], 톡이즈: ['CX', 'CY'] };
+    for (const [n, t] of Object.entries(targets || {})) {
+      const rr = !TYPED[n] && L.centerRow && L.centerRow[n], bc = t && BRAND_TYPED[t.brand];
+      if (rr && bc) out.push({ ref: L.col(bc[0]) + rr, v: num(t.day) }, { ref: L.col(bc[1]) + rr, v: num(t.prev) });
+    }
     return out;
   }
   const prevCells = (vals, L) => Object.entries(PREV_CELLS).map(([b, ref]) => ({ ref: L.ref(ref), v: num(vals && vals[b]) }));
@@ -357,5 +363,5 @@
     return xp.save(book);
   }
 
-  return { buildStatusAd, buildRawAd, adsFromSheets, excelMedia, excelPackage, mediaFormula, packageFormula, TYPED, PREV_CELLS };
+  return { buildStatusAd, buildRawAd, adsFromSheets, centerCells, excelMedia, excelPackage, mediaFormula, packageFormula, TYPED, PREV_CELLS };
 });
