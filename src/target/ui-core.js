@@ -202,7 +202,8 @@ async function afterFolder() {
   try { await refreshDailyBoxes(); } catch (e) { console.error(e); }
   if (typeof autoLoadDayFiles === 'function') autoLoadDayFiles().catch(e => console.error(e));
   // 실서버 주소로 열면 시작할 때 온마 광고비 글·부킹 파일을 못 읽었으니, 공용폴더가 연결되면 다시 불러온다
-  if (typeof loadFeeds === 'function') loadFeeds(false).catch(e => console.error(e));
+  // CMS 사용자 파일은 pullSync(다른 PC의 ID 매핑) 뒤에만 붙인다
+  if (typeof loadFeeds === 'function') loadFeeds(false, { users: true }).catch(e => console.error(e));
   if (!S.roster.length) { try { await loadRosterFromFolder(); } catch (e) { console.warn(e); } }
   rerender();
 }
@@ -382,7 +383,7 @@ function renderIdMap() {
   const sum = document.getElementById('sum-id'); if (sum) sum.textContent = S.idMap.length + '명';
 }
 async function replaceIdMap(list) {
-  S.idMap = list.map((e, i) => ({ name: e.name, id: e.id, group: e.group || '', order: i }));
+  S.idMap = U.keepFeedEntries(list, S.idMap); // CMS 사용자 파일로 저절로 붙인 사람은 남긴다(2026-12-14)
   await M.store.replaceAll('idMap', S.idMap);
   toast('ID 매핑 ' + S.idMap.length + '명을 저장했습니다');
   if (list.warnings && list.warnings.length) alert(list.warnings.join('\n'));
@@ -433,6 +434,10 @@ function wireSettings() {
   $('#idMapTable').addEventListener('click', async ev => {
     const n = ev.target.dataset && ev.target.dataset.iddel; if (!n) return;
     if (!confirm('이 매핑을 지우시겠습니까?')) return;
+    const gone = S.idMap.find(e => e.id === n);
+    if (gone && gone.src === 'users') { // 저절로 붙인 사람을 지우면 다음에 다시 붙이지 않는다
+      try { const k = 'usersFeedSkip', a = JSON.parse(localStorage.getItem(k) || '[]'); if (!a.includes(n)) localStorage.setItem(k, JSON.stringify(a.concat([n]))); } catch (e) { console.error(e); }
+    }
     S.idMap = S.idMap.filter(e => e.id !== n); await M.store.del('idMap', n); rerender();
   });
 }
@@ -498,6 +503,8 @@ async function init() {
   try { await loadStored(); await loadPrevDay(); } catch (e) { console.error(e); alert('저장소를 열지 못했습니다: ' + e.message); }
   for (const fn of window.UI_INIT || []) fn();
   try { await restoreFolder(); } catch (e) { console.error(e); folderUi(); }
+  // 공용폴더가 없으면 동기화도 없으니 여기서 CMS 사용자 파일(Live Server config/)을 붙인다. 있으면 afterFolder가 한다.
+  if (!S.fsRoot && typeof loadUsersFeed === 'function') loadUsersFeed().then(r => { if (r && r.apply) rerender(); }).catch(e => console.error(e));
   rerender();
   window.UI_READY = true;
   syncApiHolidays().catch(e => console.error(e));

@@ -281,9 +281,13 @@ async function loadUsersFeed() {
     feedMsg('#usersFeedMsg', 'warn', 'CMS 사용자 파일을 저절로 불러오지 못했습니다. ' + feedWhy() + ' 아래 칸에 WM_사용자 파일을 끌어 놓아도 됩니다.');
     return { error: e.message };
   }
-  const p = U.usersFeedPlan(S.idMap, M.inputs.readIdMapFromUsers(readBook(buf)), meta, feedTime);
+  let skip = [];
+  try { skip = JSON.parse(localStorage.getItem('usersFeedSkip') || '[]'); } catch (e) { console.error(e); }
+  const p = U.usersFeedPlan(S.idMap, M.inputs.readIdMapFromUsers(readBook(buf)), meta, feedTime, skip);
   if (p.apply) { S.idMap = p.list; await M.store.replaceAll('idMap', S.idMap); renderIdMapBanner(); }
-  S.usersFeed = { name: meta.cmsFileName || 'CMS 사용자 파일', added: p.added, removed: p.removed };
+  // 같은 파일을 두 번째로 읽어 0명이면 앞에서 붙인 결과 문구를 그대로 둔다
+  if (!p.apply && S.usersFeed && S.usersFeed.savedAt === meta.savedAt && (S.usersFeed.added || S.usersFeed.removed)) return p;
+  S.usersFeed = { name: meta.cmsFileName || 'CMS 사용자 파일', added: p.added, removed: p.removed, savedAt: meta.savedAt };
   feedMsg('#usersFeedMsg', 'ok', p.note);
   return p;
 }
@@ -301,11 +305,11 @@ async function loadBookingFeed(force) {
   }
 }
 // 시작할 때 한 번. 끝나면 화면을 다시 그린다(누적 단가·슬롯이 바뀌므로). Playwright 확인용으로 window.UI_FEED에 둔다.
-async function loadFeeds(forceBooking) {
+async function loadFeeds(forceBooking, opt) {
   const out = {};
   try { out.posts = await loadPostFeed(); } catch (e) { console.error(e); out.posts = { error: e.message }; }
   try { out.booking = await loadBookingFeed(forceBooking); } catch (e) { console.error(e); out.booking = { error: e.message }; }
-  try { out.users = await loadUsersFeed(); } catch (e) { console.error(e); out.users = { error: e.message }; feedMsg('#usersFeedMsg', 'bad', 'CMS 사용자 파일을 읽지 못했습니다: ' + e.message); }
+  if (opt && opt.users) try { out.users = await loadUsersFeed(); } catch (e) { console.error(e); out.users = { error: e.message }; feedMsg('#usersFeedMsg', 'bad', 'CMS 사용자 파일을 읽지 못했습니다: ' + e.message); }
   rerender();
   return out;
 }
@@ -314,7 +318,7 @@ UI_INIT.push(() => {
   // [다시 불러오기]는 같은 파일이어도 다시 읽는다
   $('#btnBookingFeed').onclick = async () => { await loadBookingFeed(true).catch(e => alert(e.message)); rerender(); };
   $('#btnUsersFeed').onclick = async () => { await loadUsersFeed().catch(e => alert(e.message)); rerender(); };
-  window.UI_FEED = loadFeeds(false);
+  window.UI_FEED = loadFeeds(false, { users: false }); // CMS 사용자 파일은 동기화 뒤(afterFolder)나 폴더가 없을 때(init 끝) 붙인다
 });
 
 // ================= ① RAW 단가 =================

@@ -246,9 +246,11 @@
   }
 
   // ID 매핑 비교(ID 기준): 추가·변경(이름·그룹)·빠짐·순서
+  // 저절로 붙인 사람(src:'users')이 기준표에 없는 것은 바뀜으로 보지 않는다(기준표로 바꿔도 남으므로)
   function diffIdMap(oldList, newList) {
-    const o = new Map((oldList || []).map(e => [e.id, e]));
     const n = new Map((newList || []).map(e => [e.id, e]));
+    oldList = (oldList || []).filter(e => e.src !== 'users' || n.has(e.id));
+    const o = new Map(oldList.map(e => [e.id, e]));
     let added = 0, changed = 0, removed = 0;
     for (const [id, e] of n) {
       const x = o.get(id);
@@ -278,14 +280,30 @@
     }
     return { list, added, removed, kept };
   }
-  // 감시 프로그램이 마감 때 받아 둔 CMS 1-3 사용자 파일(users-latest.xls)로 ID 매핑을 저절로 보강한다(2026-12-14). 손으로 올릴 때와 같은 규칙(mergeUsersIntoIdMap).
-  function usersFeedPlan(idMap, users, meta, fmt) {
-    const r = mergeUsersIntoIdMap(idMap, users);
+  // 감시 프로그램이 마감 때 받아 둔 CMS 1-3 사용자 파일(users-latest.xls)로 ID 매핑을 저절로 보강한다(2026-12-14).
+  // 붙인 사람에는 src:'users'를 남긴다 → 기준표로 바꿀 때 지키고(keepFeedEntries), 기준표 바뀜 띠의 「빠짐」으로 세지 않는다(diffIdMap).
+  // 확인 없이 하므로 퇴사(Y) 표시로 빼지는 않는다. CMS 목록에서 사라진 사람은 저절로 붙였던 사람(src:'users')만 뺀다. skip = 손으로 지운 ID.
+  function usersFeedPlan(idMap, users, meta, fmt, skip) {
+    const no = new Set(skip || []);
+    const live = (users || []).filter(u => !u.retired && !no.has(u.id));
+    const liveIds = new Set(live.map(u => u.id));
+    const kept = (idMap || []).filter(e => e.src !== 'users' || liveIds.has(e.id));
+    const removed = (idMap || []).length - kept.length;
+    const had = new Set(kept.map(e => e.id));
+    const r = mergeUsersIntoIdMap(kept, live);
+    const list = r.list.map(e => (had.has(e.id) ? e : Object.assign(e, { src: 'users' })));
     const src = 'CMS 1-3 사용자 파일' + (meta && meta.savedAt ? '(' + fmt(meta.savedAt) + ')' : '');
-    const base = { list: r.list, added: r.added, removed: r.removed };
-    if (!r.added && !r.removed) return Object.assign(base, { apply: false, note: src + ': 새로 붙일 사람이 없습니다 (ID 매핑 ' + r.list.length + '명)' });
-    const did = [r.added ? '에 ' + r.added + '명을 붙였' : '', r.removed ? (r.added ? '고 퇴사 ' : '에서 퇴사 ') + r.removed + '명을 뺐' : ''].join('');
-    return Object.assign(base, { apply: true, note: src + '로 ID 매핑' + did + '습니다 (모두 ' + r.list.length + '명)' });
+    const base = { list, added: r.added, removed };
+    if (!r.added && !removed) return Object.assign(base, { apply: false, note: src + ': 새로 붙일 사람이 없습니다 (ID 매핑 ' + list.length + '명)' });
+    const did = [r.added ? '에 ' + r.added + '명을 붙였' : '', removed ? (r.added ? '고 CMS 목록에 없는 ' : '에서 CMS 목록에 없는 ') + removed + '명을 뺐' : ''].join('');
+    return Object.assign(base, { apply: true, note: src + '로 ID 매핑' + did + '습니다 (모두 ' + list.length + '명)' });
+  }
+  // 기준표(현황표)로 ID 매핑을 바꿀 때: 기준표 순서대로 두고, 저절로 붙인 사람(src:'users') 중 기준표에 없는 사람은 뒤에 남긴다
+  function keepFeedEntries(newList, oldIdMap) {
+    const out = (newList || []).map((e, i) => ({ name: e.name, id: e.id, group: e.group || '', order: i }));
+    const ids = new Set(out.map(e => e.id));
+    for (const e of oldIdMap || []) if (e.src === 'users' && !ids.has(e.id)) { out.push({ name: e.name, id: e.id, group: e.group || '', order: out.length, src: 'users' }); ids.add(e.id); }
+    return out;
   }
   function idMapBanner(d) {
     return '기준표가 바뀌었습니다: ' + d.added + '명 추가, ' + d.changed + '명 변경' + (d.removed ? ', ' + d.removed + '명 빠짐' : '') +
@@ -580,7 +598,7 @@
     coeffFresh, coeffStaleText, planDateFromName, planDateWarning,
     newHireBlock, NEW_HIRE_REASON, COEFF_PAIRS, sumLine, TALKIS_CLASSES, personalDefaults, personalLine, mergeTalkisClass, coeffAds, coeffView, fitBrand,
     outputPaths, pickDayFolder, backupName, backupsToPrune, reportCenters, DIST_DIR,
-    pickPrevDay, diffIdMap, mergeUsersIntoIdMap, usersFeedPlan, idMapBanner, unmatchedSummary, unmatchedConfirmText, shareProblems, validShareText, shouldOfferToday,
+    pickPrevDay, diffIdMap, mergeUsersIntoIdMap, usersFeedPlan, keepFeedEntries, idMapBanner, unmatchedSummary, unmatchedConfirmText, shareProblems, validShareText, shouldOfferToday,
     RATE_KEYS, normalizeRate, shareFromPercent, pickCum, computeChain,
     parseHolidays, formatHolidays, addApiHolidays,
     SETTINGS_DEFAULTS, stripEmpty, mergeSettings, parseNum, addDays, prevYm, inCurPrevMonth, slotId,
