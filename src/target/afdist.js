@@ -122,6 +122,14 @@ function afSetOpt(k,v){const g=afOpts();g[k]=k==='base'?!!v:Math.max(0,parseInt(
 function afGroups(){let g={};try{g=JSON.parse(localStorage.getItem('af_groups')||'{}')||{};}catch(e){}return Object.assign({},AF_DEFAULT_GROUPS,g);}
 function afGroupSet(pk){const v=afGroups()[pk]||'';return new Set(v.split(/[,\s]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));}
 function afSetGroups(pk,v){const g=afGroups();g[pk]=String(v||'').trim();try{localStorage.setItem('af_groups',JSON.stringify(g));}catch(e){}if(typeof wmSyncMarkDirty==='function')try{wmSyncMarkDirty();}catch(e){}afRenderResult();}
+// 톡이즈 손으로 정하기(2026-12-14 사용자): 1인 수량(비우면 1/n)과 사람별 수량. 그날만 쓰고 날짜가 바뀌면 비운다(이 PC에만)
+function afTzMan(){let g=null;try{g=JSON.parse(localStorage.getItem('af_tz_manual')||'null');}catch(e){}
+  if(!g||g.date!==afTodayISO())return {date:afTodayISO(),per:null,ov:{}};
+  return {date:g.date,per:Number.isFinite(g.per)?g.per:null,ov:g.ov&&typeof g.ov==='object'?g.ov:{}};}
+function afTzManSave(m){try{localStorage.setItem('af_tz_manual',JSON.stringify(m));}catch(e){}afRenderResult();}
+function afSetTzPer(v){const m=afTzMan(),t=String(v==null?'':v).trim();m.per=t===''?null:Math.max(0,parseInt(t,10)||0);afTzManSave(m);}
+function afSetTzOv(name,v){const m=afTzMan(),t=String(v==null?'':v).trim();if(t==='')delete m.ov[name];else m.ov[name]=Math.max(0,parseInt(t,10)||0);afTzManSave(m);}
+function afClearTzOv(){const m=afTzMan();m.ov={};afTzManSave(m);}
 function afSaveExcludes(txt){
   try{localStorage.setItem('af_exclude',txt.split(/[\s,·]+/).map(x=>x.trim()).filter(Boolean).join(' '));}catch(e){}
   if(typeof wmSyncMarkDirty==='function')try{wmSyncMarkDirty();}catch(e){}
@@ -1105,19 +1113,40 @@ function afAllocate(){
     // 톡이즈 신입(입사 1개월 이내): 계약이 있어 대상이면 1/n 100%, 계약이 없어도 대상에 넣고 1/n의 50% (사용자 지정 2026-12-02)
     if(pk==='tz')cand.forEach(p=>{p.newbie=afIsNewbie(p.bare);p.half=p.newbie&&p.score<MS;});
     const elig=cand.filter(p=>p.score>=MS||p.half).sort((a,b)=>(a.half-b.half)||b.score-a.score||a.bare.localeCompare(b.bare,'ko'));
+    // 톡이즈 사람별 수량을 손으로 넣었으면 그 값 그대로(점수가 모자라도 받는 사람으로) — 2026-12-14 사용자
+    const man=pk==='tz'?afTzMan():null;
+    if(man)cand.forEach(p=>{if(Object.prototype.hasOwnProperty.call(man.ov,p.bare)){p.ov=man.ov[p.bare];if(!elig.includes(p))elig.push(p);}});
     // 나눌 수량 = 이번에 다시 쓰는 사람(대상 후보 + H그룹)에게 써놓은 값의 합 — 그대로 두는 사람 몫은 건드리지 않는다
     const touched=new Set(cand.map(p=>p.r).concat(zero.map(r=>r.r)));
     if(pk==='eng'&&afInflow&&afInflow.eng>0&&afInflow.units){out.pools[pk]=afAllocRoles(pk,cols,all,ex,out);continue;}
     const infN=afInflow?afInflow[pk]:0;
     const infCol=infN>0?Math.max(0,cols.findIndex(c=>c.label.includes('오후'))):-1;   // 유입 DB는 구분 없이 「오후」 열(없으면 첫 대상 열)로
-    const colTot=cols.map((c,ci)=>{const k=c.c+'|'+pk;return k in afTotOv?afTotOv[k]:ci===infCol?infN:all.filter(r=>touched.has(r.r)).reduce((s,r)=>s+r.vals[c.c],0);});
-    const total=colTot.reduce((a,b)=>a+b,0);
+    let colTot=cols.map((c,ci)=>{const k=c.c+'|'+pk;return k in afTotOv?afTotOv[k]:ci===infCol?infN:all.filter(r=>touched.has(r.r)).reduce((s,r)=>s+r.vals[c.c],0);});
+    let total=colTot.reduce((a,b)=>a+b,0);
     elig.forEach(p=>{p.one=(p.half?0.5:1)*p.f;p.w=p.score*p.f;});   // 오전 반차: 영어는 점수 몫의 50%, 톡이즈는 1/n의 50%(신입 50%와 겹치면 25%)
-    const tot=afLRM(total,elig,pk==='tz'?'one':'w');   // 톡이즈는 받을지만 점수로 정하고 수량은 1/n (사용자 지정 2026-12-02)
     // 톡이즈 휴일 근무자는 최소 1개 — 0개면 가장 많이 받은 사람(모두 1개면 휴일 근무 아닌 최저점자)에게서 1개 가져온다(합계 유지)
-    if(pk==='tz')elig.forEach((p,i)=>{if(!p.hol||tot[i]>0)return;let m=-1;tot.forEach((v,j)=>{if(v>1&&(m<0||v>tot[m]))m=j;});
-      if(m<0)for(let j=elig.length-1;j>=0;j--)if(tot[j]>0&&!elig[j].hol){m=j;break;}   // 모두 1개뿐이면 휴일 근무가 아닌 사람 중 점수 낮은 사람에게서
-      if(m>=0){tot[m]--;tot[i]=1;}});
+    const holMin=(L,T)=>L.forEach((p,i)=>{if(!p.hol||T[i]>0)return;let m=-1;T.forEach((v,j)=>{if(v>1&&(m<0||v>T[m]))m=j;});
+      if(m<0)for(let j=L.length-1;j>=0;j--)if(T[j]>0&&!L[j].hol){m=j;break;}   // 모두 1개뿐이면 휴일 근무가 아닌 사람 중 점수 낮은 사람에게서
+      if(m>=0){T[m]--;T[i]=1;}});
+    let tot,manInfo=null;
+    if(man&&(man.per!=null||elig.some(p=>p.ov!=null))){
+      // 손으로 정한 값: 1인 수량이면 받는 사람마다 그 수(반차·신입 50%는 반올림), 아니면 남은 수량을 나머지끼리 1/n
+      const auto=elig.filter(p=>p.ov==null),ovSum=elig.reduce((s,p)=>s+(p.ov!=null?p.ov:0),0);
+      let at;
+      if(man.per!=null)at=auto.map(p=>Math.round(man.per*p.one));
+      else{at=afLRM(Math.max(0,total-ovSum),auto,'one');holMin(auto,at);}
+      const am=new Map(auto.map((p,i)=>[p,at[i]]));
+      tot=elig.map(p=>p.ov!=null?p.ov:am.get(p));
+      const nt=tot.reduce((a,b)=>a+b,0);
+      manInfo={per:man.per,base:total,ovN:elig.filter(p=>p.ov!=null).length};
+      if(nt!==total){   // 열 합계를 새 총수량에 맞춘다(열 비율대로, 모두 0이면 유입 열 또는 첫 열에)
+        const ws=colTot.some(v=>v>0)?colTot:cols.map((c,i)=>i===Math.max(0,infCol)?1:0);
+        colTot=afLRM(nt,ws.map((v,i)=>({w:v,score:0,bare:String(i)})),'w');total=nt;
+      }
+    }else{
+      tot=afLRM(total,elig,pk==='tz'?'one':'w');   // 톡이즈는 받을지만 점수로 정하고 수량은 1/n (사용자 지정 2026-12-02)
+      if(pk==='tz')holMin(elig,tot);
+    }
     const rem=tot.slice();
     const by=elig.map(()=>({}));
     cols.forEach((c,ci)=>{
@@ -1126,10 +1155,10 @@ function afAllocate(){
       a.forEach((v,i)=>{by[i][c.c]=v;rem[i]-=v;});
     });
     elig.forEach((p,i)=>{p.total=tot[i];p.by=by[i];});
-    cand.filter(p=>p.score<MS&&!p.half).forEach(p=>{p.total=0;p.by={};cols.forEach(c=>p.by[c.c]=0);});
+    cand.filter(p=>!elig.includes(p)).forEach(p=>{p.total=0;p.by={};cols.forEach(c=>p.by[c.c]=0);});
     cand.forEach(p=>cols.forEach(c=>out.changes.set(c.letter+p.r,{old:p.vals[c.c],nw:p.by[c.c]})));
     const notFound=cand.filter(p=>!p.found).map(p=>p.bare);
-    out.pools[pk]={infCol,infN,zero:zero.filter(r=>cols.some(c=>r.vals[c.c]>0)),cols,colTot,total,elig,MS,rest:cand.filter(p=>p.score<MS&&!p.half).sort((a,b)=>b.score-a.score||a.bare.localeCompare(b.bare,'ko')),S:elig.reduce((s,p)=>s+p.score,0),notFound};
+    out.pools[pk]={manInfo,infCol,infN,zero:zero.filter(r=>cols.some(c=>r.vals[c.c]>0)),cols,colTot,total,elig,MS,rest:cand.filter(p=>!elig.includes(p)).sort((a,b)=>b.score-a.score||a.bare.localeCompare(b.bare,'ko')),S:elig.reduce((s,p)=>s+p.score,0),notFound};
   }
   return out;
 }
@@ -1182,6 +1211,10 @@ function afRenderResult(){
     if(pk==='tz'){
       const hs=afHol?Object.keys(afHol.names):[];
       h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'}</div>`;
+      const M=afTzMan(),ovN=Object.keys(M.ov).length;
+      h+=`<div class="af-tots"><label class="af-tot"><span>1인 수량</span><input class="pv-input tg-in" type="number" min="0" style="width:60px;text-align:right${M.per!=null?';border-color:#4361ee':''}" value="${M.per!=null?M.per:''}" placeholder="1/n" onchange="afSetTzPer(this.value)"> 개${M.per!=null?' <button class="pv-btn tg-x" title="1/n으로" onclick="afSetTzPer(\'\')">↺</button>':' <span class="tg-src">비우면 나눌 수량을 1/n</span>'}</label>`
+        +(ovN?`<span class="af-tot"><span class="tg-src">사람별로 고친 ${ovN}명</span><button class="pv-btn tg-mini" onclick="afClearTzOv()">모두 되돌리기</button></span>`:'')
+        +`<span class="tg-src" style="align-self:center">아래 표 수량 칸에서 사람별로 고칠 수 있습니다(오늘만)</span></div>`;
     }
     if(P.roleMode){
       const R=afRoles(),O=afOpts(),Q=P.parts,wi=afInflow.w,inp=(k,v,w)=>`<input class="pv-input tg-in" style="width:${w||60}px" value="${afEsc(v)}" onchange="afSetRole('${k}',this.value)">`;
@@ -1199,16 +1232,18 @@ function afRenderResult(){
       if(P.catMode)h+=`<div class="tg-help">현황표에는 영어 대상자의 「${afEsc(P.cols[0].label)}」 한 칸에 합계로 씁니다(항목별 수량은 아래 표에만 보입니다). W = 홈페이지 → 브랜드검색 → 타임보드 더위크 → ML0 → ML1 → ML2 순으로 하루 상한까지, H = ML5계열, N = 남은 DB를 모두 섞어 무작위(같은 날·같은 파일이면 같은 결과).</div>`;
       if(Q.miss)h+=`<div class="af-warn">⚠ 항목 수량이 모자라 ${Q.miss}건을 항목 열에 못 썼습니다.</div>`;
     }else
-    h+=`<div class="af-sum">대상 <b>${P.elig.length}명</b> · 총 <b>${P.S}점</b> · 나눌 수량 <b>${P.total.toLocaleString()}건</b>${P.S&&P.total?` · 1점당 <b>${(P.total/P.S).toFixed(2)}건</b>`:''}</div>`;
+    {const mi=P.manInfo,d=mi?P.total-mi.base:0;
+    h+=`<div class="af-sum">대상 <b>${P.elig.length}명</b> · 총 <b>${P.S}점</b> · 나눌 수량 <b>${P.total.toLocaleString()}건</b>${mi?` <span class="tg-src">(${mi.per!=null?'1인 '+mi.per+'개':'1/n'}${mi.ovN?' · 사람별 '+mi.ovN+'명 고침':''}${d?` · ${P.infN>0&&mi.base===P.infN?'실제 유입':'원래 수량'} ${mi.base}건보다 ${Math.abs(d)}건 ${d<0?'적음':'많음'}`:''})</span>`:P.S&&P.total?` · 1점당 <b>${(P.total/P.S).toFixed(2)}건</b>`:''}</div>`;}
     if(P.total&&!P.elig.length)h+=`<div class="af-warn">⚠ 2점 이상인 사람이 없어 ${P.total}건이 나눠지지 않습니다.</div>`;
     const list=P.elig.concat(P.rest);
     if(list.length){
       h+=`<div class="tg-scroll"><table class="tg-tbl af-tbl"><tr><th>코디명</th><th>센터</th><th>그룹</th><th>어제 계약</th><th>${pk==='tz'?'오늘 오전<br>계약':'오늘 오전<br>일계약'}</th><th>점수</th>${P.cols.map(c=>`<th>${c.letter} ${afEsc(c.label)}<br><span class="tg-src">써놓은 값 → 변경</span></th>`).join('')}${multi?'<th>합계</th>':''}</tr>`;
       h+=`<tr class="tg-sum"><td>합계</td><td></td><td></td><td class="n">${list.reduce((s,p)=>s+p.yc,0)}</td><td class="n">${list.reduce((s,p)=>s+p.td,0)}</td><td class="n">${P.S}</td>${P.cols.map((c,i)=>`<td class="n">${list.reduce((s,p)=>s+p.vals[c.c],0)} → ${P.colTot[i]}</td>`).join('')}${multi?`<td class="n">${P.total}</td>`:''}</tr>`;
       for(const p of list){
-        const off=P.roleMode?!p.amt:p.score<(P.MS||AF_MIN_SCORE)&&!p.half;
+        const off=P.roleMode?!p.amt:!P.elig.includes(p);
+        const ovIn=pk==='tz'?`<input class="pv-input tg-in" type="number" min="0" style="width:52px;text-align:right${p.ov!=null?';border-color:#4361ee':''}" value="${p.total||0}" data-n="${afEsc(p.bare)}" title="이 사람 수량 고치기(오늘만, 비우면 계산대로)" onchange="afSetTzOv(this.dataset.n,this.value)">${p.ov!=null?`<button class="pv-btn tg-x" title="계산대로" data-n="${afEsc(p.bare)}" onclick="afSetTzOv(this.dataset.n,'')">↺</button>`:''}`:'';
         const catTxt=P.catMode&&p.cat?P.cats.filter(x=>p.cat[x.key]).map(x=>`${x.label.replace('계열','')} ${p.cat[x.key]}`).join(' · '):'';
-        h+=`<tr class="${off?'tg-off':''}"><td><b>${afEsc(p.raw||p.bare)}</b>${p.hol?' <span class="tg-tag">휴일근무</span>':''}${p.newbie?` <span class="tg-tag">신입${p.half?' 50%':''}</span>`:''}${p.f<1?' <span class="tg-tag">오전 반차 50%</span>':''}</td><td>${afEsc(p.center)}</td><td style="text-align:center">${afEsc(p.grp)}${p.role==='W'?` <span class="tg-src">오전 ${p.am}</span>`:''}${p.role?` <span class="tg-src">${p.role}${p.how?'·'+p.how:''}</span>`:''}</td><td class="n">${p.yc}</td><td class="n">${p.td}</td><td class="n"><b>${p.score}</b></td>${P.cols.map(c=>{const o=p.vals[c.c],n=p.by[c.c];return `<td class="n${n?' af-db':''}"><span class="tg-src">${o}</span> → <b>${n}</b>${catTxt?`<div class="tg-src" style="white-space:nowrap">${catTxt}</div>`:''}</td>`;}).join('')}${multi?`<td class="n af-db">${p.total}</td>`:''}</tr>`;
+        h+=`<tr class="${off?'tg-off':''}"><td><b>${afEsc(p.raw||p.bare)}</b>${p.hol?' <span class="tg-tag">휴일근무</span>':''}${p.newbie?` <span class="tg-tag">신입${p.half?' 50%':''}</span>`:''}${p.f<1?' <span class="tg-tag">오전 반차 50%</span>':''}</td><td>${afEsc(p.center)}</td><td style="text-align:center">${afEsc(p.grp)}${p.role==='W'?` <span class="tg-src">오전 ${p.am}</span>`:''}${p.role?` <span class="tg-src">${p.role}${p.how?'·'+p.how:''}</span>`:''}</td><td class="n">${p.yc}</td><td class="n">${p.td}</td><td class="n"><b>${p.score}</b></td>${P.cols.map(c=>{const o=p.vals[c.c],n=p.by[c.c];return `<td class="n${n?' af-db':''}"><span class="tg-src">${o}</span> → ${ovIn&&!multi?ovIn:`<b>${n}</b>`}${catTxt?`<div class="tg-src" style="white-space:nowrap">${catTxt}</div>`:''}</td>`;}).join('')}${multi?`<td class="n af-db">${ovIn||p.total}</td>`:''}</tr>`;
       }
       h+='</table></div>';
     }
