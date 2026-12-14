@@ -251,6 +251,23 @@ async function writeOut(useFs, relDir, name, bytes, opt) {
   await M.fsaccess.writeFile(S.fsRoot, rel, bytes, { overwrite: true });
   return { ok: true, path: rel, backup, text: '저장했습니다: ' + relDir.split('/').slice(-1)[0] + '/' + name + (backup ? ' (원본 백업: _자동백업/' + backup + ')' : '') };
 }
+// 끌어놓은 원본(분배표·RAW)도 결과와 같은 일자 폴더에 둔다(2026-12-14 사용자). 같은 내용이 이미 있으면 건너뛰고,
+// 내용이 다르면 물어본 뒤 _자동백업에 옛 파일을 복사하고 덮어쓴다. 공용폴더가 아니거나 원본이 없으면 null
+// 끌어 놓은 분배표가 결과 파일(…_광고비…)이면 원본이 아니다(방금 만든 결과를 옛 결과로 덮지 않게, QA I-1)
+const isResultName = (name, resultName) => name === resultName || /_광고비/.test(String(name || ''));
+async function saveSourceCopy(useFs, relDir, name, buf) {
+  if (!useFs || !name || !buf) return null;
+  const rel = relDir + '/' + name;
+  let backup = null;
+  if (await M.fsaccess.exists(S.fsRoot, rel)) {
+    const a = new Uint8Array(await M.fsaccess.readFile(S.fsRoot, rel)), b = new Uint8Array(buf);
+    if (a.length === b.length && a.every((x, i) => x === b[i])) return { ok: true, text: '원본이 이미 있습니다: ' + name };
+    if (!confirm(name + '\n일자 폴더에 이름이 같은 다른 파일이 있습니다. 끌어놓은 원본으로 바꾸시겠습니까?\n(바꾸기 전 원본은 00 DB_분배/_자동백업에 복사해 둡니다)')) return { ok: false, text: '원본을 저장하지 않았습니다: ' + name };
+    backup = await backupExisting(rel, name);
+  }
+  await M.fsaccess.writeFile(S.fsRoot, rel, buf, { overwrite: true });
+  return { ok: true, path: rel, text: '원본도 저장했습니다: ' + name + (backup ? ' (옛 파일 백업: _자동백업/' + backup + ')' : '') };
+}
 // 결과 파일 이름: 누적 단가 달은 이 분배에 쓴 성과 글의 달(post.ymForPick). 토요일은 '_토요' 이름.
 function cumYmNow() { const p = effectivePost(); return p ? M.post.ymForPick(p) : null; }
 // 저장할 일자 폴더와 그 폴더 기준 파일 이름. 공용폴더가 없으면 폴더 없이 이름만.
@@ -300,6 +317,9 @@ async function makeStatusFile(opt) {
   }, { JSZip: window.JSZip });
   const t = await outTarget(useFs);
   const r = await writeOut(useFs, t.dir, t.p.statusName, bytes);
+  const src = !r.ok ? null : isResultName(S.planName, t.p.statusName) ? { ok: true, text: '끌어 놓은 분배표가 결과 파일이라 원본으로 따로 두지 않았습니다' }
+    : await saveSourceCopy(useFs, t.dir, S.planName, S.planBuf);   // 끌어놓은 분배표 원본도
+  if (src) r.text += ' / ' + src.text;
   showResult('광고비 현황표', r, null, say);
   return r;
 }
@@ -330,6 +350,8 @@ async function makeRawFile(opt) {
   }, { JSZip: window.JSZip });
   const t = await outTarget(useFs);
   const r = await writeOut(useFs, t.dir, t.p.rawName, bytes);
+  const src = r.ok ? await saveSourceCopy(useFs, t.dir, S.rawName, S.rawBuf) : null;   // 끌어놓은 RAW 원본도
+  if (src) r.text += ' / ' + src.text;
   showResult('로우 광고비', r, warnings, say);
   return Object.assign({ warnings }, r);
 }

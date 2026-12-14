@@ -306,7 +306,7 @@ function onRaw(buf, name) {
   const wb = readBook(buf);
   const rows = M.inputs.readRaw(wb);
   rows.forEach((r, i) => { r._k = 'raw:' + i; });
-  S.rawAll = rows; S.rawName = name;
+  S.rawAll = rows; S.rawName = name; S.rawBuf = buf;   // 결과 파일 만들 때 원본도 일자 폴더에 저장(2026-12-14)
   S.rounds = M.inputs.listRounds(rows);
   S.selectedRounds = new Set(S.rounds.map(r => r.round));
   clearOverrides('raw:');

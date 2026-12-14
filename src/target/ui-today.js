@@ -59,7 +59,7 @@ async function onTodayFiles(fileList) {
     T.files = OC.applyLoaded(T.files, loaded);
     T.log = { loaded, notes };
   } finally { T.busy = false; }
-  renderTodayLog(); // 파일 상자는 맨 위에 있어 어느 탭에서든 읽은 결과를 보여 준다
+  renderTodayLog(); // 읽은 결과는 맨 위 줄에 보여 준다(파일 칸은 목표 산정 1단계 카드, 2026-12-14)
   rerender();
 }
 
@@ -118,7 +118,7 @@ function renderTop() {
   };
   for (const el of $$('.using[data-for]')) {
     const n = using[el.dataset.for];
-    el.textContent = n ? '쓰는 파일: ' + n + ' · 바꾸려면 맨 위 상자에 새 파일을 놓아 주세요' : '아직 파일이 없습니다. 맨 위 상자에 놓아 주세요.';
+    el.textContent = n ? '쓰는 파일: ' + n + ' · 바꾸려면 목표 산정 「1. 파일·입력 확인」에 새 파일을 놓아 주세요' : '아직 파일이 없습니다. 목표 산정 「1. 파일·입력 확인」에 놓아 주세요.';
   }
 }
 function renderTodayLog() {
@@ -166,12 +166,12 @@ function checkItems() {
 function checklistHtml(c) {
   const eff = effectivePost();
   const rows = [];
-  rows.push(ck(!!S.planName, '분배표', esc(S.planName || '맨 위 상자에 올려 주세요'), 'coeff'));
+  rows.push(ck(!!S.planName, '분배표', esc(S.planName || '이 카드에 올려 주세요'), 'coeff'));
   const sel = S.rawAll.filter(r => S.selectedRounds.has(r.round)).length;
-  rows.push(ck(!!S.rawName, 'RAW', S.rawName ? esc(S.rawName) + ' · ' + sel + '행' : '맨 위 상자에 올려 주세요', 'raw'));
+  rows.push(ck(!!S.rawName, 'RAW', S.rawName ? esc(S.rawName) + ' · ' + sel + '행' : '이 카드에 올려 주세요', 'raw'));
   const rt = rawTalkisCount();
   if (rt && !S.talkisRows.length) rows.push(ck(true, '톡이즈', 'RAW에 함께 올림 · 톡이즈 행 ' + rt + '개'));
-  else rows.push(ck(!!S.talkisName && S.talkisRows.length > 0, '톡이즈', S.talkisName ? esc(S.talkisName) + ' · 분배일 행 ' + S.talkisRows.length + '개' + (OC.isOutputTalkis(S.talkisName) ? ' <span class="tag warn">결과 파일(로우 광고비)의 ' + esc(S.talkisSheet) + ' 시트</span>' : '') : '맨 위 상자에 올려 주세요', 'raw'));
+  else rows.push(ck(!!S.talkisName && S.talkisRows.length > 0, '톡이즈', S.talkisName ? esc(S.talkisName) + ' · 분배일 행 ' + S.talkisRows.length + '개' + (OC.isOutputTalkis(S.talkisName) ? ' <span class="tag warn">결과 파일(로우 광고비)의 ' + esc(S.talkisSheet) + ' 시트</span>' : '') : '이 카드에 올려 주세요', 'raw'));
   rows.push(ck(!!eff, '온마 광고비', eff ? (eff.source === 'mm' ? '메터모스트 ' : '직접 넣은 글 ') + period(eff) : '쓸 글이 없습니다', 'settings|post'));
   rows.push(ck(S.slots.length > 0, '부킹', S.slots.length ? esc(bookingSourceText(S.bookingSource) || '저장된 슬롯 ' + S.slots.length + '개') : '슬롯이 없습니다', 'settings|booking'));
   rows.push(ck(S.idMap.length > 0, 'ID 매핑', S.idMap.length ? S.idMap.length + '명' + (T.files.users ? ' · ' + esc(T.files.users.name) + ' 반영' : '') : 'WM_사용자 파일을 올려 주세요', 'settings|base'));

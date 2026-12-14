@@ -81,7 +81,8 @@ function fileBox(id, opt) {
 }
 // ---------- 끌어다 놓기: 파일 칸(.filebox)이나 파일 입력이 든 label 위에 놓으면 그 입력으로 고른 것과 같다 ----------
 (function () {
-  const zoneOf = t => { const z = t && t.closest && t.closest('.filebox, label'); return z && z.querySelector('input[type=file]') ? z : null; };
+  // .dropzone: 목표 산정 1단계 카드 전체(2026-12-14 사용자, 카드 어디에 놓아도 그 안 파일 입력으로)
+  const zoneOf = t => { const z = t && t.closest && t.closest('.filebox, label, .dropzone'); return z && z.querySelector('input[type=file]') ? z : null; };
   let cur = null;
   const mark = z => { if (cur === z) return; if (cur) cur.classList.remove('dragover'); cur = z; if (z) z.classList.add('dragover'); };
   document.addEventListener('dragover', ev => { if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes('Files')) return; ev.preventDefault(); const z = zoneOf(ev.target); ev.dataTransfer.dropEffect = z ? 'copy' : 'none'; mark(z); });
@@ -90,7 +91,7 @@ function fileBox(id, opt) {
     if (!ev.dataTransfer || !ev.dataTransfer.files.length) return;
     ev.preventDefault(); // 칸 밖에 놓아도 브라우저가 파일을 열지 않게
     const z = zoneOf(ev.target); mark(null);
-    if (!z) { toast('파일 칸 위에 놓아 주세요'); return; }
+    if (!z) { toast('파일 칸 위에 놓아 주세요(목표 산정은 「1. 파일·입력 확인」 카드)'); return; }
     const input = z.querySelector('input[type=file]');
     const files = input.multiple ? [...ev.dataTransfer.files] : [ev.dataTransfer.files[0]];
     const dt = new DataTransfer(); files.forEach(f => dt.items.add(f));
