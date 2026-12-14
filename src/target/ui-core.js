@@ -513,7 +513,7 @@ window.UI_INIT = [];
 window.WMT_BOOT = () => init().catch(e => console.error(e));
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.WMT_BOOT);
 
-// 우측 위 [RAW 양식 받기](2026-12-01 사용자 요청): 공용폴더 00 DB_분배의 그달 '일반 DB 분배 RAW_YYYY_MM_.xlsx'를 내려받는다.
+// 우측 위 [일반 DB 분배 RAW 양식 받기](2026-12-01 사용자 요청): 공용폴더 00 DB_분배의 그달 '일반 DB 분배 RAW_YYYY_MM_.xlsx'를 내려받는다.
 // 감시 프로그램이 온마 광고비 누적 단가를 채워 두는 양식이다. 그달 파일이 없으면 가장 최근 달 양식.
 const RAW_FORM_RE = /^일반 DB 분배 RAW_\d{4}_\d{2}_\.xlsx$/;
 function rawFormName(names, distDate) {

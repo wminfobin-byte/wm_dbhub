@@ -3,7 +3,7 @@
   <label>분배일 <input type="date" id="distDate"></label>
   <div class="folder"><span id="folderStatus">공용폴더 연결 안 됨 (Y: 드라이브의 700_영업관리실 폴더를 고릅니다)</span> <button class="ghost small" id="btnFolder">공용폴더 연결</button></div>
   <span class="tag">고객 정보는 이 컴퓨터 밖으로 나가지 않습니다</span>
-  <div class="toplinks"><button class="ghost small" id="btnRawForm">RAW 양식 받기</button><a class="btnlink" href="help.html" target="_blank" rel="noopener">사용설명서</a></div>
+  <div class="toplinks"><button class="ghost small" id="btnRawForm">일반 DB 분배 RAW 양식 받기</button><a class="btnlink" href="help.html" target="_blank" rel="noopener">사용설명서</a></div>
   <!-- 결과 파일 만들기는 어느 탭에서나. 파일 놓는 칸은 목표 산정 1단계 카드로 옮김(2026-12-14 사용자) -->
   <div class="toprow">
     <button id="btnTodayMake">결과 파일 만들기</button>
@@ -29,14 +29,14 @@
     <div class="td-top"><h2>목표 산정</h2><div id="todaySteps" class="td-steps"></div></div>
     <div class="td-step dropzone" id="tdStep1">
       <div class="td-sh"><span class="td-num">1</span><b>파일·입력 확인</b><span class="td-sum" id="tdSum1"></span></div>
-      <div class="filebox todaydrop" id="todayDrop">
-        <strong>이 카드에 파일을 끌어 놓습니다</strong> <input type="file" id="todayFiles" accept=".xlsx,.xls" multiple>
+      <div class="todaydrop" id="todayDrop">
+        <span class="td-drophint">파일은 이 카드 어디에 끌어 놓아도 됩니다. 직접 고르려면</span> <input type="file" id="todayFiles" accept=".xlsx,.xls" multiple>
         <span id="topFiles"></span>
       </div>
       <div id="todayChecks"></div>
       <div id="todayProblems"></div>
       <div id="todayInflow"><div id="todayInflowMsg"></div><div id="todayAlloc"></div></div>
-      <details class="td-help"><summary>파일은 어떻게 올립니까?</summary><p class="help">이 카드에 한꺼번에 끌어 놓습니다(분배표 · RAW · 톡이즈 · 사용자 · 근태 · 부킹). 같은 종류는 가장 새 파일을 씁니다. 분배표를 고쳐 다시 올려도 됩니다. 온마 광고비 글과 부킹은 감시 프로그램이 저절로 가져옵니다.</p></details>
+      <details class="td-help"><summary>파일은 어떻게 올립니까?</summary><p class="help">이 카드 어디에든 한꺼번에 끌어 놓습니다(분배표 · RAW · 톡이즈 · 사용자 · 근태 · 부킹). 같은 종류는 가장 새 파일을 씁니다. 분배표를 고쳐 다시 올려도 됩니다. 온마 광고비 글과 부킹은 감시 프로그램이 저절로 가져옵니다.</p></details>
     </div>
     <div class="td-step" id="tdStep2">
       <div class="td-sh"><span class="td-num">2</span><b>광고비·이전계약</b><span class="td-sum" id="tdSum2"></span></div>
