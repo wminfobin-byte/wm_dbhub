@@ -192,7 +192,7 @@ function numbersHtml(c, prev) {
   const f = prev && (prev.src === 'calc' || prev.src === 'holiday') ? prev.exp.final : null; // 분배표에 붙어 있던 지난 값은 보여 주지 않는다
   const prevSum = f ? f.뇌새김 + f.제2외국어 + f.톡이즈 : null;
   return '<div class="cards">' +
-    card('뇌새김 광고비', t ? won(t.일반) : '-') + card('제2외국어(실제) 광고비', t ? won(t.제2외국어실제) : '-') + card('제2외국어(적용) 광고비', t ? won(t.제2외국어목표) : '-') + card('톡이즈 광고비', t ? won(t.톡이즈) : '-') +
+    card('뇌새김 광고비', t ? won(t.일반) : '-') + card('제2외국어 적용 광고비', t ? won(t.제2외국어목표) : '-') + card('제2외국어 실제 광고비', t ? won(t.제2외국어실제) : '-') + card('톡이즈 광고비', t ? won(t.톡이즈) : '-') +
     card('이전계약 합계', f ? prevSum.toFixed(2) : '-', f ? '뇌새김 ' + f.뇌새김.toFixed(2) + ' · 제2외국어 ' + f.제2외국어.toFixed(2) + ' · 톡이즈 ' + f.톡이즈.toFixed(2) : '') + '</div>';
 }
 // 합계 맞추기·휴일 근무 줄(2026-12-01 사용자 요청): ③ [세 브랜드 합계 한꺼번에 맞추기]와 같은 버튼, 휴일 근무 칸
