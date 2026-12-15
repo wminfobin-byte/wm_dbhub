@@ -927,7 +927,7 @@ function afToast(t){const el=afEl('afToast');if(!el||!t)return;el.textContent=t;
 function afClearToday(){afToday=null;afSaveState();if(afYestAuto)afRefreshYest(false);else afRender();}
 function afClearSheet(){afSheet=null;afTotOv={};afRender();}
 function afClearInflow(){afInflow=null;afTotOv={};afSaveState();afRender();}
-// ── [바탕화면 현황표 + 15-1 불러오기] (2026-12-09 사용자 요청) ──
+// ── [바탕화면 현황표 + 15-1 불러오기] (2026-12-09 사용자 요청, 12-15 먼저 [신규DB를 CMS로 가져오기]를 누르게 함) ──
 // 브라우저는 바탕화면·CMS를 못 쓰므로 공용폴더 _자동백업에 요청을 남기면 감시 프로그램(cms_auto/inflow_fetch.mjs)이
 // 15-1 랜딩DB관리 뇌새김·톡이즈 목록(고객 정보 칸은 뺀 것)과 바탕화면 현황표 복사본을 같은 폴더에 둔다. 화면을 복사해 엑셀로 올리던 일을 대신한다.
 let afDeskBusy=false,afDeskMsg='';
@@ -959,18 +959,20 @@ async function afLoadDesk(){
   const root=(typeof S!=='undefined'&&S&&S.fsRoot)||null;
   if(!root){afDeskMsg='공용폴더를 먼저 연결해 주세요(맨 위 [공용폴더 연결])';afRender();return;}
   const dir=U.DIST_DIR+'/_자동백업/';
-  afDeskBusy=true;afDeskMsg='감시 프로그램에 맡겼습니다. 15-1 목록과 바탕화면 현황표를 가져오는 중…';afRender();
+  afDeskBusy=true;afDeskMsg='감시 프로그램에 맡겼습니다. 15-1 [신규DB를 CMS로 가져오기]를 누른 뒤 15-1 목록과 바탕화면 현황표를 가져오는 중…';afRender();
   try{
     if(!(await M.fsaccess.ensureWritable(root))){afDeskMsg='공용폴더에 쓸 권한이 없습니다';return;}
     const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    await M.fsaccess.writeFile(root,dir+'유입DB_요청.json',new TextEncoder().encode(JSON.stringify({id,at:Date.now(),date:afTodayISO()})),{overwrite:true});
+    // transfer: 15-1 [신규DB를 CMS로 가져오기]를 먼저 누르고 목록을 읽게 한다(2026-12-15 사용자 요청)
+    await M.fsaccess.writeFile(root,dir+'유입DB_요청.json',new TextEncoder().encode(JSON.stringify({id,at:Date.now(),date:afTodayISO(),transfer:true})),{overwrite:true});
     let res=null;
-    for(let i=0;i<60&&!res;i++){   // 최대 90초
+    for(let i=0;i<100&&!res;i++){   // 최대 150초 (가져오기가 끝나야 목록을 읽으므로 넉넉히)
       await new Promise(r=>setTimeout(r,1500));
       try{const o=JSON.parse(new TextDecoder().decode(await M.fsaccess.readFile(root,dir+'유입DB_결과.json')));if(o&&o.id===id)res=o;}catch(e){}
     }
-    if(!res){afDeskMsg='90초 안에 답이 없습니다. 감시 프로그램이 켜져 있는지 확인해 주세요';return;}
+    if(!res){afDeskMsg='150초 안에 답이 없습니다. 감시 프로그램이 켜져 있는지 확인해 주세요';return;}
     const msgs=[],hm=new Date(res.at).toTimeString().slice(0,5);
+    if(res.transfer)msgs.push(`신규DB 가져옴: 정상 ${res.transfer.ok}건 · 불량 ${res.transfer.bad}건`);
     if(res.inflow&&res.inflow.aoa){
       const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(res.inflow.aoa),'15-1');
       const c=res.inflow.counts||{};
