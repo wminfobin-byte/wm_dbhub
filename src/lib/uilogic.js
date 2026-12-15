@@ -93,6 +93,12 @@
     return out;
   }
 
+  // 목표 보고 첫 줄 슬롯 후보 = 분배일 슬롯 중 오후 예상 시간대(시작~마지막 시각) 안. 저녁 슬롯(20시 등)은 그날 오후에 나가지 않는다
+  //  (2026-12-15 사용자: 20시 타임보드를 부킹에 넣었더니 「금일 오후 분배될 20시 타임보드 + 일반 DB」가 됨)
+  function afternoonSlotsOf(slots, date, cut, last) {
+    const lo = +cut, hi = last == null || last === '' ? 99 : +last;
+    return (slots || []).filter(s => s.date === date && +s.hour >= lo && +s.hour <= hi);
+  }
   // 보고 첫 줄의 슬롯 이름: "13시 타임보드(영어)". 상품이 여럿이면 "영어, 일본어".
   function slotLabel(slot, products, productLabels) {
     const kindName = slot.kind === 'sp' ? '스페셜' : '타임보드';
@@ -602,6 +608,6 @@
     RATE_KEYS, normalizeRate, shareFromPercent, pickCum, computeChain,
     parseHolidays, formatHolidays, addApiHolidays,
     SETTINGS_DEFAULTS, stripEmpty, mergeSettings, parseNum, addDays, prevYm, inCurPrevMonth, slotId,
-    slotRefOfRow, countRawBySlot, slotLabel, groupBy, RULES, ruleSummary, dateFromName, paths, pickDaily, ymd,
+    slotRefOfRow, countRawBySlot, slotLabel, afternoonSlotsOf, groupBy, RULES, ruleSummary, dateFromName, paths, pickDaily, ymd,
   };
 });

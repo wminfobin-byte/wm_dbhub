@@ -213,8 +213,7 @@ function onStatus(buf, name) {
 }
 let slotLabelTouched = false;
 function afternoonSlots() {
-  const cut = cfg().afternoonCutoffHour;
-  return S.slots.filter(s => s.date === S.distDate && +s.hour >= cut);
+  return U.afternoonSlotsOf(S.slots, S.distDate, cfg().afternoonCutoffHour, cfg().afternoonLastHour);
 }
 function productsOfSlot(s) {
   const id = slotKey(s);
@@ -305,7 +304,7 @@ const outBox = (id, text, what, sendName) => '<textarea class="out" readonly id=
   (sendName ? '<button class="send" data-sendout="' + id + '" data-what="' + esc(sendName) + '">발송</button>' + sendStHtml(sendName) : '') + '</div>';
 
 async function renderReport() {
-  // 슬롯 이름 후보: 분배일 슬롯 중 오후 예상 시작 시각 이후
+  // 슬롯 이름 후보: 분배일 슬롯 중 오후 예상 시간대(시작~마지막 시각)
   const cands = afternoonSlots();
   const prevChecked = new Set($$('#slotLabelBox [data-lbl]:checked').map(el => el.dataset.lbl));
   // 처음 보이는 후보는 기본으로 체크하고, 한 번 보인 후보는 사람이 고른 상태를 유지한다
@@ -317,7 +316,7 @@ async function renderReport() {
       seen.add(id);
       return '<label><input type="checkbox" data-lbl="' + esc(id) + '"' + (on ? ' checked' : '') + '> ' + esc(U.slotLabel(s, productsOfSlot(s), cfg().productLabels)) + '</label>';
     }).join('') + '</div>'
-    : '<p class="help">' + esc(S.distDate) + ' ' + cfg().afternoonCutoffHour + '시 이후 슬롯이 없습니다. 필요하면 이름을 직접 넣어 주세요.</p>';
+    : '<p class="help">' + esc(S.distDate) + ' ' + cfg().afternoonCutoffHour + '시~' + cfg().afternoonLastHour + '시 슬롯이 없습니다. 필요하면 이름을 직접 넣어 주세요.</p>';
   if (!slotLabelTouched) $('#slotLabel').value = computeSlotLabel();
   await fillAds(false);
 
