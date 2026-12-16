@@ -10,7 +10,7 @@ export const GROUPS = [
 ];
 
 // superOnly: 슈퍼 관리자만 보는 메뉴(권한을 줄 수 없음)
-// kind: accounts(계정 관리, src/app/accounts.mjs) | home(오늘 할 일) | target(목표 도구 화면) | forecast(예상 화면, module = src/forecast/<module>.mjs) | old(아직 옛 화면) | link(새 탭 문서)
+// kind: accounts(계정 관리, src/app/accounts.mjs) | home(오늘 할 일) | target(목표 도구 화면) | forecast(예상 화면·톡이즈 오전 분배, module = src/forecast/<module>.mjs) | old(아직 옛 화면) | link(새 탭 문서)
 export const ROUTES = [
   { id: 'home', hash: '#/home', group: null, label: '오늘 할 일', kind: 'home', desc: '지금 할 일로 가는 바로가기' },
   { id: 'f-analysis', hash: '#/forecast/analysis', group: 'forecast', label: '유입 분석', kind: 'forecast', module: 'analysis', desc: '지난 DB 유입을 요일·시간·매체별로 봅니다' },
@@ -19,6 +19,7 @@ export const ROUTES = [
   { id: 'f-work', hash: '#/forecast/workstatus', group: 'forecast', label: '근무현황', kind: 'forecast', module: 'workstatus', desc: '상담원 근무·주말 근무자 현황' },
   { id: 'f-upload', hash: '#/forecast/upload', group: 'forecast', label: '데이터 올리기', kind: 'forecast', module: 'upload', desc: 'DB 파일·실제 유입 올리기, 공용폴더 자동 불러오기' },
   { id: 'd-today', hash: '#/dist/today', group: 'dist', label: '목표 산정', kind: 'target', target: { tab: 'today' }, when: '아침', hours: [0, 11], desc: '파일을 올려 목표를 산정하고 보고·공유까지' },
+  { id: 'd-morning', hash: '#/dist/morning', group: 'dist', label: '톡이즈 오전 분배', kind: 'forecast', module: 'tzmorning', when: '아침', hours: [9, 12], desc: '근태 확정 뒤 15-14 수량·비중을 넣고 순차 분배합니다' },
   { id: 'd-rooms', hash: '#/dist/rooms', group: 'dist', label: '분배방 만들기', kind: 'target', target: { tab: 'afternoon', pane: 'rooms' }, when: '종일', desc: 'CMS 분배방을 만듭니다(하루 종일)' },
   { id: 'd-afternoon', hash: '#/dist/afternoon', group: 'dist', label: '오후 수량 나누기', kind: 'target', target: { tab: 'afternoon', pane: 'calc' }, when: '14시', hours: [14, 24], desc: '오후 2시 추가 분배 수량을 나눕니다' },
   { id: 'x-raw', hash: '#/detail/raw', group: 'detail', label: 'RAW 단가', kind: 'target', target: { tab: 'raw' }, desc: '① RAW 단가 계산을 자세히 봅니다' },

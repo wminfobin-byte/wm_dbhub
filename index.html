@@ -14,7 +14,7 @@
 <script>
 // 분배·자세히·설정 주소로 바로 열면 목표 도구 파일을 첫 순간부터 한꺼번에 받기 시작한다(다른 PC·느린 망 대비). 목록은 loader.mjs TARGET_ASSETS와 같아야 한다(테스트로 확인).
 // 유입 분석·차주 예상·DB 예상 주소로 바로 열면 그 화면 모듈·CSS·차트 라이브러리를 미리 받는다. 목록은 forecast-open.mjs FORECAST_ASSETS와 같아야 한다(테스트로 확인).
-// 근무현황 주소는 근무현황 목록(WS_ASSETS — 예상 엔진·차트 없이)만. 데이터 올리기 주소는 UP_ASSETS만.
+// 근무현황 주소는 근무현황 목록(WS_ASSETS — 예상 엔진·차트 없이)만. 데이터 올리기 주소는 UP_ASSETS만. 톡이즈 오전 분배 주소는 TZM_ASSETS만(목표 도구 파일 안 받음).
 (function(){var h='';try{h=decodeURIComponent(location.hash);}catch(e){}
 if(/^#\/forecast\/upload(\?|\/?$)/.test(h)){
 var U=["src/forecast/upload.mjs","src/forecast/common.mjs","src/forecast/sync-ui.mjs","src/store/forecast-store.mjs","src/store/forecast-remote.mjs","src/store/forecast-writer.mjs","src/lib/forecast-adopt.mjs","src/store/forecast-sync.mjs","src/store/forecast-fsstore.mjs","src/lib/forecast-core.mjs","src/lib/forecast-state.mjs","src/lib/forecast-upload.mjs","src/lib/forecast-fsplan.mjs","src/app/cdn.mjs","src/forecast/forecast.css"];/*HUB_UP*/
@@ -28,6 +28,10 @@ if(/^#\/forecast\/(analysis|share|prediction)(\?|\/?$)/.test(h)){
 var F=["src/forecast/analysis.mjs","src/forecast/share.mjs","src/forecast/prediction.mjs","src/forecast/common.mjs","src/forecast/old-styles.mjs","src/forecast/sanitize.mjs","src/store/forecast-store.mjs","src/store/forecast-remote.mjs","src/lib/forecast-core.mjs","src/lib/forecast-state.mjs","src/lib/forecast-analysis.mjs","src/lib/forecast-share.mjs","src/lib/forecast-sink.mjs","src/lib/forecast-engine.mjs","src/app/cdn.mjs","src/lib/forecast-prediction.mjs","src/lib/forecast-session.mjs","src/lib/media.mjs","src/lib/schedule-link.mjs","src/store/target-allocs.mjs","src/store/forecast-writer.mjs","src/lib/forecast-adopt.mjs","src/store/forecast-sync.mjs","src/forecast/sync-ui.mjs","src/forecast/booking-form.mjs","src/lib/booking-sync.mjs","src/lib/slot-cost.mjs","src/forecast/forecast.css","https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js","https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"];/*HUB_FORECAST*/
 for(var j=0;j<F.length;j++){var k=document.createElement('link');k.href=F[j];
 if(/\.mjs$/.test(F[j]))k.rel='modulepreload';else{k.rel='preload';k.as=/\.css$/.test(F[j])?'style':'script';}document.head.appendChild(k);}return;}
+if(/^#\/dist\/morning(\?|\/?$)/.test(h)){
+var Z=["src/forecast/tzmorning.mjs","src/lib/tzm-view.mjs","src/lib/tzm-calc.mjs","src/forecast/tzmorning.css"];/*HUB_TZM*/
+for(var z=0;z<Z.length;z++){var y=document.createElement('link');y.href=Z[z];
+if(/\.mjs$/.test(Z[z]))y.rel='modulepreload';else{y.rel='preload';y.as='style';}document.head.appendChild(y);}return;}
 if(!/^#\/(dist|detail|settings)\//.test(h))return;
 var A=["src/target/markup.html","src/target/target.css","src/target/afdist.css","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js","src/lib/layout.js","src/lib/classify.js","src/lib/post.js","src/lib/autofeed.js","src/lib/booking.js","src/lib/naver.js","src/lib/inputs.js","src/lib/oneclick.js","src/lib/pricing.js","src/lib/export.js","src/lib/prevcontract.js","src/lib/reports.js","src/lib/xlsxpatch.js","src/lib/coeff.js","src/lib/outputs.js","src/lib/prevsheet.js","src/lib/afternoon.js","src/lib/special.js","src/lib/uilogic.js","src/lib/store.js","src/lib/fsaccess.js","src/lib/sync.js","src/target/ui-core.js","src/target/ui-settings.js","src/target/ui-input.js","src/target/ui-output.js","src/target/ui-coeff.js","src/target/ui-today.js","src/target/afdist.js"];/*HUB_ASSETS*/
 for(var i=0;i<A.length;i++){var l=document.createElement('link');l.rel='preload';l.href=A[i];
