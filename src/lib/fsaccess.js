@@ -141,5 +141,14 @@
     return (await fh.getFile()).arrayBuffer();
   }
 
-  return { supported, connect, restore, requestPermission, ensureWritable, listFiles, listDirs, readFile, exists, ensureDir, writeFile, removeFile, split };
+  // 파일 수정 시각(ms). 없으면 null
+  async function modifiedAt(rootHandle, relPath) {
+    try {
+      const parts = split(relPath);
+      const d = await dirOf(rootHandle, parts.slice(0, -1).join('/'));
+      return (await (await d.getFileHandle(parts[parts.length - 1])).getFile()).lastModified;
+    } catch (e) { return null; }
+  }
+
+  return { supported, connect, restore, requestPermission, ensureWritable, listFiles, listDirs, readFile, exists, ensureDir, writeFile, removeFile, modifiedAt, split };
 });

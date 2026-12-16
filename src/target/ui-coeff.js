@@ -285,14 +285,16 @@ async function writeOut(useFs, relDir, name, bytes, opt) {
 // 내용이 다르면 물어본 뒤 _자동백업에 옛 파일을 복사하고 덮어쓴다. 공용폴더가 아니거나 원본이 없으면 null
 // 끌어 놓은 분배표가 결과 파일(…_광고비…)이면 원본이 아니다(방금 만든 결과를 옛 결과로 덮지 않게, QA I-1)
 const isResultName = (name, resultName) => name === resultName || /_광고비/.test(String(name || ''));
-async function saveSourceCopy(useFs, relDir, name, buf) {
+// opt.ask=false: 내용이 달라도 묻지 않고 바꾼다(오후 [발송] 때, 옛 파일은 그대로 _자동백업에)
+async function saveSourceCopy(useFs, relDir, name, buf, opt) {
+  opt = opt || {};
   if (!useFs || !name || !buf) return null;
   const rel = relDir + '/' + name;
   let backup = null;
   if (await M.fsaccess.exists(S.fsRoot, rel)) {
     const a = new Uint8Array(await M.fsaccess.readFile(S.fsRoot, rel)), b = new Uint8Array(buf);
     if (a.length === b.length && a.every((x, i) => x === b[i])) return { ok: true, text: '원본이 이미 있습니다: ' + name };
-    if (!confirm(name + '\n일자 폴더에 이름이 같은 다른 파일이 있습니다. 끌어놓은 원본으로 바꾸시겠습니까?\n(바꾸기 전 원본은 00 DB_분배/_자동백업에 복사해 둡니다)')) return { ok: false, text: '원본을 저장하지 않았습니다: ' + name };
+    if (opt.ask !== false && !confirm(name + '\n일자 폴더에 이름이 같은 다른 파일이 있습니다. 끌어놓은 원본으로 바꾸시겠습니까?\n(바꾸기 전 원본은 00 DB_분배/_자동백업에 복사해 둡니다)')) return { ok: false, text: '원본을 저장하지 않았습니다: ' + name };
     backup = await backupExisting(rel, name);
   }
   await M.fsaccess.writeFile(S.fsRoot, rel, buf, { overwrite: true });

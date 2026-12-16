@@ -17,6 +17,7 @@ async function loadKind(it) {
   if (it.kind === 'users') return mergeUsers(M.inputs.readIdMapFromUsers(it.wb || readBook(it.buf)), it.name);
   const id = OC.KINDS[it.kind].box;
   const el = document.getElementById(id);
+  if (typeof it.lastModified === 'number') (S.srcMod || (S.srcMod = {}))[it.name] = it.lastModified;
   await FILEBOX[id].onLoad(it.buf, it.name);
   const n = el && el.querySelector('.name'); if (n) n.textContent = it.name;
   // 같은 분배표를 보여 주는 ③ 칸 이름도 맞춘다
@@ -497,6 +498,11 @@ async function sendReportNow(what, text) {
   const prev = Object.values(await readSendResults()).find(r => r && r.ok && r.distDate === S.distDate && r.message === message);
   const again = prev ? '\n\n※ 이 문구는 이미 ' + hmOf(prev.at) + '에 보냈습니다. 또 보내시겠습니까?' : '';
   if (!confirm('메터모스트 [WM]센터 영업 논의 방으로 바로 발송됩니다. 발송하시겠습니까?' + again + '\n\n[' + what + ']\n' + message)) { saySend(what, '', '보내지 않았습니다'); return; }
+  // 분배 현황 보고·재보고 [발송]이면 오후에 새로 올린 현황표·RAW를 아침 일자 폴더에 덮어쓴다(2026-12-16 사용자)
+  if (/^분배 현황/.test(String(what))) {
+    try { const t = await saveDistSourcesOnSend(); if (t) toast(t); }
+    catch (e) { console.error(e); toast('현황표·RAW를 일자 폴더에 저장하지 못했습니다: ' + e.message); }
+  }
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const by = shareSender();   // ⑤ 공유와 같은 보내는 사람(허브는 로그인 계정)
   const req = { id, at: Date.now(), distDate: S.distDate, what, message, by };
@@ -511,5 +517,26 @@ async function sendReportNow(what, text) {
     return;
   }
   saySend(what, 'warn', '3분 안에 답이 없습니다. 감시 프로그램이 켜져 있는지 확인해 주세요(요청은 15분까지 유효합니다)');
+}
+// 오후에 새로 올린 현황표(분배표 칸)·RAW를 그날 일자 폴더(아침에 만든 폴더)에 덮어쓴다. 옛 파일은 _자동백업에.
+// 그날 원본 이름이고 일자 폴더 파일보다 새것일 때만(uilogic.afternoonSaves). 일자 폴더가 없으면 만들지 않는다. 반환: 알릴 글
+async function saveDistSourcesOnSend() {
+  const folder = U.pickDayFolder(await M.fsaccess.listDirs(S.fsRoot, U.DIST_DIR), S.distDate);
+  if (!folder) return '';
+  const dir = U.DIST_DIR + '/' + folder;
+  const src = { plan: [S.planName, S.planBuf], raw: [S.rawName, S.rawBuf] };
+  const files = [], existing = {};
+  for (const [kind, [name, buf]] of Object.entries(src)) {
+    if (!name || !buf) continue;
+    files.push({ kind, name, lastModified: (S.srcMod || {})[name] });
+    existing[name] = await M.fsaccess.modifiedAt(S.fsRoot, dir + '/' + name);
+  }
+  const out = [];
+  for (const d of U.afternoonSaves({ distDate: S.distDate, files, existing })) {
+    if (!d.save) continue;
+    const r = await saveSourceCopy(true, dir, d.name, src[d.kind][1], { ask: false });
+    if (r) out.push(r.ok ? folder + '/' + d.name + ' 덮어씀' : r.text);
+  }
+  return out.length ? out.join(', ') : '';
 }
 function sendReport(what, text) { sendReportNow(what, text).catch(e => { console.error(e); saySend(what, 'bad', '발송 오류: ' + e.message); }); }

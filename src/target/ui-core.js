@@ -75,7 +75,7 @@ function fileBox(id, opt) {
     '<span class="daily"></span><span class="name"></span>';
   el.querySelector('input[type=file]').addEventListener('change', async ev => {
     const f = ev.target.files[0]; if (!f) return;
-    await loadInto(id, await f.arrayBuffer(), f.name);
+    await loadInto(id, await f.arrayBuffer(), f.name, f.lastModified);
     ev.target.value = '';
   });
 }
@@ -100,7 +100,9 @@ function fileBox(id, opt) {
   });
 })();
 
-async function loadInto(id, buf, name) {
+// lastModified: 직접 올린 파일의 수정 시각(오후 [발송] 때 일자 폴더에 덮어쓸지 볼 때, 2026-12-16)
+async function loadInto(id, buf, name, lastModified) {
+  if (typeof lastModified === 'number') (S.srcMod || (S.srcMod = {}))[name] = lastModified;
   const opt = FILEBOX[id];
   const el = document.getElementById(id);
   try {

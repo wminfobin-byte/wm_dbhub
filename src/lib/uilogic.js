@@ -488,6 +488,24 @@
       backupDir: DIST_DIR + '/_자동백업',
     };
   }
+  // 오후 [발송] 때 일자 폴더에 덮어쓸 원본(2026-12-16 사용자): 현황표 「DB 분배 현황표_YYYY_MM_DD(_토요).xlsx」, RAW 「일반 DB 분배 RAW_YYYY_MM_DD(_토요).xlsx」.
+  // files = [{kind:'plan'|'raw', name, lastModified}], existing = {이름: 일자 폴더 파일 수정 시각 | null(없음)}.
+  // 올린 파일이 폴더 파일보다 새것일 때만 저장한다(아침에 읽어 둔 옛 파일로 낮에 고친 파일을 덮지 않게). 반환 [{kind, name, save, why}]
+  function afternoonSaves(o) {
+    const day = String(o.distDate || '').replace(/-/g, '_');
+    const want = { plan: 'DB 분배 현황표_' + day, raw: '일반 DB 분배 RAW_' + day };
+    const ex = o.existing || {};
+    return (o.files || []).map(f => {
+      const base = want[f.kind];
+      const okName = !!base && (f.name === base + '.xlsx' || f.name === base + '_토요.xlsx');
+      if (!okName) return { kind: f.kind, name: f.name, save: false, why: '그날 원본 이름(' + (base || '') + '.xlsx)이 아니라 저장하지 않았습니다' };
+      if (typeof f.lastModified !== 'number') return { kind: f.kind, name: f.name, save: false, why: '새로 올린 파일이 아니라 그대로 두었습니다' };
+      const cur = ex[f.name];
+      if (typeof cur === 'number' && f.lastModified <= cur) return { kind: f.kind, name: f.name, save: false, why: '일자 폴더 파일이 더 새것이거나 같아 그대로 두었습니다' };
+      return { kind: f.kind, name: f.name, save: true, why: '' };
+    });
+  }
+
   // 일자 폴더: 토요일은 'YYMMDD_토요'가 먼저, 평일은 'YYMMDD'가 먼저. 그다음 'YYMMDD_꼬리표' 폴더. 없으면 null(새로 만들 이름은 outputPaths.dayFolder)
   function pickDayFolder(dirNames, distDate) {
     const yymmdd = distDate.slice(2).replace(/-/g, '');
@@ -607,7 +625,7 @@
     pickPrevDay, diffIdMap, mergeUsersIntoIdMap, usersFeedPlan, keepFeedEntries, idMapBanner, unmatchedSummary, unmatchedConfirmText, shareProblems, validShareText, shouldOfferToday,
     RATE_KEYS, normalizeRate, shareFromPercent, pickCum, computeChain,
     parseHolidays, formatHolidays, addApiHolidays,
-    SETTINGS_DEFAULTS, stripEmpty, mergeSettings, parseNum, addDays, prevYm, inCurPrevMonth, slotId,
+    SETTINGS_DEFAULTS, stripEmpty, mergeSettings, parseNum, afternoonSaves, addDays, prevYm, inCurPrevMonth, slotId,
     slotRefOfRow, countRawBySlot, slotLabel, afternoonSlotsOf, groupBy, RULES, ruleSummary, dateFromName, paths, pickDaily, ymd,
   };
 });
