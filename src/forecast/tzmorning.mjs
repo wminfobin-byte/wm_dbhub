@@ -82,13 +82,21 @@ function confirmHtml(v) {
   const cell = (x, ok) => (x == null ? '<td class="tzm-n">없음</td>' : `<td class="${ok ? 'tzm-y' : 'tzm-n'}">${esc(x)}</td>`);
   const head = c.rows.map(r => `<th>${esc(r.team)}팀</th>`).join('');
   const temp = c.rows.map(r => cell(r.temp, r.temp === 'O')).join('');
-  const conf = c.rows.map(r => cell(r.confirmed, r.ok)).join('');
+  // 확정 칸에 CMS처럼 「Y (n)」. (2) 이상은 확정이 다시 눌린 것이라 빨갛게
+  const conf = c.rows.map(r => (r.confirmed == null ? cell(null) : `<td class="${r.again ? 'tzm-n tzm-again' : r.ok ? 'tzm-y' : 'tzm-n'}">${esc(r.confirmed)}${r.n != null ? ` (${r.n})` : ''}</td>`)).join('');
   const note = c.ok ? '<span class="tzm-tag ok">모두 확정</span>'
     : c.stopped ? '<span class="tzm-tag bad">12:00까지 확정되지 않아 오늘 확인을 멈췄습니다</span>'
     : c.at == null ? '<span class="tzm-tag">확정 현황을 아직 읽지 못했습니다</span>'
     : '<span class="tzm-tag warn">확정을 기다립니다(감시 프로그램이 09:30부터 30초마다 확인)</span>';
   return `<div class="tzm-line"><strong>근태 확정</strong>${note}${c.at ? `<span class="hub-muted">${esc(hhmmOf(c.at))} 기준</span>` : ''}</div>
-<table class="tzm-t tzm-cf"><thead><tr><th></th>${head}</tr></thead><tbody><tr><th>임시저장</th>${temp}</tr><tr><th>확정</th>${conf}</tr></tbody></table>`;
+<table class="tzm-t tzm-cf"><thead><tr><th></th>${head}</tr></thead><tbody><tr><th>임시저장</th>${temp}</tr><tr><th>확정</th>${conf}</tr></tbody></table>${changesHtml(v)}`;
+}
+
+/** 확정이 다시 눌려 근태를 다시 불러온 기록. 바뀐 사람이 있으면 진하게 */
+function changesHtml(v) {
+  const list = v.attChanges || [];
+  if (!list.length) return '';
+  return list.map(ch => `<p class="tzm-band${ch.n ? ' bad' : ' ok'}">${esc(ch.text)}${ch.n ? '. 사람별 수량을 다시 확인해 주세요.' : ''}</p>`).join('');
 }
 
 function headHtml(S, v, busy) {

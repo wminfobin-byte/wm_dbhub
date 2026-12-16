@@ -15,6 +15,7 @@
 .tzm-band { padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); margin: 8px 0; }
 .tzm-band.bad { background: var(--bad-soft); color: var(--bad); }
 .tzm-band.ok { background: var(--ok-soft); color: var(--ok); }
+.tzm-cf td.tzm-again { background: var(--bad-soft); color: var(--bad); font-weight: 700; }
 .tzm-warn { color: var(--warn); }
 .tzm-bad { color: var(--bad); }
 .tzm-t { border-collapse: collapse; font-size: var(--fs-table); margin: 6px 0; }

@@ -157,7 +157,9 @@ export function tzmConfirmView({ confirm, data, teams, today }) {
   for (const r of (pick ? pick.rows : [])) by.set(teamNo(r.team), r);
   const rows = (teams || []).map(t => {
     const r = by.get(teamNo(t));
-    return { team: teamNo(t), temp: r ? r.temp || 'X' : null, confirmed: r ? r.confirmed || 'N' : null, ok: !!r && r.confirmed === 'Y' };
+    // n = 확정 누른 횟수(15-2 「(n)」, cnt−1). 2 이상이면 CMS처럼 빨갛게(again) — 근태가 바뀌었을 수 있다(2026-12-16 사용자)
+    const cnt = r && r.cnt != null ? +r.cnt : null, n = cnt != null && cnt >= 2 ? cnt - 1 : null;
+    return { team: teamNo(t), temp: r ? r.temp || 'X' : null, confirmed: r ? r.confirmed || 'N' : null, ok: !!r && r.confirmed === 'Y', cnt, n, again: n != null && n >= 2 };
   });
   const missing = rows.filter(r => !r.ok);
   const stopped = !!(confirm && confirm.date === today && confirm.stoppedAt && !confirm.ok);
@@ -165,6 +167,35 @@ export function tzmConfirmView({ confirm, data, teams, today }) {
     rows, ok: rows.length > 0 && missing.length === 0, at: pick ? pick.at : null, from: pick ? pick.from : null, stopped,
     text: missing.map(r => (r.confirmed == null ? `${r.team}팀 표에 없음` : `${r.team}팀 ${r.temp}/${r.confirmed}`)).join(', '),
   };
+}
+
+/** 확정 횟수 글: 2 → 「(1)」, 1 → 「임시저장」, 0·없음 → 「X」 */
+export const tzmCntText = c => (c == null || +c < 1 ? 'X' : +c === 1 ? '임시저장' : `(${+c - 1})`);
+const cntDesc = list => (list || []).map(c => `${teamNo(c.team)}팀 ${tzmCntText(c.from)}→${tzmCntText(c.to)}`).join(', ');
+const ATT_WHAT = { 오늘: '오늘', 전날: '전날', 그룹: '그룹' };
+function attChangeText(a) {
+  if (a.what === '명단') return a.from == null ? `${a.name} 명단에 새로 들어옴(${a.to || '-'})` : `${a.name} 명단에서 빠짐`;
+  return `${a.name} ${ATT_WHAT[a.what] || a.what} ${a.from || '빈칸'} → ${a.to || '빈칸'}`;
+}
+/** 감시 프로그램이 확정 횟수가 바뀌어 다시 불러온 기록(오늘) → [{at, text, n}] */
+function attChangeLines(confirm, today) {
+  const list = confirm && confirm.date === today && Array.isArray(confirm.changes) ? confirm.changes : [];
+  return list.map(ch => {
+    const att = Array.isArray(ch.att) ? ch.att : [];
+    const who = att.length ? '바뀐 사람: ' + att.map(attChangeText).join(', ') : '바뀐 사람은 없습니다.';
+    return { at: ch.at, n: new Set(att.map(a => a.name)).size, text: `${hhmmOf(+ch.at)} ${cntDesc(ch.teams)} 확정이 다시 눌려 근태를 다시 불러왔습니다. ${who}` };
+  });
+}
+/** 확정이 다시 눌렸는데 아직 새 근태로 계산하지 못했으면 막는 글, 아니면 null */
+function againWhyOf(confirm, data, teams, today) {
+  if (!confirm || confirm.date !== today) return null;
+  if (confirm.stale) return `근태 확정이 다시 눌렸습니다(${cntDesc(confirm.staleTeams) || '팀 확인 중'}). 다시 모두 확정되면 근태를 새로 불러옵니다. 그때까지 저장과 실행을 막습니다`;
+  if (!data || data.date !== today || !Array.isArray(data.confirm) || !data.confirm.length || !Array.isArray(confirm.rows) || !confirm.rows.length) return null;
+  if (!(+confirm.at > +data.at)) return null;   // 확정 표가 데이터보다 새것일 때만 비교
+  const cntOf = (rows, t) => { const r = rows.find(x => teamNo(x.team) === teamNo(t)); return r && r.cnt != null ? +r.cnt : null; };
+  // 불러올 때 이미 확정(cnt 2 이상)이던 팀만 본다. 그때 미확정이던 팀은 확정되면 감시 프로그램이 처음 불러오기를 한다
+  const diff = (teams || []).filter(t => { const a = cntOf(data.confirm, t); return a != null && a >= 2 && a !== cntOf(confirm.rows, t); }).map(t => ({ team: t, from: cntOf(data.confirm, t), to: cntOf(confirm.rows, t) }));
+  return diff.length ? `근태 확정이 다시 눌렸습니다(${cntDesc(diff)}). 감시 프로그램이 근태를 다시 불러오는 중입니다(30초 안). 그때까지 저장과 실행을 막습니다` : null;
 }
 
 const busyOf = (status, today, now) => !!status && status.state === 'running' && status.date === today
@@ -182,6 +213,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
     confirm: tzmConfirmView({ confirm, data, teams: cfg.settings.teams, today }), settings: cfg.settings, adjust: cfg.adjust,
     summary: null, rows: [], totals: { send: 0, plan: 0, people: 0 }, weights: [], hold: null, warnings: [],
     canSave: false, canCheck: false, canRun: false, canForce: false, canRelease: false, planKey: null, request: null, slack: cfg.settings.holdSlack,
+    attChanges: attChangeLines(confirm, today), again: null,
   };
   if (!data || typeof data !== 'object' || !Array.isArray(data.people)) {
     out.blocked = '불러온 데이터가 없습니다. [불러오기]를 눌러 주세요';
@@ -240,9 +272,11 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   out.request = { send, weights: plan.weights, hold };
 
   // 막는 까닭(맨 앞 하나만 글로). 계산 미리 보기는 늘 그린다
+  out.again = out.notToday ? null : againWhyOf(confirm, data, cfg.settings.teams, today);
   const why = out.notToday ? `오늘 데이터가 아닙니다(${data.date || '날짜 없음'} 데이터). [불러오기]를 눌러 주세요`
     : !out.rows.length ? '명단이 비어 있습니다. [불러오기]를 다시 눌러 주세요'
     : noKey.length ? 'user_key가 없는 사람이 있어 저장할 수 없습니다. [불러오기]를 다시 눌러 주세요'
+    : out.again ? out.again
     : !out.confirm.ok ? `근태가 아직 확정되지 않았습니다(${out.confirm.text || '확정 표 없음'}). 모두 Y가 되면 저장할 수 있습니다`
     : out.totals.send <= 0 ? '보낼 수량이 모두 0입니다'
     : null;
@@ -256,7 +290,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   const saveOk = !!last && last.mode === 'save' && last.state === 'done' && last.saved === true && !last.error && last.planKey === out.planKey;
   const ranSame = !!st && st.mode === 'run' && st.planKey === out.planKey && (st.outcome === 'ok' || st.outcome === 'unknown');
   out.saveOk = saveOk;
-  out.canRun = saveOk && !out.notToday && out.confirm.ok && !ranSame && !out.busy;
+  out.canRun = saveOk && !out.notToday && out.confirm.ok && !out.again && !ranSame && !out.busy;
   out.canForce = !!st && st.mode === 'run' && st.outcome === 'unknown' && st.planKey === out.planKey && !out.notToday && !out.busy;
   out.canRelease = tzmHoldMayRemain(st) && !out.busy;
   return out;
