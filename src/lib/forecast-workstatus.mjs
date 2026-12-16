@@ -13,7 +13,7 @@ export const WS_BOXES = ['wsRoot', 'wsPastePreview'];
 /** 옛 버튼 함수(엔진 WS_ACTION_ROOTS와 같음) */
 export const WS_ACTIONS = ['wsSetMgr', 'wsToggleCenter', 'wsToggleHoliday', 'wsToggleOvList', 'wsUndoOverride', 'wsClearOverrides', 'wsOpenDir', 'wsSaveDir',
   'wsCopyReport', 'wsHsPick', 'wsHsDownloadWorkers', 'wsDownloadExcel', 'hwPrepUpload', 'wsApplyPaste',
-  'wsCellToggle', 'wsHsSetMode', 'wsHsPickIf', 'wsReportSetDs', 'wsAttendanceUpload'];
+  'wsCellToggle', 'wsHsSetMode', 'wsHsPickIf', 'wsReportSetDs', 'wsAttendanceUpload', 'wsSetViewMonth'];
 // 붙여넣기 미리보기(옛 oninput)도 버튼처럼 부른다
 const CALLABLE = [...WS_ACTIONS, 'wsPreviewPaste'];
 

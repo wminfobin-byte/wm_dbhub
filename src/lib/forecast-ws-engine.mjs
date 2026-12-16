@@ -5,7 +5,7 @@
 //   localStorage·fetch: 쓰지 않음. 네트워크는 엑셀 라이브러리 받기(env.loadScript·env.loadStyleXlsx)만.
 // 부르는 감시 프로그램 파일: 없음
 /* eslint-disable */
-export const ENGINE_FUNCTIONS = ["classifyStaffGroup","formatDate","hideLoading","hwAddSheet","hwAtt","hwBook","hwByCenter","hwCell","hwCellText","hwColL","hwColN","hwCopyCell","hwEsc","hwFinish","hwFirstTab","hwIndiv","hwParseRows","hwPeopleOfMonth","hwPerf","hwPrepUpload","hwRowXml","hwSST","hwSave","hwSetViews","hwSheetName","hwSheetShell","hwShiftF","hwStyle","hwTxtDates","hwUnesc","idbPut","markDirty","processAttendanceFile","saveAttendance","showLoading","updateLoading","wsActiveCenters","wsAllPeople","wsApplyMgrs","wsApplyPaste","wsArchiveCurrent","wsAttendanceUpload","wsBuild","wsCellToggle","wsClearOverrides","wsClosePaste","wsCol","wsCopyReport","wsCountOne","wsDateHdrF","wsDirGet","wsDirLines","wsDisp","wsDownloadExcel","wsEligibleCenters","wsEsc","wsExtractMgrs","wsFileDate","wsFileDs","wsFindCenters","wsGroupOf","wsHdr","wsHistAdd","wsHistAt","wsHistSync","wsHoliCandidates","wsHsCalc","wsHsDays","wsHsDownloadWorkers","wsHsHTML","wsHsPeople","wsHsPick","wsHsPickIf","wsHsSetMode","wsHsTable","wsHsWorkers","wsIsHoliday","wsJoinDs","wsLoadLibs","wsLoadScript","wsMatchNames","wsMgrHTML","wsMgrLabel","wsMgrName","wsMgrSlotKey","wsModelHTML","wsModelSchedule","wsModelSummary","wsMonth","wsName","wsOpenDir","wsOvListHTML","wsParseMgrChunk","wsParsePaste","wsParseVal","wsPasteMode","wsPersist","wsPreviewPaste","wsRC","wsRememberMgr","wsRender","wsReportDays","wsReportDefault","wsReportHTML","wsReportSetDs","wsReportText","wsRetiredNote","wsRosterKey","wsSaveDir","wsSerial","wsSetMgr","wsSetOverride","wsSumF","wsSumNum","wsSumRow","wsToSheet","wsToggleCenter","wsToggleHoliday","wsToggleOvList","wsTypeCols","wsUndoOverride","wsUpdateRoster","wsXStyle","ysSerial"];
+export const ENGINE_FUNCTIONS = ["classifyStaffGroup","formatDate","hideLoading","hwAddSheet","hwAtt","hwBook","hwByCenter","hwCell","hwCellText","hwColL","hwColN","hwCopyCell","hwEsc","hwFinish","hwFirstTab","hwIndiv","hwParseRows","hwPeopleOfMonth","hwPerf","hwPrepUpload","hwRowXml","hwSST","hwSave","hwSetViews","hwSheetName","hwSheetShell","hwShiftF","hwStyle","hwTxtDates","hwUnesc","idbPut","markDirty","processAttendanceFile","saveAttendance","showLoading","updateLoading","wsActiveCenters","wsAllPeople","wsApplyMgrs","wsApplyPaste","wsArchiveCurrent","wsAttendanceUpload","wsBuild","wsCellToggle","wsClearOverrides","wsClosePaste","wsCol","wsCopyReport","wsCountOne","wsDateHdrF","wsDirGet","wsDirLines","wsDisp","wsDownloadExcel","wsEligibleCenters","wsEsc","wsExtractMgrs","wsFileDate","wsFileDs","wsFindCenters","wsGroupOf","wsHdr","wsHistAdd","wsHistAt","wsHistSync","wsHoliCandidates","wsHsCalc","wsHsDays","wsHsDownloadWorkers","wsHsHTML","wsHsPeople","wsHsPick","wsHsPickIf","wsHsSetMode","wsHsTable","wsHsWorkers","wsIsHoliday","wsJoinDs","wsLoadLibs","wsLoadScript","wsMatchNames","wsMgrHTML","wsMgrLabel","wsMgrName","wsMgrSlotKey","wsModelHTML","wsModelSchedule","wsModelSummary","wsMonth","wsName","wsOpenDir","wsOvListHTML","wsParseMgrChunk","wsParsePaste","wsParseVal","wsPasteMode","wsPersist","wsPreviewPaste","wsRC","wsRememberMgr","wsRender","wsReportDays","wsReportDefault","wsReportHTML","wsReportSetDs","wsReportText","wsRetiredNote","wsRosterKey","wsSaveDir","wsSerial","wsSetMgr","wsSetOverride","wsSetViewMonth","wsSumF","wsSumNum","wsSumRow","wsToSheet","wsToggleCenter","wsToggleHoliday","wsToggleOvList","wsTypeCols","wsUndoOverride","wsUpdateRoster","wsViewFile","wsViewFileDate","wsViewMonths","wsViewPeople","wsViewSelHTML","wsViewYm","wsXStyle","ysSerial"];
 export const ENGINE_STATE = ["KR_HOLI_SET","attendanceData","attendanceFiles","attendanceMonth","wsAttArchive","wsCenters","wsHist","wsHoliExtra","wsManagers","wsMgrDir","wsOverrides","wsRoster"];
 export const ENGINE_PURE = [];
 export function makeEngine(env) {
@@ -505,7 +505,7 @@ function wsArchiveCurrent(){
 async function wsAttendanceUpload(x){var file=x&&x.files?x.files[0]:Array.isArray(x)?x[0]:x;if(!file)return false;try{var r=await processAttendanceFile(file);var six=String(file.name||'').match(/^WM_근태보고_그룹_(\d{6})(\.xlsx?)$/);if(!r.month&&six&&file.lastModified){r.fileName='WM_근태보고_그룹_'+six[1]+'_'+formatDate(new Date(file.lastModified)).replace(/-/g,'')+six[2];r.month=six[1].slice(0,4)+'-'+six[1].slice(4);}var hd=(r.head||[]).map(function(v){return String(v).trim();});if(hd[0]!=='담당'||hd[2]!=='센터'||hd[4]!=='이름')throw new Error('근태보고 파일이 아닙니다(첫 줄이 담당·그룹·센터·팀·이름·입사일인 WM_근태보고_그룹 파일을 올려 주세요)');if(!r.people.length)throw new Error('이름이 있는 사람 줄을 찾지 못했습니다(근태보고 파일이 맞는지 확인)');if(!r.month)throw new Error('파일 이름에서 날짜를 찾지 못했습니다(WM_근태보고_그룹_YYYYMMDD.xls 또는 공용폴더의 WM_근태보고_그룹_YYYYMM.xls 이름 그대로 올려 주세요)');wsUpdateRoster();attendanceData=r.people;attendanceMonth=r.month;attendanceFiles=[r.fileName];await saveAttendance();wsUpdateRoster();wsArchiveCurrent();wsRender();return true;}catch(err){alert('근태 파일 오류: '+err.message);return false;}}
 function wsBuild(){
     var M=wsMonth();if(!M)return null;
-    var centers=wsActiveCenters(),people=[],days=[],src=wsAllPeople();
+    var centers=wsActiveCenters(),people=[],days=[],src=wsViewPeople();
     M.weeks.forEach(function(w){w.days.forEach(function(d){days.push(d);});});
     centers.forEach(function(c){
         src.forEach(function(p){
@@ -784,7 +784,7 @@ function wsHsPeople(ym){
     if(ym===attendanceMonth)return wsAllPeople();
     var a=wsAttArchive[ym];return a?a.people:[];
 }
-function wsHsPick(ds){var d=wsHsDays().find(function(x){return x.ds===ds;});if(!d){alert('근태파일이 보관된 달의 날짜만 볼 수 있습니다');wsRender();return;}_wsHsDs=ds;_wsHsMode=d.wkDay&&!d.hol?'off':'work';var y=window.scrollY;wsRender();window.scrollTo(0,y);}
+function wsHsPick(ds){var d=wsHsDays().find(function(x){return x.ds===ds;});if(!d){alert('근태파일이 보관된 달의 날짜만 볼 수 있습니다');wsRender();return;}_wsHsDs=ds;window._wsViewYm=d.ym;_wsHsMode=d.wkDay&&!d.hol?'off':'work';var y=window.scrollY;wsRender();window.scrollTo(0,y);}
 function wsHsPickIf(v){if(v)wsHsPick(v);}
 function wsHsSetMode(m){_wsHsMode=m;wsRender();}
 function wsHsTable(title,t,o,cls,enr){
@@ -1032,7 +1032,7 @@ function wsModelSummary(B){
 }
 function wsMonth(){
     if(!attendanceMonth||!attendanceData.length)return null;
-    var y=+attendanceMonth.slice(0,4),m=+attendanceMonth.slice(5,7);
+    var VY=wsViewYm(),y=+VY.slice(0,4),m=+VY.slice(5,7);
     var first=new Date(y,m-1,1),off=(first.getDay()+6)%7,weeks=[];
     for(var w=0;w<6;w++){
         var days=[];
@@ -1043,7 +1043,7 @@ function wsMonth(){
         }
         weeks.push({days:days,used:days.some(function(d){return d.inM;})});
     }
-    return{y:y,m:m,weeks:weeks,fileDate:wsFileDate()};
+    return{y:y,m:m,weeks:weeks,fileDate:wsViewFileDate()};
 }
 function wsName(n){return String(n||'').replace(/^\s*\([^)]*\)\s*/,'').trim();}
 function wsOpenDir(){var w=document.getElementById('wsDirBox');if(!w)return;w.style.display=w.style.display==='none'?'':'none';}
@@ -1136,9 +1136,9 @@ function wsPreviewPaste(){
     var mode=wsPasteMode(),modeTxt={add:'출근 체크',replace:'명단으로 교체',remove:'출근 삭제'}[mode];
     var h='';
     r.segs.forEach(function(s){
-        var d=new Date(s.ds+'T00:00:00'),inM=s.ds.slice(0,7)===attendanceMonth;
+        var d=new Date(s.ds+'T00:00:00'),inM=s.ds.slice(0,7)===wsViewYm();
         h+='<div class="ws-pv-seg"><div class="ws-pv-h">'+(d.getMonth()+1)+'/'+d.getDate()+'('+WS_DOW[d.getDay()]+') · '+(s.cen.length?s.cen.join(', ')+'센터':'센터 미지정(전체에서 검색)')+' · '+modeTxt+' '+s.found.length+'명</div>';
-        if(!inM)h+='<div style="color:var(--red);">⚠ 근태파일 월('+attendanceMonth+')과 다른 날짜입니다. 저장은 되지만 해당 월 근태파일을 올렸을 때 반영됩니다.</div>';
+        if(!inM)h+='<div style="color:var(--red);">⚠ 보고 있는 달('+wsViewYm()+')과 다른 날짜입니다. 저장은 되지만 그 달을 볼 때 반영됩니다(그 달 근태파일이 있어야 함).</div>';
         h+=s.found.map(function(pp){return'<span class="ws-pv-name">'+wsEsc(pp.name)+(s.cen.length?'':' <small>'+wsEsc(pp.center)+'</small>')+'</span>';}).join('');
         if(mode==='replace'&&s.cen.length){
             var off=s.pool.filter(function(pp){return s.found.indexOf(pp)<0&&pp.cells[s.ds]&&pp.cells[s.ds].v===1;});
@@ -1165,9 +1165,9 @@ function wsRender(){
     var B=wsBuild();
     if(B)wsArchiveCurrent();
     if(!B){root.innerHTML='<div class="empty-state" style="display:block;"><div style="font-size:3rem;">&#128197;</div><p>우측 상단 [데이터 업로드] → <b>근태보고</b> 파일을 올리면 종합현황·근무일정이 표시됩니다</p></div>';return;}
-    var ovCnt=0;Object.keys(wsOverrides).forEach(function(ds){if(ds.slice(0,7)===attendanceMonth)ovCnt+=Object.keys(wsOverrides[ds]).length;});
+    var ovCnt=0;Object.keys(wsOverrides).forEach(function(ds){if(ds.slice(0,7)===wsViewYm())ovCnt+=Object.keys(wsOverrides[ds]).length;});
     var elig=wsEligibleCenters(),act=B.centers;
-    var h='<div class="ws-bar"><div class="ws-meta"><b>'+B.M.y+'년 '+B.M.m+'월</b> 근무현황 · 근태파일 <b>'+wsEsc(attendanceFiles[0]||'')+'</b> · 대상 '+B.people.length+'명'+wsRetiredNote(B)+(ovCnt?' · <a href="javascript:void(0)" onclick="wsToggleOvList()" style="color:#7c3aed;font-weight:600;text-decoration:underline;">수동 변경 '+ovCnt+'건 '+(_wsOvOpen?'▲':'▼')+'</a>':'')+'</div>';
+    var h='<div class="ws-bar"><div class="ws-meta">'+wsViewSelHTML(B)+' 근무현황 · 근태파일 <b>'+wsEsc(wsViewFile())+'</b> · 대상 '+B.people.length+'명'+wsRetiredNote(B)+(ovCnt?' · <a href="javascript:void(0)" onclick="wsToggleOvList()" style="color:#7c3aed;font-weight:600;text-decoration:underline;">수동 변경 '+ovCnt+'건 '+(_wsOvOpen?'▲':'▼')+'</a>':'')+'</div>';
     h+='<div class="ws-btns"><button class="btn" style="background:#ede9fe;color:#5b21b6;" onclick="wsOpenPaste()">휴일근무 명단 붙여넣기</button>';
     if(ovCnt)h+='<button class="btn" style="background:#eee;color:#333;" onclick="wsClearOverrides()">수동 변경 초기화</button>';
     h+='<button class="btn btn-primary" onclick="wsDownloadExcel()">엑셀 다운로드</button></div></div>';
@@ -1175,7 +1175,7 @@ function wsRender(){
     h+='<div class="ws-card"><div class="ws-centers"><b style="color:var(--navy);">대상 센터</b>';
     elig.forEach(function(c){h+='<label><input type="checkbox" '+(act.indexOf(c)>=0?'checked':'')+' onchange="wsToggleCenter(\''+wsEsc(c)+'\',this.checked)"> '+wsEsc(c)+'</label>';});
     h+='<span style="color:var(--slate-light);">근태파일의 영어·제2외국어 인원 중 선택한 센터만 집계합니다</span></div></div>';
-    var cand=wsHoliCandidates(B),man=Object.keys(wsHoliExtra).filter(function(ds){return ds.slice(0,7)===attendanceMonth;}).sort();
+    var cand=wsHoliCandidates(B),man=Object.keys(wsHoliExtra).filter(function(ds){return ds.slice(0,7)===wsViewYm();}).sort();
     var dl=function(ds){var d=new Date(ds+'T00:00:00');return(d.getMonth()+1)+'/'+d.getDate()+'('+WS_DOW[d.getDay()]+')';};
     if(cand.length)h+='<div class="ws-holi"><b>⚠ 평일인데 출근자가 거의 없는 날이 있습니다.</b> 임시공휴일·대체공휴일이면 휴일로 지정하세요:'+cand.map(function(d){return'<button onclick="wsToggleHoliday(\''+d.ds+'\')">'+dl(d.ds)+' 근무 '+(Math.round((B.workCnt[d.ds]||0)*10)/10)+'명 → 휴일 지정</button>';}).join('')+'</div>';
     h+='<p class="ws-sub" style="margin:-4px 0 10px;">평일 공휴일은 공휴일 목록(대체공휴일 포함)으로 자동 판단합니다. 목록에 없는 임시공휴일·회사 휴무는 <b>표의 날짜 칸을 클릭</b>해 휴일로 지정/해제하세요.'+(man.length?' · 수동 지정: '+man.map(function(ds){return'<b>'+dl(ds)+' '+(wsHoliExtra[ds]?'휴일':'평일')+'</b>';}).join(', '):'')+'</p>';
@@ -1256,6 +1256,7 @@ function wsSetOverride(ds,name,val){
     if(!wsOverrides[ds])wsOverrides[ds]={};
     wsOverrides[ds][name]=val;
 }
+function wsSetViewMonth(v){window._wsViewYm=v||'';var ym=wsViewYm();if(String(_wsHsDs).slice(0,7)!==ym){var hd=wsHsDays().filter(function(d){return d.ym===ym&&d.hol;});_wsHsDs=ym===attendanceMonth||!hd.length?'':hd[hd.length-1].ds;}wsRender();}
 function wsSumF(idxs,R){
     if(!idxs.length)return'0';
     idxs=idxs.slice().sort(function(a,b){return a-b;});
@@ -1341,6 +1342,12 @@ function wsUpdateRoster(){
     if(ch)wsPersist('wsRoster',wsRoster);
     return ch;
 }
+function wsViewFile(){var v=wsViewYm();return v===attendanceMonth?(attendanceFiles[0]||''):(wsAttArchive[v].file||'');}
+function wsViewFileDate(){return wsViewYm()===attendanceMonth?wsFileDate():wsFileDs(wsViewFile());}
+function wsViewMonths(){return Object.keys(wsAttArchive).filter(function(k){var a=wsAttArchive[k];return a&&a.people&&a.people.length;}).concat(attendanceMonth?[attendanceMonth]:[]).filter(function(v,i,a){return v&&a.indexOf(v)===i;}).sort();}
+function wsViewPeople(){var v=wsViewYm();return v===attendanceMonth?wsAllPeople():wsAttArchive[v].people;}
+function wsViewSelHTML(B){var ms=wsViewMonths(),cur=wsViewYm();if(ms.length<2)return'<b>'+B.M.y+'년 '+B.M.m+'월</b>';var h='<select class="ws-in" onchange="wsSetViewMonth(this.value)">';ms.slice().reverse().forEach(function(ym){h+='<option value="'+ym+'"'+(ym===cur?' selected':'')+'>'+ym.slice(0,4)+'년 '+(+ym.slice(5,7))+'월'+(ym===attendanceMonth?' (최근 근태파일)':'')+'</option>';});return h+'</select>'+(cur!==attendanceMonth?' <b>지난 달 보는 중</b>':'');}
+function wsViewYm(){var v=window._wsViewYm;return v&&v!==attendanceMonth&&wsViewMonths().indexOf(v)>=0?v:attendanceMonth;}
 function wsXStyle(sp){
     var th={style:'thin',color:{rgb:'000000'}},hr={style:'hair',color:{rgb:'000000'}};
     var h=sp.h===undefined?'center':sp.h;
@@ -1356,5 +1363,5 @@ function wsXStyle(sp){
     return s;
 }
 function ysSerial(ds){var p=ds.split('-');return(Date.UTC(+p[0],+p[1]-1,+p[2])-Date.UTC(1899,11,30))/86400000;}
-  return { classifyStaffGroup, formatDate, hideLoading, hwAddSheet, hwAtt, hwBook, hwByCenter, hwCell, hwCellText, hwColL, hwColN, hwCopyCell, hwEsc, hwFinish, hwFirstTab, hwIndiv, hwParseRows, hwPeopleOfMonth, hwPerf, hwPrepUpload, hwRowXml, hwSST, hwSave, hwSetViews, hwSheetName, hwSheetShell, hwShiftF, hwStyle, hwTxtDates, hwUnesc, idbPut, markDirty, processAttendanceFile, saveAttendance, showLoading, updateLoading, wsActiveCenters, wsAllPeople, wsApplyMgrs, wsApplyPaste, wsArchiveCurrent, wsAttendanceUpload, wsBuild, wsCellToggle, wsClearOverrides, wsClosePaste, wsCol, wsCopyReport, wsCountOne, wsDateHdrF, wsDirGet, wsDirLines, wsDisp, wsDownloadExcel, wsEligibleCenters, wsEsc, wsExtractMgrs, wsFileDate, wsFileDs, wsFindCenters, wsGroupOf, wsHdr, wsHistAdd, wsHistAt, wsHistSync, wsHoliCandidates, wsHsCalc, wsHsDays, wsHsDownloadWorkers, wsHsHTML, wsHsPeople, wsHsPick, wsHsPickIf, wsHsSetMode, wsHsTable, wsHsWorkers, wsIsHoliday, wsJoinDs, wsLoadLibs, wsLoadScript, wsMatchNames, wsMgrHTML, wsMgrLabel, wsMgrName, wsMgrSlotKey, wsModelHTML, wsModelSchedule, wsModelSummary, wsMonth, wsName, wsOpenDir, wsOvListHTML, wsParseMgrChunk, wsParsePaste, wsParseVal, wsPasteMode, wsPersist, wsPreviewPaste, wsRC, wsRememberMgr, wsRender, wsReportDays, wsReportDefault, wsReportHTML, wsReportSetDs, wsReportText, wsRetiredNote, wsRosterKey, wsSaveDir, wsSerial, wsSetMgr, wsSetOverride, wsSumF, wsSumNum, wsSumRow, wsToSheet, wsToggleCenter, wsToggleHoliday, wsToggleOvList, wsTypeCols, wsUndoOverride, wsUpdateRoster, wsXStyle, ysSerial, __vars: function () { return { _wsHsMode: _wsHsMode, _wsHsDs: _wsHsDs, _wsReportDs: _wsReportDs, KR_HOLI_SET: KR_HOLI_SET, attendanceData: attendanceData, attendanceFiles: attendanceFiles, attendanceMonth: attendanceMonth, wsAttArchive: wsAttArchive, wsCenters: wsCenters, wsHist: wsHist, wsHoliExtra: wsHoliExtra, wsManagers: wsManagers, wsMgrDir: wsMgrDir, wsOverrides: wsOverrides, wsRoster: wsRoster }; } };
+  return { classifyStaffGroup, formatDate, hideLoading, hwAddSheet, hwAtt, hwBook, hwByCenter, hwCell, hwCellText, hwColL, hwColN, hwCopyCell, hwEsc, hwFinish, hwFirstTab, hwIndiv, hwParseRows, hwPeopleOfMonth, hwPerf, hwPrepUpload, hwRowXml, hwSST, hwSave, hwSetViews, hwSheetName, hwSheetShell, hwShiftF, hwStyle, hwTxtDates, hwUnesc, idbPut, markDirty, processAttendanceFile, saveAttendance, showLoading, updateLoading, wsActiveCenters, wsAllPeople, wsApplyMgrs, wsApplyPaste, wsArchiveCurrent, wsAttendanceUpload, wsBuild, wsCellToggle, wsClearOverrides, wsClosePaste, wsCol, wsCopyReport, wsCountOne, wsDateHdrF, wsDirGet, wsDirLines, wsDisp, wsDownloadExcel, wsEligibleCenters, wsEsc, wsExtractMgrs, wsFileDate, wsFileDs, wsFindCenters, wsGroupOf, wsHdr, wsHistAdd, wsHistAt, wsHistSync, wsHoliCandidates, wsHsCalc, wsHsDays, wsHsDownloadWorkers, wsHsHTML, wsHsPeople, wsHsPick, wsHsPickIf, wsHsSetMode, wsHsTable, wsHsWorkers, wsIsHoliday, wsJoinDs, wsLoadLibs, wsLoadScript, wsMatchNames, wsMgrHTML, wsMgrLabel, wsMgrName, wsMgrSlotKey, wsModelHTML, wsModelSchedule, wsModelSummary, wsMonth, wsName, wsOpenDir, wsOvListHTML, wsParseMgrChunk, wsParsePaste, wsParseVal, wsPasteMode, wsPersist, wsPreviewPaste, wsRC, wsRememberMgr, wsRender, wsReportDays, wsReportDefault, wsReportHTML, wsReportSetDs, wsReportText, wsRetiredNote, wsRosterKey, wsSaveDir, wsSerial, wsSetMgr, wsSetOverride, wsSetViewMonth, wsSumF, wsSumNum, wsSumRow, wsToSheet, wsToggleCenter, wsToggleHoliday, wsToggleOvList, wsTypeCols, wsUndoOverride, wsUpdateRoster, wsViewFile, wsViewFileDate, wsViewMonths, wsViewPeople, wsViewSelHTML, wsViewYm, wsXStyle, ysSerial, __vars: function () { return { _wsHsMode: _wsHsMode, _wsHsDs: _wsHsDs, _wsReportDs: _wsReportDs, KR_HOLI_SET: KR_HOLI_SET, attendanceData: attendanceData, attendanceFiles: attendanceFiles, attendanceMonth: attendanceMonth, wsAttArchive: wsAttArchive, wsCenters: wsCenters, wsHist: wsHist, wsHoliExtra: wsHoliExtra, wsManagers: wsManagers, wsMgrDir: wsMgrDir, wsOverrides: wsOverrides, wsRoster: wsRoster }; } };
 }
