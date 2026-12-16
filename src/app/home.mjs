@@ -10,8 +10,8 @@ import { boardModel } from '../lib/today-board.mjs';
 import { fs, worklog } from './session.mjs';
 
 const LINKS = [
-  ['아침', '목표 산정·공유', '#/dist/today'],
   ['아침', '톡이즈 오전 분배', '#/dist/morning'],
+  ['아침', '목표 산정·공유', '#/dist/today'],
   ['오전 분배 뒤', '분배 현황 보고', '#/detail/report'],
   ['오후 2시', '오후 수량 나누기', '#/dist/afternoon'],
 ];
