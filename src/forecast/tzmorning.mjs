@@ -143,10 +143,11 @@ function weightsHtml(v) {
 function peopleHtml(v, busy) {
   if (!v.rows.length) return '';
   const one = r => {
-    const kind = r.issue ? r.issue.kind : '';
-    const tags = (r.issue ? r.issue.labels : []).map(t => `<span class="tzm-chip ${kind}">${esc(t)}</span>`).join('');
+    // 줄·꼬리표 색은 2-8 근태관리 칸 색 그대로(tones), 위아래 순서는 kind
+    const kind = r.issue ? r.issue.kind : '', tones = (r.issue && r.issue.tones) || [];
+    const tags = (r.issue ? r.issue.labels : []).map((t, i) => `<span class="tzm-chip tzc-${tones[i] || 'check'}">${esc(t)}</span>`).join('');
     const reset = r.edited ? `<button type="button" class="tzm-reset" data-tzm="reset" data-name="${esc(r.name)}" title="계산 값(${r.plan})으로 되돌리기">↺</button>` : '';
-    return `<tr class="${kind ? 'tzm-is-' + kind : ''}"><td class="tzm-nm"><span class="tzm-nmt">${esc(r.name)}</span>${tags}${r.warn ? `<span class="tzm-rowwarn">${esc(r.warn)}</span>` : ''}</td><td>${esc(r.group)}</td>`
+    return `<tr class="${kind ? `tzm-is tzc-${tones[0] || 'check'}` : ''}"><td class="tzm-nm"><span class="tzm-nmt">${esc(r.name)}</span>${tags}${r.warn ? `<span class="tzm-rowwarn">${esc(r.warn)}</span>` : ''}</td><td>${esc(r.group)}</td>`
       + `<td>${esc(r.attShow || r.attToday || '')}</td><td>${esc(r.attPrev || '')}</td><td>${esc(r.reason)}</td><td class="n">${r.plan}</td>`
       + `<td class="n"><input type="number" min="0" step="1" class="tzm-in${r.edited ? ' tzm-edited' : ''}" data-tzm-send="${esc(r.name)}" value="${r.send}"${busy ? ' disabled' : ''}>${reset}</td></tr>`;
   };
@@ -157,7 +158,8 @@ function peopleHtml(v, busy) {
     + (plain.length ? sec('이슈 없음', plain.length) + plain.map(one).join('') : '');
   const edited = v.rows.filter(r => r.edited).length;
   return `<section class="hub-card"><h3>③ 사람별 수량<small>보낼 수량을 고치면 그날만 씁니다</small></h3>
-<div class="tzm-legend"><span><i class="tzm-sw off"></i>미출근(연차·결근 등, 0개)</span><span><i class="tzm-sw half"></i>오늘 반차</span><span><i class="tzm-sw prev"></i>전날 결근·지각</span><span><i class="tzm-sw adj"></i>분배조정</span><span><i class="tzm-sw edit"></i>고친 칸(↺ 되돌리기)</span></div>
+<div class="tzm-legend"><span class="hub-muted">색은 2-8 근태관리와 같습니다</span><span><i class="tzm-sw tzc-sky"></i>연차·휴가</span><span><i class="tzm-sw tzc-green"></i>반차</span><span><i class="tzm-sw tzc-red"></i>결근</span><span><i class="tzm-sw tzc-orange"></i>오전·오후 결근</span><span><i class="tzm-sw tzc-yellow"></i>지각</span><span><i class="tzm-sw tzc-adj"></i>분배조정</span><span><i class="tzm-sw edit"></i>고친 칸(↺ 되돌리기)</span></div>
+<p class="hub-muted">위에서부터 미출근(0개), 오늘 반차, 전날 결근·지각, 분배조정 순서로 놓입니다.</p>
 <table class="tzm-t tzm-wide"><thead><tr><th>이름</th><th>그룹</th><th>오늘 근태</th><th>전날 근태</th><th>조정 사유</th><th class="n">계산</th><th class="n">보낼 수량 ✎</th></tr></thead>
 <tbody>${rows}</tbody><tfoot><tr><td colspan="5">합계 ${v.totals.people}명</td><td class="n">${v.totals.plan}</td><td class="n">${v.totals.send}</td></tr></tfoot></table>
 ${edited ? `<p><button type="button" class="hub-linkbtn" data-tzm="reset-all"${busy ? ' disabled' : ''}>고친 수량 ${edited}개 모두 되돌리기</button></p>` : ''}

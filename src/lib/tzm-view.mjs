@@ -32,17 +32,28 @@ const pad = n => String(n).padStart(2, '0');
 /** 근태 이슈 종류 순서(화면 정렬·색): 미출근 → 오늘 반차 → 전날 결근·지각 → 분배조정 → 근태 확인 → 이슈 없음('') */
 export const TZM_ISSUE_ORDER = ['off', 'half', 'prev', 'adj', 'check', ''];
 const attText = s => String(s == null ? '' : s).split(' **').join('').trim();
-/** 사람 줄의 근태 이슈 → {kind, labels}. kind는 가장 앞선 종류 하나(색), labels는 이름 옆 꼬리표 전부 */
+/**
+ * 근태 글 → 2-8 근태관리 칸 색(2026-12-16 사용자: 2-8과 같은 색으로).
+ * 2-8: 연차·휴가·장기공석 skyblue, 반차 lightgreen, 결근 orangered, 오전·오후 결근 orange, 지각 yellow
+ */
+export function tzmAttTone(t) {
+  const s = attText(t);
+  if (s.includes('결근')) return s.includes('오전') || s.includes('오후') ? 'orange' : 'red';
+  if (s.includes('반차')) return 'green';
+  if (s.includes('지각')) return 'yellow';
+  return s ? 'sky' : 'check';
+}
+/** 사람 줄의 근태 이슈 → {kind, labels, tones}. kind는 가장 앞선 종류 하나(정렬), labels는 이름 옆 꼬리표 전부, tones는 꼬리표마다 2-8 색(tones[0]이 줄 색) */
 export function tzmIssue(r) {
   const t = attText(r.attShow || r.attToday), f = attText(r.attPrev);
-  if (r.factor === 0) return { kind: 'off', labels: [t || '근태 없음'] };
+  if (r.factor === 0) return { kind: 'off', labels: [t || '근태 없음'], tones: [tzmAttTone(t)] };
   const out = [];
-  if (t.includes('오전') || t.includes('오후')) out.push(['half', `오늘 ${t.startsWith('출근(') ? t.slice(3, -1) : t}`]);
-  if (f.includes('결근')) out.push(['prev', '전날 결근']);
-  else if (r.late > 0) out.push(['prev', `전날 ${f}`]);
-  if (r.ratio != null && r.ratio !== 1) out.push(['adj', `분배조정 ${Math.round(r.ratio * 100)}%`]);
-  if (r.warn) out.push(['check', '근태 확인']);
-  return { kind: out.length ? out[0][0] : '', labels: out.map(x => x[1]) };
+  if (t.includes('오전') || t.includes('오후')) out.push(['half', `오늘 ${t.startsWith('출근(') ? t.slice(3, -1) : t}`, tzmAttTone(t)]);
+  if (f.includes('결근')) out.push(['prev', `전날 ${f}`, tzmAttTone(f)]);
+  else if (r.late > 0) out.push(['prev', `전날 ${f}`, 'yellow']);
+  if (r.ratio != null && r.ratio !== 1) out.push(['adj', `분배조정 ${Math.round(r.ratio * 100)}%`, 'adj']);
+  if (r.warn) out.push(['check', '근태 확인', 'check']);
+  return { kind: out.length ? out[0][0] : '', labels: out.map(x => x[1]), tones: out.map(x => x[2]) };
 }
 /** 근태 이슈 있는 사람을 위로, 종류 순서대로(같은 종류 안에서는 원래 순서) */
 export function tzmSortRows(rows) {

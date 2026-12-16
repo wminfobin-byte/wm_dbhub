@@ -29,22 +29,22 @@
 .tzm-n { color: var(--bad); font-weight: 700; }
 .tzm-chg { color: var(--pri); font-weight: 700; }
 .tzm-arrow { color: var(--sub); margin: 0 4px; }
-/* 근태 이슈 줄: 줄 바탕 + 이름 칸 왼쪽 띠 + 이름 옆 꼬리표. 미출근 빨강, 오늘 반차 주황, 전날 결근·지각 파랑, 분배조정 보라, 근태 확인 회색 */
-tr.tzm-is-off td { background: var(--bad-soft); }
-tr.tzm-is-off td.tzm-nm { box-shadow: inset 4px 0 0 var(--bad); }
-tr.tzm-is-off .tzm-nmt { color: var(--bad); font-weight: 700; }
-tr.tzm-is-half td { background: var(--warn-soft); }
-tr.tzm-is-half td.tzm-nm { box-shadow: inset 4px 0 0 var(--warn); }
-tr.tzm-is-prev td { background: var(--pri-soft); }
-tr.tzm-is-prev td.tzm-nm { box-shadow: inset 4px 0 0 var(--pri); }
-tr.tzm-is-adj td { background: color-mix(in srgb, var(--db-tz) 10%, var(--card)); }
-tr.tzm-is-adj td.tzm-nm { box-shadow: inset 4px 0 0 var(--db-tz); }
-tr.tzm-is-check td.tzm-nm { box-shadow: inset 4px 0 0 var(--sub); }
-.tzm-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-small); font-weight: 700; color: var(--card); background: var(--sub); vertical-align: 1px; }
-.tzm-chip.off { background: var(--bad); }
-.tzm-chip.half { background: var(--warn); }
-.tzm-chip.prev { background: var(--pri); }
-.tzm-chip.adj { background: var(--db-tz); }
+/* 근태 이슈 줄: 줄 바탕 + 이름 칸 왼쪽 띠 + 이름 옆 꼬리표 */
+/* 근태 이슈 색 = 2-8 근태관리 칸 색 이름 그대로(연차·휴가 skyblue, 반차 lightgreen, 결근 orangered, 오전·오후 결근 orange, 지각 yellow). 분배조정은 2-8에 없어 톡이즈 색 */
+.tzm { --tzm-sky: skyblue; --tzm-green: lightgreen; --tzm-red: orangered; --tzm-orange: orange; --tzm-yellow: yellow; --tzm-adj: var(--db-tz); --tzm-check: var(--sub); }
+tr.tzm-is td { background: color-mix(in srgb, var(--tzm-c) 28%, var(--card)); }
+tr.tzm-is td.tzm-nm { box-shadow: inset 5px 0 0 var(--tzm-c); }
+tr.tzm-is .tzm-nmt { font-weight: 700; }
+tr.tzm-is.tzc-check td { background: transparent; }
+.tzc-sky { --tzm-c: var(--tzm-sky); }
+.tzc-green { --tzm-c: var(--tzm-green); }
+.tzc-red { --tzm-c: var(--tzm-red); }
+.tzc-orange { --tzm-c: var(--tzm-orange); }
+.tzc-yellow { --tzm-c: var(--tzm-yellow); }
+.tzc-adj { --tzm-c: var(--tzm-adj); }
+.tzc-check { --tzm-c: var(--tzm-check); }
+.tzm-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-small); font-weight: 700; color: black; background: var(--tzm-c, var(--line2)); border: 1px solid color-mix(in srgb, var(--tzm-c, var(--line2)) 75%, black); vertical-align: 1px; }
+.tzm-chip.tzc-adj, .tzm-chip.tzc-check { color: white; }
 tr.tzm-sec td { background: var(--line2); color: var(--sub); font-weight: 700; font-size: var(--fs-small); padding: 4px 10px; }
 .tzm-in { font: inherit; font-size: var(--fs-table); width: 64px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; text-align: right; background: var(--card); color: var(--ink); }
 .tzm-in.tzm-edited { border: 2px solid var(--pri); padding: 3px 5px; }
@@ -52,10 +52,7 @@ tr.tzm-sec td { background: var(--line2); color: var(--sub); font-weight: 700; f
 .tzm-rowwarn { display: block; color: var(--warn); font-size: var(--fs-small); }
 .tzm-legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--sub); font-size: var(--fs-small); }
 .tzm-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid var(--line); }
-.tzm-sw.off { background: var(--bad); border-color: var(--bad); }
-.tzm-sw.half { background: var(--warn); border-color: var(--warn); }
-.tzm-sw.prev { background: var(--pri); border-color: var(--pri); }
-.tzm-sw.adj { background: var(--db-tz); border-color: var(--db-tz); }
+.tzm-sw[class*="tzc-"] { background: var(--tzm-c); border-color: color-mix(in srgb, var(--tzm-c) 75%, black); }
 .tzm-sw.edit { border: 2px solid var(--pri); }
 .tzm-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .tzm-btn-run { background: var(--bad); border-color: var(--bad); }
