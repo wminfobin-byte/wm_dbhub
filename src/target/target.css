@@ -67,6 +67,7 @@ input.num { width: 9em; text-align: right; font-variant-numeric: tabular-nums; }
 input.narrow { width: 6em; text-align: right; }
 .kgrid { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; font-size: 14px; }
 .kgrid input { font-size: 14px; width: 5em; text-align: right; }
+.kgrid input.divin { width: 7em; }
 .sumline { font-size: 14px; font-variant-numeric: tabular-nums; padding: 2px 0; }
 .sumline.off { color: var(--warn); font-weight: 500; }
 textarea { width: 100%; }

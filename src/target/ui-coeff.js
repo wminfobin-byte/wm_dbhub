@@ -22,6 +22,9 @@ function dropPersonal(personal, id, col) {
   return true;
 }
 const kText = v => (typeof v === 'number' ? String(+v.toFixed(4)) : '');
+// 광고비 일계약 나누는 값 칸(논리 열 → 이름). 실제 열 글자는 분배표에서 읽은 cols
+const DIV_LABELS = [['CA', '영어'], ['CG', '홈쇼핑'], ['CI', '제2외국어'], ['CO', '톡이즈']];
+const wonText = v => (typeof v === 'number' ? v.toLocaleString('ko-KR') : '');
 
 // 분배표가 바뀌었으면 기준표를 다시 읽고 계수 기본값을 채운다
 function coeffSheet() {
@@ -36,7 +39,8 @@ function coeffSheet() {
     // 등급 계수와 다른 사람은 개인 계수를 그대로 둔다. 톡이즈 갈래를 따로 골라 둔 사람은 그 갈래 계수를 따른다.
     const personal = U.personalDefaults(S.coeffSheet.persons, d, d.talkisClass);
     for (const id of Object.keys(personal)) if (S.talkisClass[id] !== d.talkisClass[id]) dropPersonal(personal, id, 'CP');
-    S.coeffK = { 뇌새김: d.뇌새김, 제2외국어: d.제2외국어, 톡이즈: d.톡이즈, personal };
+    // div: 광고비 일계약 나누는 값(분배표 수식에서 읽은 값, 화면에서 고칠 수 있음. 2026-12-16 톡이즈 30만 → 60만)
+    S.coeffK = { 뇌새김: d.뇌새김, 제2외국어: d.제2외국어, 톡이즈: d.톡이즈, personal, div: Object.assign({}, S.coeffSheet.divisors) };
     S.coeffKDefault = cloneK(S.coeffK);
   }
   return S.coeffSheet;
@@ -103,10 +107,25 @@ function renderCoeffInputs() {
     Object.keys(K_LABELS[brand]).map(g => '<label>' + esc(K_LABELS[brand][g]) + ' <input type="text" data-k="' + brand + '|' + esc(g) + '" value="' + esc(kText(k[brand][g])) + '"></label>').join('') +
     '</div><div class="row"><span class="sumline" data-sum="' + brand + '"></span>' +
     '<span class="help" data-fitmsg="' + brand + '"></span></div></div>').join('') +
+    divBoxHtml() +
     '<div id="personalBox"></div>' +
     '<div class="row"><button id="btnFitAll" data-fit="all">세 브랜드 합계 한꺼번에 맞추기</button>' +
     '<button class="ghost small" id="btnKReset">분배표 계수로 되돌리기</button></div>';
   renderPersonal();
+}
+// 광고비 일계약 = 광고비 ÷ 나누는 값. 분배표 수식에서 읽은 값이 기본이고, 고치면 계산과 광고비 현황표 수식에 같이 들어간다
+function divBoxHtml() {
+  const sh = S.coeffSheet, div = S.coeffK.div || {}, cols = sh.cols || {};
+  const changed = DIV_LABELS.filter(([c]) => div[c] !== sh.divisors[c]);
+  return '<div class="box"><div class="kgrid"><strong>광고비 일계약 나누는 값</strong>' +
+    DIV_LABELS.map(([c, name]) => '<label>' + esc(name) + ' <small>' + esc(cols[c] || c) + '열</small> <input type="text" class="divin" data-div="' + c + '" value="' + esc(wonText(div[c])) + '"></label>').join('') +
+    '</div><div class="row"><span class="help" data-divmsg>' + esc(divMsg(changed)) + '</span></div></div>';
+}
+function divMsg(changed) {
+  const sh = S.coeffSheet, div = S.coeffK.div || {};
+  if (!changed.length) return '광고비를 이 값으로 나눠 일계약을 셉니다. 분배표 수식에서 읽은 값입니다.';
+  return changed.map(([c, name]) => name + ' ' + wonText(sh.divisors[c]) + ' → ' + (typeof div[c] === 'number' ? wonText(div[c]) : '빈칸(분배표 값)')).join(', ') +
+    '. 광고비 현황표를 만들 때 ' + changed.map(([c]) => (sh.cols[c] || c) + '열').join('·') + ' 수식도 이 값으로 바꿉니다.';
 }
 // 등급 계수와 다른 사람(개인 계수 유지) 줄과 사람별 [등급 값으로 맞추기]
 function renderPersonal() {
@@ -176,6 +195,17 @@ function renderCoeffResults() {
 }
 
 function onKInput(ev) {
+  const dcol = ev.target.dataset && ev.target.dataset.div;
+  if (dcol) {
+    const v = U.parseNum(ev.target.value);
+    S.coeffK.div = Object.assign({}, S.coeffK.div);
+    if (v === undefined || !(v > 0)) Reflect.deleteProperty(S.coeffK.div, dcol); else S.coeffK.div[dcol] = v;
+    const msg = $('[data-divmsg]');
+    if (msg) msg.textContent = divMsg(DIV_LABELS.filter(([c]) => S.coeffK.div[c] !== S.coeffSheet.divisors[c]));
+    clearTimeout(onKInput._t);
+    onKInput._t = setTimeout(renderCoeffResults, 150);
+    return;
+  }
   const key = ev.target.dataset && ev.target.dataset.k;
   if (!key) return;
   const [brand, g] = key.split('|');

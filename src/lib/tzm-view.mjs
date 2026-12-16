@@ -28,6 +28,27 @@ const GROUP_NAME = { 9: '톡이즈1', 10: '톡이즈2', 11: '톡이즈3', 20: '�
 export const MODE_TEXT = { load: '불러오기', check: '확인만', save: 'CMS 저장', run: '순차 분배 실행', release: '보류 해제', fetch12: '1-2 다시 받기' };
 
 const pad = n => String(n).padStart(2, '0');
+
+/** 근태 이슈 종류 순서(화면 정렬·색): 미출근 → 오늘 반차 → 전날 결근·지각 → 분배조정 → 근태 확인 → 이슈 없음('') */
+export const TZM_ISSUE_ORDER = ['off', 'half', 'prev', 'adj', 'check', ''];
+const attText = s => String(s == null ? '' : s).split(' **').join('').trim();
+/** 사람 줄의 근태 이슈 → {kind, labels}. kind는 가장 앞선 종류 하나(색), labels는 이름 옆 꼬리표 전부 */
+export function tzmIssue(r) {
+  const t = attText(r.attShow || r.attToday), f = attText(r.attPrev);
+  if (r.factor === 0) return { kind: 'off', labels: [t || '근태 없음'] };
+  const out = [];
+  if (t.includes('오전') || t.includes('오후')) out.push(['half', `오늘 ${t.startsWith('출근(') ? t.slice(3, -1) : t}`]);
+  if (f.includes('결근')) out.push(['prev', '전날 결근']);
+  else if (r.late > 0) out.push(['prev', `전날 ${f}`]);
+  if (r.ratio != null && r.ratio !== 1) out.push(['adj', `분배조정 ${Math.round(r.ratio * 100)}%`]);
+  if (r.warn) out.push(['check', '근태 확인']);
+  return { kind: out.length ? out[0][0] : '', labels: out.map(x => x[1]) };
+}
+/** 근태 이슈 있는 사람을 위로, 종류 순서대로(같은 종류 안에서는 원래 순서) */
+export function tzmSortRows(rows) {
+  const rank = r => { const i = TZM_ISSUE_ORDER.indexOf(r.issue ? r.issue.kind : ''); return i < 0 ? TZM_ISSUE_ORDER.length : i; };
+  return rows.map((r, i) => [r, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+}
 const nameKey = s => String(s == null ? '' : s).replace(/\s+/g, '');
 export const teamNo = s => String(s == null ? '' : s).trim().replace(/팀$/, '').trim();
 /** 이 PC 시계로 오늘 'YYYY-MM-DD' */
@@ -183,7 +204,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
     const ov = Object.prototype.hasOwnProperty.call(m.ov || {}, p.name) ? m.ov[p.name] : null;
     const send = ov != null ? ov : p.send;
     const warn = noAtt.has(nameKey(p.name)) ? '2-8 근태에 없습니다' : dup.has(nameKey(p.name)) ? '2-8에 같은 이름이 두 줄입니다(첫 줄을 씀)' : '';
-    return { ...p, key: src.key != null ? String(src.key) : '', plan: p.send, send, edited: ov != null && ov !== p.send, absent: p.factor === 0, warn };
+    return { ...p, key: src.key != null ? String(src.key) : '', plan: p.send, send, edited: ov != null && ov !== p.send, absent: p.factor === 0, warn, issue: tzmIssue({ ...p, warn }) };
   });
   out.totals = { send: out.rows.reduce((a, r) => a + r.send, 0), plan: out.rows.reduce((a, r) => a + r.plan, 0), people: out.rows.filter(r => r.send > 0).length };
 

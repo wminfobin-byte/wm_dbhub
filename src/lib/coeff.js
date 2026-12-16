@@ -19,6 +19,10 @@
     제2외국어: { 제2외국어1: 1.3, 제2외국어2: 1.05, 제2외국어3: 0.7, 제2외국어4: 0.35 },
     톡이즈: { fixed: 0.4, group: 1.1, rest: 1.06 },
   };
+  // 광고비 일계약 = 광고비 ÷ 나누는 값(논리 열: 일계약 ← 광고비). 시트 수식 「IFERROR(광고비칸/값,0)」에서 읽고, 없으면 이 값.
+  // 2026-12-16 톡이즈 30만 → 60만(사용자가 엑셀 CM열 수식만 고침). 코드에 박아 두지 않고 시트를 따른다.
+  const DIV_DEFAULTS = { CA: 600000, CG: 700000, CI: 400000, CO: 300000 };
+  const DIV_SRC = { CA: 'CE', CG: 'CF', CI: 'CH', CO: 'CN' };
   const BRAND_GROUPS = { 뇌새김: Object.keys(DEFAULTS.뇌새김), 제2외국어: Object.keys(DEFAULTS.제2외국어) };
 
   const txt = v => (v == null ? '' : String(v).trim());
@@ -34,8 +38,8 @@
     const K = /(\d+)\*(\d+(?:\.\d+)?)/;
     return {
       CB: { k: R(c('CA'), K, /\+/, c('CG'), /\1/), base: R(c('CA'), /(\d+)\+/, c('CG'), /\1/) },
-      CJ: { k: R(c('CI'), K), base: R(/IFERROR\(/, c('CH'), /(\d+)\/400000,0\)/) },
-      CP: { k: R(c('CO'), K), base: R(/IFERROR\(/, c('CN'), /(\d+)\/300000,0\)/) },
+      CJ: { k: R(c('CI'), K), base: R(/IFERROR\(/, c('CH'), /(\d+)\/\d+(?:\.\d+)?,0\)/) },
+      CP: { k: R(c('CO'), K), base: R(/IFERROR\(/, c('CN'), /(\d+)\/\d+(?:\.\d+)?,0\)/) },
     };
   }
 
@@ -81,6 +85,14 @@
       for (const c of z) p.share[c] = 0;
       zeroed.push({ id: p.id, att: why, refs: z.map(c => pref(c, p.row)) });
     };
+    // 나누는 값: 행마다 수식에서 읽고(엑셀이 행마다 계산하므로), 열마다 가장 흔한 값을 수식 없는 행에 쓴다
+    const divOf = (col, r) => {
+      const cell = pat(col, r);
+      const f = cell && cell.f ? String(cell.f).replace(/^=/, '').replace(/\s+/g, '') : '';
+      const m = f && new RegExp('^(?:IFERROR\\()?' + L.col(DIV_SRC[col]) + r + '\\/(\\d+(?:\\.\\d+)?)(?:,0\\))?$').exec(f);
+      return m && +m[1] > 0 ? +m[1] : null;
+    };
+    const divSeen = { CA: new Map(), CG: new Map(), CI: new Map(), CO: new Map() };
     for (let r = L.firstRow; r <= L.lastRow; r++) {
       const id = txt(pat('BY', r) && pat('BY', r).v);
       if (!id) continue;
@@ -93,8 +105,12 @@
         team: txt(ws['B' + r] && ws['B' + r].v),
         ad: { CE: pn('CE', r), CF: pn('CF', r), CH: pn('CH', r), CN: pn('CN', r) },
         share: { BZ: pn('BZ', r), CM: pn('CM', r), CS: pn('CS', r) },
-        k: {}, kind: {}, cached: {}, cols,
+        k: {}, kind: {}, cached: {}, cols, div: {},
       };
+      for (const col of Object.keys(DIV_SRC)) {
+        const d = divOf(col, r);
+        if (d) { p.div[col] = d; p.divF = p.divF || {}; p.divF[col] = true; divSeen[col].set(d, (divSeen[col].get(d) || 0) + 1); }
+      }
       // 오늘 일하지 않는 사람(근태가 출근·지각·오전·오후·조퇴가 아님)은 이전계약 비율·비중을 0으로(2026-12-01 사용자 규칙)
       // 근태가 빈칸이면 건드리지 않고 알린다(사용자가 판단, 2026-12-01)
       if (!att) {
@@ -120,6 +136,13 @@
         zeroed.splice(zeroed.findIndex(z => z.id === p.id), 1);
       }
     }
+    const divisors = {};
+    for (const col of Object.keys(DIV_SRC)) {
+      const seen = [...divSeen[col]].sort((a, b) => b[1] - a[1]);
+      divisors[col] = seen.length ? seen[0][0] : DIV_DEFAULTS[col];
+      if (seen.length > 1) warnings.push(cols[col] + '열 광고비 일계약 나누는 값이 행마다 다릅니다(' + seen.map(([d, c]) => d + ' ' + c + '행').join(', ') + '). 행마다 그 수식대로 계산합니다.');
+    }
+    for (const p of persons) for (const col of Object.keys(DIV_SRC)) if (!p.div[col]) p.div[col] = divisors[col];
     const prevTotals = { BY104: n('BY104'), CK104: n('CK104'), CT104: n('CT104') };
     // blankAtt: 근태가 빈칸인데 비율·비중이 있는 사람('ID(칸 값, …)'). 화면에서 사용자에게 판단을 묻는다.
     // 새 센터(2026-12-14 평촌 등): 사람은 있는데 센터 표에 행이 없으면 목표를 엑셀에 쓸 곳이 없다(보고에는 들어감, QA M-2)
@@ -127,7 +150,7 @@
     for (const c of Object.keys(brandsOf(persons))) {
       if (!reports.BASE_BRAND[c] && !L.centerRow[c]) warnings.push('기준표 센터 표(I열)에 ' + c + ' 행이 없어 ' + c + ' 목표를 엑셀 센터 표에 쓰지 못합니다(보고에는 들어갑니다). 센터 표에 ' + c + ' 행을 넣어 주세요.');
     }
-    return { persons, prevTotals, warnings, offset: L.offset, cols, zeroed, blankAtt };
+    return { persons, prevTotals, warnings, offset: L.offset, cols, zeroed, blankAtt, divisors };
   }
 
   function mode(values) {
@@ -204,6 +227,14 @@
     return typeof x.k === 'number' ? x.k : null;
   }
 
+  // 사람 한 줄에 쓸 나누는 값: 화면에서 고친 값(k.div) > 그 행 수식 > 기본값
+  function divOfPerson(p, k) {
+    const out = Object.assign({}, DIV_DEFAULTS, (p && p.div) || {});
+    const over = k && k.div;
+    if (over) for (const col of Object.keys(DIV_DEFAULTS)) if (typeof over[col] === 'number' && over[col] > 0) out[col] = over[col];
+    return out;
+  }
+
   // 엑셀 수식을 그대로 따라 계산한다.
   // opts.k(그룹 계수표)를 주면 그것을 쓰고, 없으면 사람마다 시트에서 읽은 계수를 쓴다.
   function compute(persons, opts) {
@@ -222,8 +253,9 @@
       const CF = a.홈쇼핑 != null ? a.홈쇼핑 : p.ad.CF;
       const CH = a.제2외국어 != null ? a.제2외국어 : p.ad.CH;
       const CN = a.톡이즈 != null ? a.톡이즈 : p.ad.CN;
-      const CA = CE / 600000, CG = CF / 700000, CI = CH / 400000, CO = CN / 300000;
-      const row = { id: p.id, CA, CI, CO };
+      const dv = divOfPerson(p, k);
+      const CA = CE / dv.CA, CG = CF / dv.CG, CI = CH / dv.CI, CO = CN / dv.CO;
+      const row = { id: p.id, CA, CG, CI, CO };
       const unresolved = [];
       for (const [col, calc] of [['CB', kk => CA * kk + CG], ['CJ', kk => CI * kk], ['CP', kk => CO * kk]]) {
         const x = pick(p, col);
@@ -276,5 +308,5 @@
     return { final, counts, total: (counts.뇌새김 + counts.제2외국어 + counts.톡이즈) / 2 };
   }
 
-  return { readSheet, groupDefaults, compute, fitScale, roundCenters, kOf, holidayPrev, DEFAULTS, BRAND_CENTERS };
+  return { readSheet, groupDefaults, compute, fitScale, roundCenters, kOf, holidayPrev, divOfPerson, DEFAULTS, BRAND_CENTERS, DIV_DEFAULTS, DIV_SRC };
 });

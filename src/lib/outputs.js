@@ -141,6 +141,12 @@
           if (k === null) continue;
           out.push({ ref: L.col(col) + p.row, f: K_FORMULA[col](L.col, p.row, fmtK(k)), v: res.persons[i][col] });
         }
+        // 광고비 일계약 칸(IFERROR(광고비/나누는 값,0)): 화면에서 나누는 값을 바꿨으면 수식도 바꾼다(그 행에 그 꼴 수식이 있을 때만)
+        const dv = coeff.divOfPerson(p, opts.k);
+        for (const col of Object.keys(coeff.DIV_SRC)) {
+          if (!(p.divF && p.divF[col]) || dv[col] === p.div[col]) continue;
+          out.push({ ref: L.col(col) + p.row, f: 'IFERROR(' + L.col(coeff.DIV_SRC[col]) + p.row + '/' + dv[col] + ',0)', v: res.persons[i][col] });
+        }
       });
       return out;
     };
