@@ -1,5 +1,6 @@
 // 이 파일이 하는 일: 모든 화면 우측 하단 ☰ 버튼. 누르면 지금 화면의 항목 목록이 뜨고, 고르면 그 항목으로 내려간다(사용자 12-10).
 //   항목 = 화면에 바로가기 버튼 줄(DB 예상의 「일별 종합 예상」 등)이 있으면 그 이름 그대로, 없으면 보이는 소제목(h3), 소제목이 하나 이하면 큰 제목(h2).
+//   제목·버튼에 data-jump-hot이 있으면 자주 쓰는 항목이라 목록에서 색을 다르게 한다(차주 예상 「타임보드 / 스페셜 스케줄」, 사용자 12-16).
 //   항목이 둘 미만이면 버튼을 숨긴다. 화면이 바뀌면 0.25초 뒤 한 번만 다시 센다(큰 표를 그리는 동안 매번 세지 않음).
 // 읽고 쓰는 저장소 키: 없음 / 부르는 감시 프로그램 파일: 없음
 
@@ -20,9 +21,9 @@ export function cleanLabel(s) {
   return t.length > MAX ? t.slice(0, MAX - 1) + '…' : t;
 }
 
-/** quick = [{label, i}] 바로가기 버튼, heads = [{level 2|3, label, i}] 보이는 제목 → [{label, i, src}] */
+/** quick = [{label, i, hot?}] 바로가기 버튼, heads = [{level 2|3, label, i, hot?}] 보이는 제목 → [{label, i, src, hot}] */
 export function pickSections({ quick = [], heads = [] }) {
-  const named = (arr, src) => arr.map(x => ({ label: cleanLabel(x.label), i: x.i, src })).filter(x => x.label);
+  const named = (arr, src) => arr.map(x => ({ label: cleanLabel(x.label), i: x.i, src, hot: !!x.hot })).filter(x => x.label);
   const q = named(quick, 'quick');
   if (q.length) return q;
   const h3 = named(heads.filter(h => h.level === 3), 'head');
@@ -59,10 +60,10 @@ export function startJump(doc = document) {
     const qEls = [...s.querySelectorAll(QUICK)].filter(shown);
     const hEls = [...s.querySelectorAll('h2, h3')].filter(shown);
     const picked = pickSections({
-      quick: qEls.map((el, i) => ({ label: quickLabel(el), i })),
-      heads: hEls.map((el, i) => ({ level: el.tagName === 'H2' ? 2 : 3, label: el.textContent, i })),
+      quick: qEls.map((el, i) => ({ label: quickLabel(el), i, hot: el.hasAttribute('data-jump-hot') })),
+      heads: hEls.map((el, i) => ({ level: el.tagName === 'H2' ? 2 : 3, label: el.textContent, i, hot: el.hasAttribute('data-jump-hot') })),
     });
-    return picked.map(p => ({ label: p.label, el: p.src === 'quick' ? doc.getElementById(qEls[p.i].dataset.to || (qEls[p.i].getAttribute('href') || '').slice(1)) : hEls[p.i] })).filter(x => x.el);
+    return picked.map(p => ({ label: p.label, hot: p.hot, el: p.src === 'quick' ? doc.getElementById(qEls[p.i].dataset.to || (qEls[p.i].getAttribute('href') || '').slice(1)) : hEls[p.i] })).filter(x => x.el);
   };
 
   const close = () => { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
@@ -70,7 +71,7 @@ export function startJump(doc = document) {
     items = collect();
     list.replaceChildren(...items.map((it, k) => {
       const b = doc.createElement('button');
-      b.type = 'button'; b.className = 'hub-jump-item'; b.setAttribute('role', 'menuitem'); b.dataset.k = String(k); b.textContent = it.label;
+      b.type = 'button'; b.className = it.hot ? 'hub-jump-item hot' : 'hub-jump-item'; b.setAttribute('role', 'menuitem'); b.dataset.k = String(k); b.textContent = it.label;
       return b;
     }));
     list.hidden = false;

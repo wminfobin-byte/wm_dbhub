@@ -107,6 +107,9 @@ body[data-hub-group="login"] #hubView { min-height: 100vh; display: flex; align-
 .hub-jump-list { min-width: 200px; max-width: 320px; max-height: min(60vh, 480px); overflow-y: auto; padding: 6px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-lg); }
 .hub-jump-item { font: inherit; font-size: var(--fs-body); text-align: left; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; box-shadow: none; font-weight: 400; }
 .hub-jump-item:hover { background: var(--pri-soft); color: var(--pri-d); }
+/* 자주 쓰는 항목(data-jump-hot): 파란 바탕에 흰 글씨로 눈에 띄게 */
+.hub-jump-item.hot { background: var(--pri); color: var(--card); font-weight: 700; margin: 2px 0; }
+.hub-jump-item.hot:hover { background: var(--pri-d); color: var(--card); }
 .hub-jump-btn:focus-visible, .hub-jump-item:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
 body #toast { bottom: 80px; }
 /* 「오늘 할 일」 현황판(home.mjs) */

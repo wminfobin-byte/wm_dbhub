@@ -168,7 +168,7 @@ export function predFrame() {
 </section>
 <div id="predictionTables" class="fc-boxes"></div>
 <section class="fc-card" id="sched-section">
-  <div class="fc-row"><h3>타임보드 / 스페셜 스케줄</h3><button type="button" id="toggleOldBtn" class="fc-btn ghost small" hidden ${act('toggleOldSchedules')}></button></div>
+  <div class="fc-row"><h3 data-jump-hot>타임보드 / 스페셜 스케줄</h3><button type="button" id="toggleOldBtn" class="fc-btn ghost small" hidden ${act('toggleOldSchedules')}></button></div>
   <p class="fc-subtxt">${HOURS_NOTE}</p>
   <div class="fc-bkdrop" data-bkdrop>
     <label class="fc-file" title="네이버_부킹_현황_*.xlsx — 월별 부킹현황(타임보드)·스페셜DA(스페셜) 시트에서 오늘 이후 슬롯과 광고비를 읽어 스케줄에 맞춥니다">네이버 부킹 파일 반영 (클릭 또는 끌어놓기)<input type="file" accept=".xlsx" hidden ${act('bkUpload', ['$el'], 'change')}></label>
