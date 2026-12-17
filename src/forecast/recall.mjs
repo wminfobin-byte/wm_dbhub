@@ -130,11 +130,11 @@ function resultColHtml(t, people) {
   const head = `<h4>${esc(t.label)}${t.status ? ` <span class="rcl-tag${t.status === '멈춤' ? ' bad' : t.status === '시험' ? ' warn' : ''}">${esc(t.status)}</span>` : ''}</h4>`;
   if (!t.rows.length) return `<div class="rcl-col">${head}<p class="hub-muted">기록 없음</p></div>`;
   const why = t.why ? `<p class="rcl-warn-t">${esc(t.why)}</p>` : t.dryWhy ? `<p class="hub-muted">${esc(t.dryWhy)}</p>` : '';
-  const ut = '<table class="rcl-t"><thead><tr><th>단계</th><th>원래 분배일</th><th class="n">회수 건수</th><th class="n">받는 사람</th><th>신입분</th><th>상태</th></tr></thead><tbody>'
+  const ut = '<table class="rcl-t"><thead><tr><th>단계</th><th>회수 대상 DB 분배일</th><th class="n">회수 DB수</th><th class="n">받는 사람</th><th>신입 DB수</th><th>상태</th></tr></thead><tbody>'
     + t.rows.map(r => `<tr><td>${esc(r.stage)}</td><td>${esc(r.from)}</td><td class="n">${n(r.count)}</td><td class="n">${n(r.people)}</td><td>${esc(r.newbie)}</td><td>${esc(r.status)}</td></tr>`).join('') + '</tbody></table>';
   const pt = people && t.people.length
-    ? `<table class="rcl-t rcl-ppl"><thead><tr><th>상담원</th>${t.stages.map(s => `<th class="n">${esc(s)}</th>`).join('')}</tr></thead><tbody>`
-      + t.people.map(p => `<tr><td>${esc(p.name)}</td>${p.counts.map(c => `<td class="n">${c ? esc(c) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+    ? `<table class="rcl-t rcl-ppl"><thead><tr><th>상담원</th><th class="n">합계</th>${t.stages.map(s => `<th class="n">${esc(s)}</th>`).join('')}</tr></thead><tbody>`   // 합계 = 단계 칸 앞(12-17 사용자)
+      + t.people.map(p => `<tr><td>${esc(p.name)}</td><td class="n"><b>${p.counts.reduce((a, c) => a + (Number(c) || 0), 0) || ''}</b></td>${p.counts.map(c => `<td class="n">${c ? esc(c) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
     : '';
   return `<div class="rcl-col">${head}${why}${ut}${pt}</div>`;
 }
@@ -144,8 +144,8 @@ function resultHtml(S) {
   const days = resultDays(S.files.result);
   const D = S.day || days[0];
   if (!D) return '<section class="hub-card"><h3>분배 결과</h3><p class="hub-muted">결과 파일이 아직 없습니다. 감시 프로그램이 분배를 돌리면 여기에 나옵니다.</p></section>';
-  const opts = days.map(d => `<option value="${esc(d)}"${d === D ? ' selected' : ''}>${esc(dayLabel(d))} 분</option>`).join('')
-    + (days.includes(D) ? '' : `<option value="${esc(D)}" selected>${esc(dayLabel(D))} 분(보관)</option>`);
+  const opts = days.map(d => `<option value="${esc(d)}"${d === D ? ' selected' : ''}>${esc(dayLabel(d))}</option>`).join('')
+    + (days.includes(D) ? '' : `<option value="${esc(D)}" selected>${esc(dayLabel(D))} (보관)</option>`);
   const pick = `<div class="rcl-daypick"><label class="rcl-lab">날짜 <select class="rcl-sel" data-rcl-day>${opts}</select></label>`
     + `<label class="rcl-lab">더 지난 날짜 <input type="date" class="rcl-in rcl-in-d" data-rcl-oldday></label></div>`;
   const day = dayOf(S.files.result, S.archives, D);
@@ -164,7 +164,7 @@ function resultHtml(S) {
       + (hasPeople ? `<button type="button" class="hub-btn hub-btn-soft" data-rcl="detail">${S.detail ? '사람별 닫기' : '사람별 보기'}</button>` : '')
       + `<button type="button" class="hub-btn hub-btn-soft" data-rcl="png" data-d="${esc(D)}">그림 보기</button></div>${png}`;
   }
-  return `<section class="hub-card"><h3>분배 결과<small>${esc(dayLabel(D))} 분 · 상담원 이름과 건수만 보입니다</small></h3>${pick}${body}</section>`;
+  return `<section class="hub-card"><h3>분배 결과<small>${esc(dayLabel(D))} · 상담원 이름과 건수만 보입니다</small></h3>${pick}${body}</section>`;
 }
 
 const REQ_WORD = { done: '[분배됐음]', retry: '[안 됐음(다시 하게 표시)]' };
