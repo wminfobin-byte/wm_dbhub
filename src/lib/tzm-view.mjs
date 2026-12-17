@@ -276,10 +276,11 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   }
 
   // 경고
-  const allAge = '10,20,30,40,50,60,00', allGrade = '0,1,2,3,4,5,6,7,8,9';
-  const odd = preLogics.filter(l => (l.dbInfo || '') !== '' || ((l.grade || '') !== '' && l.grade !== allGrade) || ((l.age || '') !== '' && l.age !== allAge));
-  if (odd.length) out.warnings.push(`앞 로직 ${odd.map(l => `「${l.name}」`).join(' ')}에 DB정보·등급·연령 조건이 있습니다. 매체코드·계열로만 빼서 실제와 조금 다를 수 있습니다`);
+  const allGrade = '0,1,2,3,4,5,6,7,8,9';
+  const odd = preLogics.filter(l => (l.dbInfo || '') !== '' || ((l.grade || '') !== '' && l.grade !== allGrade));
+  if (odd.length) out.warnings.push(`앞 로직 ${odd.map(l => `「${l.name}」`).join(' ')}에 DB정보·등급 조건이 있습니다. 매체코드·계열·연령대로만 빼서 실제와 조금 다를 수 있습니다`);
   if (preLogics.length && (data.inflow || []).length && (data.inflow || []).every(r => !r || r[2] == null)) out.warnings.push('불러온 데이터에 매체코드가 없어 메타·G3 로직 몫을 빼지 못했습니다. [불러오기]를 다시 눌러 주세요');
+  else if (preLogics.some(l => (l.age || '') !== '' && l.age !== '10,20,30,40,50,60,00') && (data.inflow || []).length && (data.inflow || []).every(r => !r || r[3] == null)) out.warnings.push('불러온 데이터에 연령대가 없어 연령 조건이 있는 앞 로직 몫을 빼지 못했습니다. [불러오기]를 다시 눌러 주세요');
   if ((data.notInAtt || []).length) out.warnings.push(`2-8 근태에 없는 사람 ${data.notInAtt.length}명: ${data.notInAtt.join(', ')} (근태가 비어 수량이 0으로 계산됩니다)`);
   if ((data.notInCodi || []).length) out.warnings.push(`그룹에는 있는데 코디 관리에 없는 코디 ${data.notInCodi.length}명(user_key ${data.notInCodi.join(', ')})은 명단에 넣지 못했습니다`);
   if ((data.dupAtt || []).length) out.warnings.push(`2-8에 같은 이름이 두 줄인 사람 ${data.dupAtt.length}명: ${data.dupAtt.join(', ')} (첫 줄을 씁니다)`);

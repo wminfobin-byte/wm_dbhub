@@ -148,7 +148,9 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings,
   return { ...p2, counts: p1.counts, headSum: p1.headSum, avg: p1.avg, capDay: p1.capDay, total: p1.total, cutoff: p1.cutoff, holdN: p1.holdN, base: p1.base, people: out, pre: t };
 }
 
-/** 매체코드가 앞 로직 조건에 맞는지. inner·innerEx = 쉼표로 나눈 내부코드(대소문자 무시, 포함), ml = ML계열 목록(비면 모두) */
+const ALL_AGE = ['10', '20', '30', '40', '50', '60', '00'];
+/** DB가 앞 로직 조건에 맞는지. row = [유입일, ML계열, 매체코드, 연령대 코드]. inner·innerEx = 쉼표로 나눈 내부코드(대소문자 무시, 포함),
+ *  ml = ML계열 목록(비면 모두), age = 연령대 코드 글('10,20,30', 비거나 전부면 조건 없음, 연령대 없는 옛 데이터는 안 맞음) */
 export function tzmPreMatch(row, l) {
   const code = String(row && row[2] != null ? row[2] : '').toLowerCase();
   const list = v => String(v == null ? '' : v).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
@@ -156,7 +158,10 @@ export function tzmPreMatch(row, l) {
   if (inc.length && !inc.some(c => code.includes(c))) return false;
   if (exc.some(c => code.includes(c))) return false;
   const ml = (l.ml || []).map(String);
-  return !ml.length || ml.includes(String(row[1] == null ? '' : row[1]).trim());
+  if (ml.length && !ml.includes(String(row[1] == null ? '' : row[1]).trim())) return false;
+  const ages = list(l.age);
+  if (!ages.length || ALL_AGE.every(a => ages.includes(a))) return true;
+  return row[3] != null && ages.includes(String(row[3]).trim());
 }
 
 /**
