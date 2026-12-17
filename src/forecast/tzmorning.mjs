@@ -13,7 +13,7 @@ import {
   tzmView, tzmStatusView, tzmRequest, tzmManual, tzmSetSend, tzmClearSend, tzmSetSlack, tzmRememberSave, tzmLastSave,
   tzmResultView, tzmSettingsSave, tzmSettingsOf, tzmSortRows,
   TZM_BRIDGE, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
-  tzmAdjustView, tzmRatioText,
+  tzmAdjustView, tzmRatioText, tzmNameMatches,
 } from '../lib/tzm-view.mjs';
 
 const MENU = '톡이즈 오전 분배';
@@ -175,6 +175,7 @@ function peopleHtml(v, busy) {
   return `<section class="hub-card"><h3>③ 사람별 수량<small>보낼 수량을 고치면 그날만 씁니다</small></h3>
 <div class="tzm-legend"><span class="hub-muted">색은 2-8 근태관리와 같습니다</span><span><i class="tzm-sw tzc-sky"></i>연차·휴가</span><span><i class="tzm-sw tzc-green"></i>반차</span><span><i class="tzm-sw tzc-red"></i>결근</span><span><i class="tzm-sw tzc-orange"></i>오전·오후 결근</span><span><i class="tzm-sw tzc-yellow"></i>지각</span><span><i class="tzm-sw tzc-adj"></i>분배조정</span><span><i class="tzm-sw edit"></i>고친 칸(↺ 되돌리기)</span></div>
 <p class="hub-muted">위에서부터 미출근(0개), 오늘 반차, 전날 결근·지각, 분배조정 순서로 놓입니다.</p>
+${v.preview ? '<p class="tzm-warn"><strong>저장 전 미리보기</strong> — 위 분배조정에서 고친 비율로 계산한 수량입니다. [분배조정 저장]을 눌러야 CMS에 넣을 수 있습니다.</p>' : ''}
 <table class="tzm-t tzm-wide"><thead><tr><th>이름</th><th>그룹</th><th>오늘 근태</th><th>전날 근태</th><th>조정 사유</th><th class="n">계산</th><th class="n">보낼 수량 ✎</th></tr></thead>
 <tbody>${rows}</tbody><tfoot><tr><td colspan="5">합계 ${v.totals.people}명</td><td class="n">${v.totals.plan}</td><td class="n">${v.totals.send}</td></tr></tfoot></table>
 ${edited ? `<p><button type="button" class="hub-linkbtn" data-tzm="reset-all"${busy ? ' disabled' : ''}>고친 수량 ${edited}개 모두 되돌리기</button></p>` : ''}
@@ -301,11 +302,11 @@ function adjustHtml(S, v, busy) {
   const date = v.date || v.today;
   const av = tzmAdjustView({ adjust: d.adjust, rows: v.rows, date });
   const inp = (path, val, cls, type = 'text', extra = '') => `<input type="${type}" class="${cls}" data-set="${path}" value="${esc(val ?? '')}"${extra}>`;
-  const names = [...new Set(v.rows.map(r => r.name))].sort((a, b) => a.localeCompare(b, 'ko'));
+  S.adjNames = [...new Set(v.rows.map(r => r.name))].sort((a, b) => a.localeCompare(b, 'ko'));   // 이름 칸 아래 목록(pick*)이 쓴다
   const rows = d.adjust.map((a, i) => {
     const m = av.list[i];
     const who = m.inList || !String(a.name || '').trim() ? '' : '<span class="tzm-rowwarn">오늘 명단에 없습니다</span>';
-    return `<tr class="tzm-adj-${m.state}"><td>${inp(`adj.${i}.name`, a.name, 'tzm-txt', 'text', ' list="tzmNames" placeholder="(R_센터)이름"')}${who}</td>`
+    return `<tr class="tzm-adj-${m.state}"><td>${inp(`adj.${i}.name`, a.name, 'tzm-txt', 'text', ' data-pick="1" autocomplete="off" placeholder="이름 일부를 쳐서 고르기"')}${who}</td>`
       + `<td>${inp(`adj.${i}.start`, a.start, 'tzm-date', 'date')}</td><td>${inp(`adj.${i}.end`, a.end, 'tzm-date', 'date')}</td>`
       + `<td>${inp(`adj.${i}.ratio`, tzmRatioText(a.ratio), 'tzm-num', 'text', ' placeholder="50%"')}</td><td>${inp(`adj.${i}.reason`, a.reason, 'tzm-txt', 'text', ' placeholder="신규입사"')}</td>`
       + `<td><span class="tzm-adjst ${m.state}">${m.stateText}</span></td><td>${esc(m.group)}</td><td class="n">${m.send == null ? '' : m.send}</td>`
@@ -314,7 +315,6 @@ function adjustHtml(S, v, busy) {
   const dirty = S.draft ? '<p class="tzm-warn">고친 내용은 [분배조정 저장]을 눌러야 사람별 수량에 반영됩니다.</p>' : '';
   return `<section class="hub-card tzm-adjcard"><h3>분배조정<small>오늘(${esc(date)}) 적용 ${av.on}명</small></h3>
 <p class="hub-muted">신규입사자나 영업센터 요청으로 일정 기간 분배 비율을 바꿀 사람을 넣습니다. 분배일이 기간 안이면 그 사람 인원 환산에 비율을 곱하고 그룹별 1인당 수량도 다시 계산합니다. 이름은 근태와 똑같이(예: (R_송내)홍길동), 하루만이면 시작일과 종료일을 같게, 지난 줄은 저절로 빠지니 지우지 않아도 됩니다.</p>
-<datalist id="tzmNames">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
 <div class="tzm-adjwrap"><table class="tzm-t"><thead><tr><th>이름</th><th>시작일</th><th>종료일</th><th>비율</th><th>사유</th><th>오늘 상태</th><th>그룹</th><th class="n">오늘 수량</th><th></th></tr></thead>
 <tbody>${rows || '<tr><td colspan="9" class="hub-muted">줄이 없습니다. [줄 추가]를 눌러 넣어 주세요.</td></tr>'}</tbody></table></div>
 <p><button type="button" class="hub-linkbtn" data-tzm="adj-add">줄 추가</button></p>
@@ -325,7 +325,7 @@ ${dirty}${S.saveFrom === 'adj' ? saveMsgHtml(S) : ''}
 
 function compute(S, { today = localDay(), now = Date.now(), manual = tzmManual(today), saved = tzmLastSave(today) } = {}) {
   const f = S.files || {};
-  const v = tzmView({ data: f.data, settings: f.settings, manual, status: f.status, saved, confirm: f.confirm, today, now });
+  const v = tzmView({ data: f.data, settings: f.settings, manual, status: f.status, saved, confirm: f.confirm, today, now, draftAdjust: S.draft ? S.draft.adjust : null });
   const pending = !!S.pending && (!f.status || f.status.reqAt !== S.pending.at || f.status.state === 'running');
   return { v, busy: v.busy || pending };
 }
@@ -338,10 +338,20 @@ export function pageHtml(S, opts) {
 
 function draw(S) {
   if (!S.box.isConnected && S.drawn) return;
+  pickClose(S);   // 다시 그리면 이름 칸이 새로 생기므로 목록도 닫는다
   const { v, html } = pageHtml(S);
   S.view = v;
   S.box.innerHTML = html;
   S.drawn = true;
+}
+
+/** 다시 그린 뒤에도 커서가 있던 칸(data-set·data-tzm-send)에 그대로 둔다 */
+function drawKeepFocus(S) {
+  const a = document.activeElement;
+  const sel = a && S.box.contains(a) && a.dataset ? (a.dataset.set ? `[data-set="${a.dataset.set}"]` : a.dataset.tzmSend ? `[data-tzm-send="${CSS.escape(a.dataset.tzmSend)}"]` : null) : null;
+  draw(S);
+  const n = sel && S.box.querySelector(sel);
+  if (n) n.focus();
 }
 
 const editing = S => { const a = document.activeElement; return !!a && S.box.contains(a) && a.tagName === 'INPUT'; };
@@ -481,13 +491,65 @@ async function saveSettings(S) {
   draw(S);
 }
 
+// ── 분배조정 이름 고르기: 이름 칸 아래 목록. 친 글자가 이름 어디에 있든 걸린다(브라우저 기본 자동완성은 앞글자만 맞춤, 2026-12-17 사용자) ──
+function pickClose(S) { if (S.pick) { S.pick.el.remove(); S.pick = null; } }
+function pickOpen(S, input) {
+  const list = tzmNameMatches(S.adjNames || [], input.value);
+  if (!S.pick || S.pick.input !== input) {
+    pickClose(S);
+    const el = document.createElement('ul');
+    el.className = 'tzm-pick';
+    el.setAttribute('role', 'listbox');
+    // 누르는 동안 칸에서 포커스가 빠지지 않게(빠지면 목록이 닫혀 클릭이 안 먹음)
+    el.addEventListener('mousedown', e => { e.preventDefault(); const li = e.target.closest('li[data-name]'); if (li) pickChoose(S, li.dataset.name); });
+    S.box.appendChild(el);
+    S.pick = { el, input, at: 0, list: [] };
+  }
+  const P = S.pick;
+  P.list = list; P.at = Math.min(P.at, Math.max(0, list.length - 1));
+  P.el.innerHTML = list.length
+    ? list.map((n, i) => `<li data-name="${esc(n)}" role="option"${i === P.at ? ' class="on"' : ''}>${esc(n)}</li>`).join('')
+    : '<li class="tzm-pick-none">맞는 이름이 없습니다</li>';
+  const r = input.getBoundingClientRect();
+  Object.assign(P.el.style, { left: r.left + 'px', top: (r.bottom + 2) + 'px', minWidth: Math.max(r.width, 180) + 'px' });
+  const on = P.el.querySelector('li.on');
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+}
+function pickChoose(S, name) {
+  const P = S.pick;
+  if (!P) return;
+  const path = P.input.dataset.set;
+  S.draft = draftOf(S);
+  setPath(S.draft, path, name);
+  S.setMsg = '';
+  pickClose(S);
+  draw(S);   // 오늘 상태·그룹·오늘 수량을 바로 보이고, 같은 줄 시작일로 넘어간다
+  const next = S.box.querySelector(`[data-set="${path.replace(/name$/, 'start')}"]`);
+  if (next) next.focus();
+}
+
 function wire(S) {
+  S.box.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('[data-pick]')) pickOpen(S, t); });
+  S.box.addEventListener('focusout', e => { if (S.pick && e.target === S.pick.input) pickClose(S); });
+  S.box.addEventListener('keydown', e => {
+    const P = S.pick;
+    if (!P || e.target !== P.input || e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (P.list.length) { P.at = (P.at + (e.key === 'ArrowDown' ? 1 : -1) + P.list.length) % P.list.length; pickOpen(S, P.input); }
+    } else if (e.key === 'Enter') {
+      if (P.list.length) { e.preventDefault(); pickChoose(S, P.list[P.at]); }
+    } else if (e.key === 'Escape') pickClose(S);
+  });
+  // 목록은 화면에 고정된 자리라 스크롤하면 닫는다
+  window.addEventListener('scroll', e => { if (S.pick && !(S.pick.el.contains && S.pick.el.contains(e.target))) pickClose(S); }, true);
   S.box.addEventListener('input', e => {
     const t = e.target;
     if (!t.matches || !t.matches('[data-set]')) return;
     S.draft = draftOf(S);
     setPath(S.draft, t.dataset.set, t.value);
     S.setMsg = '';
+    if (t.matches('[data-pick]')) { if (S.pick) S.pick.at = 0; pickOpen(S, t); }
   });
   // details 열림은 다시 그려도 그대로(toggle은 거품이 안 일어 잡기 단계에서)
   S.box.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-tzm-fold]')) S.setOpen = e.target.open; }, true);
@@ -498,6 +560,7 @@ function wire(S) {
   });
   S.box.addEventListener('change', e => {
     const t = e.target;
+    if (t.matches && t.matches('[data-set^="adj."]')) { setTimeout(() => drawKeepFocus(S), 0); return; }   // ③ 미리보기를 바로(12-17). 포커스가 옮겨 간 칸은 그대로
     if (t.matches && t.matches('[data-tzm-send]')) { tzmSetSend(t.dataset.tzmSend, t.value); draw(S); }
     else if (t.matches && t.matches('[data-tzm-slack]')) { tzmSetSlack(t.value); draw(S); }
   });

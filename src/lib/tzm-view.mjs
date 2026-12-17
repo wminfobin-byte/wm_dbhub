@@ -217,13 +217,20 @@ const busyOf = (status, today, now) => !!status && status.state === 'running' &&
  * saved = tzmLastSave()(없으면 status가 save일 때 그것), confirm = tz_morning_confirm.json, today = 'YYYY-MM-DD', now = ms
  * → {blocked, notToday, rows, totals:{send, plan, people}, weights, hold, canSave, canCheck, canRun, canForce, canRelease, planKey, request, …}
  */
-export function tzmView({ data, settings, manual, status, saved, confirm, today = localDay(), now = Date.now() } = {}) {
+export function tzmView({ data, settings, manual, status, saved, confirm, today = localDay(), now = Date.now(), draftAdjust = null } = {}) {
   const cfg = tzmSettingsOf(settings);
+  // 분배조정을 고치는 중이면(저장 전) 다 쓴 줄로 ③을 미리 계산한다. 저장된 것과 다르면 CMS 저장은 막음(12-17 사용자)
+  let preview = false;
+  if (Array.isArray(draftAdjust)) {
+    const d = tzmPreviewAdjust(draftAdjust);
+    preview = JSON.stringify(d) !== JSON.stringify(tzmPreviewAdjust(cfg.adjust));
+    if (preview) cfg.adjust = d;
+  }
   const out = {
     today, date: null, prevDate: null, loadedAt: null, notToday: false, blocked: null, busy: busyOf(status, today, now),
     confirm: tzmConfirmView({ confirm, data, teams: cfg.settings.teams, today }), settings: cfg.settings, adjust: cfg.adjust,
     summary: null, rows: [], totals: { send: 0, plan: 0, people: 0 }, weights: [], hold: null, warnings: [],
-    canSave: false, canCheck: false, canRun: false, canForce: false, canRelease: false, planKey: null, request: null, slack: cfg.settings.holdSlack,
+    canSave: false, canCheck: false, canRun: false, canForce: false, canRelease: false, planKey: null, request: null, slack: cfg.settings.holdSlack, preview,
     attChanges: attChangeLines(confirm, today), again: null,
   };
   if (!data || typeof data !== 'object' || !Array.isArray(data.people)) {
@@ -303,6 +310,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
     : !out.rows.length ? '명단이 비어 있습니다. [불러오기]를 다시 눌러 주세요'
     : noKey.length ? 'user_key가 없는 사람이 있어 저장할 수 없습니다. [불러오기]를 다시 눌러 주세요'
     : out.again ? out.again
+    : preview ? '분배조정을 고친 뒤 아직 저장하지 않았습니다. ③은 고친 비율로 미리 계산한 값입니다. [분배조정 저장]을 누르면 CMS에 넣을 수 있습니다'
     : !out.confirm.ok ? `근태가 아직 확정되지 않았습니다(${out.confirm.text || '확정 표 없음'}). 모두 Y가 되면 저장할 수 있습니다`
     : out.totals.send <= 0 ? '보낼 수량이 모두 0입니다'
     : null;
@@ -443,8 +451,30 @@ export function tzmRatioOf(v) {
   if (!Number.isFinite(n)) return NaN;
   return pct || n > TZM_RATIO_MAX ? n / 100 : n;
 }
+/** 분배조정 줄 중 다 쓴 줄만 계산용 꼴로(비율은 숫자). 이름·날짜·비율이 맞지 않는 줄은 뺀다 */
+export function tzmPreviewAdjust(adjust) {
+  return (Array.isArray(adjust) ? adjust : []).map(a => {
+    const r = a || {}, name = String(r.name == null ? '' : r.name).trim(), start = String(r.start || '').trim(), end = String(r.end || '').trim();
+    const ratio = r.ratio == null || r.ratio === '' ? NaN : tzmRatioOf(r.ratio);
+    return { name, start, end, ratio, reason: String(r.reason == null ? '' : r.reason).trim() };
+  }).filter(a => a.name && isDay(a.start) && isDay(a.end) && a.start <= a.end && Number.isFinite(a.ratio) && a.ratio >= 0 && a.ratio <= TZM_RATIO_MAX);
+}
 /** 0.5 → 「50%」(입력 칸에 보일 글). 숫자가 아니면 글 그대로 */
 export const tzmRatioText = v => (typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v * 1000) / 10}%` : String(v == null ? '' : v));
+/**
+ * 분배조정 이름 고르기: 친 글자가 이름 어디에 있든 찾는다(띄어쓰기·대소문자 무시, 센터 표시 포함).
+ * 센터를 뺀 이름이 친 글자로 시작하는 사람이 먼저, 그다음 가나다순. 빈 글자면 모두(가나다순). 2026-12-17 사용자
+ */
+export function tzmNameMatches(names, q, limit = 60) {
+  const key = s => String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase();
+  const bare = s => String(s == null ? '' : s).replace(/^\s*\([^)]*\)\s*/, '');
+  const list = [...new Set((names || []).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const k = key(q);
+  if (!k) return list.slice(0, limit);
+  const rank = n => key(bare(n)).startsWith(k) ? 0 : 1;
+  return list.filter(n => key(n).includes(k)).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'ko')).slice(0, limit);
+}
+
 /**
  * 분배조정 칸 모델(엑셀 분배조정 시트의 「오늘 상태·그룹·오늘 분배수량」). adjust = 고치는 중인 줄, rows = tzmView rows, date = 분배일
  * → {list:[{i, state:'on'|'wait'|'end'|'bad', stateText, inList, group, send}], on}

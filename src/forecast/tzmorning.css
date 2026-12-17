@@ -76,10 +76,14 @@ tr.tzm-sec td { background: var(--line2); color: var(--sub); font-weight: 700; f
 .tzm-adjcard input { font: inherit; font-size: var(--fs-table); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
 .tzm-adjcard input.tzm-num { width: 64px; text-align: right; }
 .tzm-adjcard input.tzm-date { width: 132px; }
-.tzm-adjcard input.tzm-txt { width: 130px; }
+.tzm-adjcard input.tzm-txt { width: 150px; }
 .tzm-adjcard .tzm-adjwrap { overflow-x: auto; }
 .tzm-adjcard td, .tzm-adjcard th { white-space: nowrap; }
 .tzm-adjcard tr.tzm-adj-end td { opacity: .55; }
+.tzm-pick { position: fixed; z-index: 50; margin: 0; padding: 4px 0; list-style: none; max-height: 280px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font-size: var(--fs-table); }
+.tzm-pick li { padding: 5px 12px; cursor: pointer; white-space: nowrap; color: var(--ink); }
+.tzm-pick li.on, .tzm-pick li[data-name]:hover { background: var(--pri-soft); }
+.tzm-pick li.tzm-pick-none { color: var(--sub); cursor: default; }
 .tzm-adjst { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-small); font-weight: 700; background: var(--line2); color: var(--sub); }
 .tzm-adjst.on { background: color-mix(in srgb, var(--db-tz) 18%, var(--card)); color: var(--db-tz); }
 .tzm-adjst.wait { background: var(--pri-soft); color: var(--pri); }
