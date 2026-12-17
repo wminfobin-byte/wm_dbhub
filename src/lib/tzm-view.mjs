@@ -418,6 +418,34 @@ export function tzmResultView(result, rows, { today = localDay() } = {}) {
 // ── ⚙ 기준값 저장 검사 ──
 const filled = v => !(v === undefined || v === null || (typeof v === 'string' && v.trim() === ''));
 const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
+/** 분배조정 비율 최대(엑셀 안내 「120% = 평소보다 20% 더」 → 300%까지) */
+export const TZM_RATIO_MAX = 3;
+/** 분배조정 비율 글 → 숫자(0.5 = 50%). 「50%」·「120%」는 %로, % 없이 3보다 크면 %로 본다(「50」 = 50%, 「1.2」 = 120%). 못 읽으면 NaN */
+export function tzmRatioOf(v) {
+  const t = typeof v === 'number' ? String(v) : String(v == null ? '' : v).trim().replace(/\s+/g, '');
+  if (!t) return NaN;
+  const pct = t.endsWith('%'), n = Number(pct ? t.slice(0, -1) : t);
+  if (!Number.isFinite(n)) return NaN;
+  return pct || n > TZM_RATIO_MAX ? n / 100 : n;
+}
+/** 0.5 → 「50%」(입력 칸에 보일 글). 숫자가 아니면 글 그대로 */
+export const tzmRatioText = v => (typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v * 1000) / 10}%` : String(v == null ? '' : v));
+/**
+ * 분배조정 칸 모델(엑셀 분배조정 시트의 「오늘 상태·그룹·오늘 분배수량」). adjust = 고치는 중인 줄, rows = tzmView rows, date = 분배일
+ * → {list:[{i, state:'on'|'wait'|'end'|'bad', stateText, inList, group, send}], on}
+ */
+export function tzmAdjustView({ adjust, rows, date }) {
+  const key = s => String(s == null ? '' : s).replace(/\s+/g, '');
+  const by = new Map((rows || []).map(r => [key(r.name), r]));
+  const list = (adjust || []).map((a, i) => {
+    const r = by.get(key(a.name)), start = String(a.start || ''), end = String(a.end || ''), ratio = tzmRatioOf(a.ratio);
+    let state = 'bad';
+    if (key(a.name) && isDay(start) && isDay(end) && start <= end && Number.isFinite(ratio) && ratio >= 0 && ratio <= TZM_RATIO_MAX && date) state = date < start ? 'wait' : date > end ? 'end' : 'on';
+    const stateText = { on: '적용 중', wait: '예정', end: '종료', bad: '입력 확인' }[state];
+    return { i, state, stateText, inList: !!r, group: r ? r.group : '', send: r && state === 'on' ? r.send : null };
+  });
+  return { list, on: list.filter(x => x.state === 'on' && x.inList).length };   // 명단에 없는 이름은 계산에 안 쓰이므로 세지 않음
+}
 /**
  * 화면에서 고친 기준값·분배조정 목록 → 설정 파일에 쓰기 전 검사. 빈 값(undefined·null·'')은 버리고 기본값 위에 얹는다.
  * settings = {cap, halfToday, absentPrev, holdSlack, late:{m10,m20,over20}, base:{hi:[3], lo:[3]}, teams: '8, 9, 11' 또는 목록}
@@ -472,8 +500,8 @@ export function tzmSettingsSave(settings, adjust, { by = '', now = Date.now() } 
     const start = String(r.start == null ? '' : r.start).trim(), end = String(r.end == null ? '' : r.end).trim();
     if (!isDay(start) || !isDay(end)) errors.push(`${at}: 날짜는 YYYY-MM-DD로 넣어 주세요`);
     else if (start > end) errors.push(`${at}: 시작일이 종료일보다 늦습니다`);
-    const ratio = filled(r.ratio) ? Number(r.ratio) : NaN;
-    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) errors.push(`${at}: 비율은 0~1 사이 숫자로 넣어 주세요(50%는 0.5)`);
+    const ratio = filled(r.ratio) ? tzmRatioOf(r.ratio) : NaN;
+    if (!Number.isFinite(ratio) || ratio < 0 || ratio > TZM_RATIO_MAX) errors.push(`${at}: 비율은 0~300%로 넣어 주세요(예: 50%, 120%)`);
     adj.push({ name, start, end, ratio, reason: String(r.reason == null ? '' : r.reason).trim() });
   });
   if (errors.length) return { ok: false, errors, file: null };

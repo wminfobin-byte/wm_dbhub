@@ -72,5 +72,17 @@ tr.tzm-sec td { background: var(--line2); color: var(--sub); font-weight: 700; f
 .tzm-set input.tzm-num { width: 64px; text-align: right; }
 .tzm-set input.tzm-date { width: 140px; }
 .tzm-set input.tzm-txt { width: 140px; }
+/* 분배조정 칸(늘 펼침): 입력 칸은 기준값과 같은 모양, 오늘 상태 꼬리표, 종료된 줄은 흐리게 */
+.tzm-adjcard input { font: inherit; font-size: var(--fs-table); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
+.tzm-adjcard input.tzm-num { width: 64px; text-align: right; }
+.tzm-adjcard input.tzm-date { width: 132px; }
+.tzm-adjcard input.tzm-txt { width: 130px; }
+.tzm-adjcard .tzm-adjwrap { overflow-x: auto; }
+.tzm-adjcard td, .tzm-adjcard th { white-space: nowrap; }
+.tzm-adjcard tr.tzm-adj-end td { opacity: .55; }
+.tzm-adjst { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-small); font-weight: 700; background: var(--line2); color: var(--sub); }
+.tzm-adjst.on { background: color-mix(in srgb, var(--db-tz) 18%, var(--card)); color: var(--db-tz); }
+.tzm-adjst.wait { background: var(--pri-soft); color: var(--pri); }
+.tzm-adjst.bad { background: var(--bad-soft); color: var(--bad); }
 .tzm-errs { color: var(--bad); margin: 6px 0; padding-left: 18px; }
 .tzm details.tzm-fold > summary { cursor: pointer; font-weight: 700; font-size: 14px; }

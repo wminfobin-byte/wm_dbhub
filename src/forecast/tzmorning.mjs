@@ -13,6 +13,7 @@ import {
   tzmView, tzmStatusView, tzmRequest, tzmManual, tzmSetSend, tzmClearSend, tzmSetSlack, tzmRememberSave, tzmLastSave,
   tzmResultView, tzmSettingsSave, tzmSettingsOf, tzmSortRows,
   TZM_BRIDGE, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
+  tzmAdjustView, tzmRatioText,
 } from '../lib/tzm-view.mjs';
 
 const MENU = '톡이즈 오전 분배';
@@ -256,12 +257,9 @@ function settingsHtml(S, busy) {
   const d = draftOf(S), s = d.settings;
   const inp = (path, val, cls = 'tzm-num', type = 'text') => `<input type="${type}" class="${cls}" data-set="${path}" value="${esc(val ?? '')}">`;
   const lab = (t, path, val) => `<label>${t} ${inp(path, val)}</label>`;
-  const adj = d.adjust.map((a, i) => `<tr><td>${inp(`adj.${i}.name`, a.name, 'tzm-txt')}</td><td>${inp(`adj.${i}.start`, a.start, 'tzm-date', 'date')}</td><td>${inp(`adj.${i}.end`, a.end, 'tzm-date', 'date')}</td>`
-    + `<td>${inp(`adj.${i}.ratio`, a.ratio)}</td><td>${inp(`adj.${i}.reason`, a.reason, 'tzm-txt')}</td><td><button type="button" class="hub-linkbtn" data-tzm="adj-del" data-i="${i}">삭제</button></td></tr>`).join('');
-  const errs = S.setErrors && S.setErrors.length ? `<ul class="tzm-errs">${S.setErrors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
   const f = S.files.settings;
   const who = f && f.updatedAt ? `<span class="hub-muted">마지막 저장 ${esc(hhmmOf(+f.updatedAt))}${f.by ? ' ' + esc(f.by) : ''}</span>` : '<span class="hub-muted">설정 파일이 아직 없어 기본값을 씁니다</span>';
-  return `<section class="hub-card"><details class="tzm-fold" data-tzm-fold${S.setOpen ? ' open' : ''}><summary>⚙ 기준값 · 분배조정</summary>
+  return `<section class="hub-card"><details class="tzm-fold" data-tzm-fold${S.setOpen ? ' open' : ''}><summary>⚙ 기준값</summary>
 <div class="tzm-set">
 <p class="hub-muted">엑셀 노란 칸과 같은 값입니다. 공용폴더 설정 파일에 저장하므로 대무자도 같은 값을 씁니다. ${who}</p>
 <div>${lab('상한(1인당)', 'cap', s.cap)}${lab('보류 여유(건)', 'holdSlack', s.holdSlack)}${lab('오늘 오전·오후 비율', 'halfToday', s.halfToday)}${lab('전날 결근 비율', 'absentPrev', s.absentPrev)}</div>
@@ -269,12 +267,46 @@ function settingsHtml(S, busy) {
 <div><label>상위 기준 비중(톡이즈1·2·3) ${[0, 1, 2].map(j => inp(`base.hi.${j}`, s.base.hi[j])).join('')}</label></div>
 <div><label>하위 기준 비중(톡이즈1·2·3) ${[0, 1, 2].map(j => inp(`base.lo.${j}`, s.base.lo[j])).join('')}</label></div>
 <div><label>근태 확정 팀 ${inp('teams', s.teams, 'tzm-txt')}</label><span class="hub-muted">쉼표로 나눠 주세요(예: 8, 9, 11, 18)</span></div>
-<h3>분배조정 목록<small>기간 안의 분배일에 그 사람 인원 환산에 비율을 곱합니다. 50%는 0.5</small></h3>
-<table class="tzm-t"><thead><tr><th>이름</th><th>시작</th><th>종료</th><th>비율</th><th>사유</th><th></th></tr></thead><tbody>${adj || '<tr><td colspan="6" class="hub-muted">줄이 없습니다</td></tr>'}</tbody></table>
-<p><button type="button" class="hub-linkbtn" data-tzm="adj-add">줄 추가</button></p>
-${errs}${S.setMsg ? `<p class="tzm-y">${esc(S.setMsg)}</p>` : ''}
-<div class="tzm-btns"><button type="button" class="hub-btn" data-tzm="set-save"${busy || S.folder !== 'ok' ? ' disabled' : ''}>기준값 저장</button>${S.draft ? '<button type="button" class="hub-btn hub-btn-soft" data-tzm="set-undo">고친 것 버리기</button>' : ''}</div>
+${S.saveFrom !== 'adj' ? saveMsgHtml(S) : ''}
+<div class="tzm-btns"><button type="button" class="hub-btn" data-tzm="set-save" data-from="set"${busy || S.folder !== 'ok' ? ' disabled' : ''}>기준값 저장</button>${S.draft ? '<button type="button" class="hub-btn hub-btn-soft" data-tzm="set-undo">고친 것 버리기</button>' : ''}</div>
 </div></details></section>`;
+}
+
+/** 저장 결과 글(오류 목록·저장함). 누른 칸 아래에만 보인다 */
+function saveMsgHtml(S) {
+  const errs = S.setErrors && S.setErrors.length ? `<ul class="tzm-errs">${S.setErrors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
+  return errs + (S.setMsg ? `<p class="tzm-y">${esc(S.setMsg)}</p>` : '');
+}
+
+/**
+ * 분배조정 칸(엑셀 「분배조정」 시트): 신규입사자·센터 요청 등 기간 동안 분배 비율을 바꿀 사람. ③ 사람별 수량 바로 위에 늘 펼쳐 둔다(사용자 12-16).
+ * 고친 값은 [분배조정 저장]을 눌러야 계산에 쓴다(설정 파일 하나에 기준값과 같이 저장 → 대무자도 같은 값).
+ */
+function adjustHtml(S, v, busy) {
+  const d = draftOf(S);
+  const date = v.date || v.today;
+  const av = tzmAdjustView({ adjust: d.adjust, rows: v.rows, date });
+  const inp = (path, val, cls, type = 'text', extra = '') => `<input type="${type}" class="${cls}" data-set="${path}" value="${esc(val ?? '')}"${extra}>`;
+  const names = [...new Set(v.rows.map(r => r.name))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const rows = d.adjust.map((a, i) => {
+    const m = av.list[i];
+    const who = m.inList || !String(a.name || '').trim() ? '' : '<span class="tzm-rowwarn">오늘 명단에 없습니다</span>';
+    return `<tr class="tzm-adj-${m.state}"><td>${inp(`adj.${i}.name`, a.name, 'tzm-txt', 'text', ' list="tzmNames" placeholder="(R_센터)이름"')}${who}</td>`
+      + `<td>${inp(`adj.${i}.start`, a.start, 'tzm-date', 'date')}</td><td>${inp(`adj.${i}.end`, a.end, 'tzm-date', 'date')}</td>`
+      + `<td>${inp(`adj.${i}.ratio`, tzmRatioText(a.ratio), 'tzm-num', 'text', ' placeholder="50%"')}</td><td>${inp(`adj.${i}.reason`, a.reason, 'tzm-txt', 'text', ' placeholder="신규입사"')}</td>`
+      + `<td><span class="tzm-adjst ${m.state}">${m.stateText}</span></td><td>${esc(m.group)}</td><td class="n">${m.send == null ? '' : m.send}</td>`
+      + `<td><button type="button" class="hub-linkbtn" data-tzm="adj-del" data-i="${i}">삭제</button></td></tr>`;
+  }).join('');
+  const dirty = S.draft ? '<p class="tzm-warn">고친 내용은 [분배조정 저장]을 눌러야 사람별 수량에 반영됩니다.</p>' : '';
+  return `<section class="hub-card tzm-adjcard"><h3>분배조정<small>오늘(${esc(date)}) 적용 ${av.on}명</small></h3>
+<p class="hub-muted">신규입사자나 영업센터 요청으로 일정 기간 분배 비율을 바꿀 사람을 넣습니다. 분배일이 기간 안이면 그 사람 인원 환산에 비율을 곱하고 그룹별 1인당 수량도 다시 계산합니다. 이름은 근태와 똑같이(예: (R_송내)홍길동), 하루만이면 시작일과 종료일을 같게, 지난 줄은 저절로 빠지니 지우지 않아도 됩니다.</p>
+<datalist id="tzmNames">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+<div class="tzm-adjwrap"><table class="tzm-t"><thead><tr><th>이름</th><th>시작일</th><th>종료일</th><th>비율</th><th>사유</th><th>오늘 상태</th><th>그룹</th><th class="n">오늘 수량</th><th></th></tr></thead>
+<tbody>${rows || '<tr><td colspan="9" class="hub-muted">줄이 없습니다. [줄 추가]를 눌러 넣어 주세요.</td></tr>'}</tbody></table></div>
+<p><button type="button" class="hub-linkbtn" data-tzm="adj-add">줄 추가</button></p>
+${dirty}${S.saveFrom === 'adj' ? saveMsgHtml(S) : ''}
+<div class="tzm-btns"><button type="button" class="hub-btn" data-tzm="set-save" data-from="adj"${busy || S.folder !== 'ok' ? ' disabled' : ''}>분배조정 저장</button>${S.draft ? '<button type="button" class="hub-btn hub-btn-soft" data-tzm="set-undo">고친 것 버리기</button>' : ''}</div>
+</section>`;
 }
 
 function compute(S, { today = localDay(), now = Date.now(), manual = tzmManual(today), saved = tzmLastSave(today) } = {}) {
@@ -287,7 +319,7 @@ function compute(S, { today = localDay(), now = Date.now(), manual = tzmManual(t
 /** 화면 전체 HTML(순수 — DOM 없이 그림). draw와 시험·미리 보기가 같이 쓴다 */
 export function pageHtml(S, opts) {
   const { v, busy } = compute(S, opts);
-  return { v, html: `<div class="tzm">${headHtml(S, v, busy)}${todayHtml(v)}${weightsHtml(v)}${peopleHtml(v, busy)}${actionsHtml(S, v, busy)}${resultHtml(S, v, busy)}${settingsHtml(S, busy)}</div>` };
+  return { v, html: `<div class="tzm">${headHtml(S, v, busy)}${todayHtml(v)}${weightsHtml(v)}${adjustHtml(S, v, busy)}${peopleHtml(v, busy)}${actionsHtml(S, v, busy)}${resultHtml(S, v, busy)}${settingsHtml(S, busy)}</div>` };
 }
 
 function draw(S) {
@@ -393,7 +425,7 @@ async function onClick(S, b) {
   if (act === 'adj-add') { S.draft = draftOf(S); S.draft.adjust.push({ name: '', start: '', end: '', ratio: '', reason: '' }); S.setMsg = ''; draw(S); return; }
   if (act === 'adj-del') { S.draft = draftOf(S); S.draft.adjust.splice(+b.dataset.i, 1); S.setMsg = ''; draw(S); return; }
   if (act === 'set-undo') { S.draft = null; S.setErrors = []; S.setMsg = ''; draw(S); return; }
-  if (act === 'set-save') return saveSettings(S);
+  if (act === 'set-save') { S.saveFrom = b.dataset.from || 'set'; return saveSettings(S); }
   if (act === 'reset-all') { tzmClearSend(); draw(S); return; }
   const { v, busy } = compute(S);
   S.view = v;
@@ -431,7 +463,7 @@ async function saveSettings(S) {
   try { await fs.writeText(S.root.handle, TZM_SETTINGS_PATH, JSON.stringify(res.file, null, 1)); }
   catch (e) { S.setErrors = ['설정 파일을 쓰지 못했습니다: ' + (e && e.message ? e.message : e)]; draw(S); return; }
   log(MENU, '기준값 저장', `분배조정 ${res.file.adjust.length}줄`);
-  S.files.settings = res.file; S.draft = null; S.setErrors = []; S.setMsg = '기준값을 저장했습니다. 계산에 바로 씁니다.';
+  S.files.settings = res.file; S.draft = null; S.setErrors = []; S.setMsg = S.saveFrom === 'adj' ? '분배조정을 저장했습니다. 사람별 수량에 바로 씁니다.' : '기준값을 저장했습니다. 계산에 바로 씁니다.';
   draw(S);
 }
 
