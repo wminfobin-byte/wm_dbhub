@@ -86,3 +86,8 @@ tr.tzm-sec td { background: var(--line2); color: var(--sub); font-weight: 700; f
 .tzm-adjst.bad { background: var(--bad-soft); color: var(--bad); }
 .tzm-errs { color: var(--bad); margin: 6px 0; padding-left: 18px; }
 .tzm details.tzm-fold > summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+
+/* 전 영업일과 달라진 15-14 로직 (12-17) */
+.tzm-logicdiff { padding: 10px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); margin: 8px 0; }
+.tzm-logicdiff strong { color: var(--warn); }
+.tzm-logicdiff ul { margin: 4px 0 0; padding-left: 20px; }

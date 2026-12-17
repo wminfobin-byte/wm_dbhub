@@ -122,7 +122,14 @@ function todayHtml(v) {
   if (!s) return '';
   const per = s.capDay ? `${s.avg.toFixed(2)} → 상한 ${s.cap}개(상한을 넘는 날)` : `${s.avg.toFixed(2)} → ${s.base}개`;
   return `<section class="hub-card"><h3>① 오늘 현황</h3>
-<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${preHtml(s.pre)}</section>`;
+<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${logicDiffHtml(s.logicDiff)}${preHtml(s.pre)}</section>`;
+}
+
+function logicDiffHtml(d) {
+  if (!d) return '';
+  const since = d.since ? `${+d.since.slice(5, 7)}/${+d.since.slice(8, 10)}` : '전 영업일';
+  return `<div class="tzm-logicdiff"><strong>${esc(since)} 기록과 달라진 15-14 로직</strong> — 비중이 예전과 다르게 나갈 수 있습니다. ② 비중과 ③ 수량을 한 번 더 확인해 주세요.
+<ul>${d.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`;
 }
 
 function preHtml(p) {
