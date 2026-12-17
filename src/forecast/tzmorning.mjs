@@ -122,7 +122,14 @@ function todayHtml(v) {
   if (!s) return '';
   const per = s.capDay ? `${s.avg.toFixed(2)} → 상한 ${s.cap}개(상한을 넘는 날)` : `${s.avg.toFixed(2)} → ${s.base}개`;
   return `<section class="hub-card"><h3>① 오늘 현황</h3>
-<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p></section>`;
+<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${preHtml(s.pre)}</section>`;
+}
+
+function preHtml(p) {
+  if (!p) return '';
+  if (!p.total) return `<p class="hub-muted">15-14에서 톡이즈 로직보다 먼저 도는 ${p.names.map(n => `「${esc(n)}」`).join(' ')}이 오늘 가져갈 DB는 없습니다.</p>`;
+  const by = p.logics.filter(l => l.taken > 0).map(l => `${esc(l.name)} ${l.taken}건`).join(', ');
+  return `<p>15-14에서 먼저 도는 로직이 <strong>${p.total}</strong>건을 ${p.people}명에게 먼저 줍니다(${by}). 이 몫을 빼고 ② 비중을 냈습니다. 그 사람들의 ③ 수량은 이 몫을 더한 값입니다.</p>`;
 }
 
 function weightsHtml(v) {

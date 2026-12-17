@@ -15,7 +15,10 @@ export const TZM_DEFAULTS = {
 };
 
 /** CMS 15-14 로직 seq(상위 = 로직 6, 4계열 = 로직 7, 5·6계열 = 로직 9)와 코디 그룹 seq(톡이즈1~4) */
+// 15-14 로직 칸 열쇠(처음 만든 때의 seq). 진짜 seq는 로직을 지우고 새로 만들면 바뀌므로
+// cms_auto가 CMS에 갈 때마다 아래 이름으로 찾아 바꿔 끼운다(12-17 사용자: 로직은 마음대로 추가·삭제, 이름은 그대로)
 export const TZM_LOGIC = { hi: 24, m4: 25, m56: 54 };
+export const TZM_LOGIC_NAME = { hi: '톡이즈 상위', m4: '톡이즈 4계열', m56: '톡이즈 5계열' };
 export const TZM_GROUP_SEQ = [9, 10, 11, 20];
 export const TZM_GROUPS = ['톡이즈1', '톡이즈2', '톡이즈3', '톡이즈4'];
 
@@ -116,7 +119,74 @@ function fitGrid(hiN, loN, targets, base, iter) {
  * 엑셀 칸: counts = 9행, use = 10행, heads = 12행, avg = C13, total = C14, targets = C76:C78, t4Target = C79,
  * grid = C23:E24, perHead = C27:F27, weights = 17~19행(%), cutoff·holdN = 보류(설계 5-1장).
  */
-export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings } = {}) {
+export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings, pre = [] } = {}) {
+  const p1 = planCore({ date, inflow, people, adjust, settings });
+  const logics = (pre || []).filter(l => l && Array.isArray(l.members) && l.members.length);
+  if (!logics.length) return { ...p1, pre: null };
+  // 앞 로직(15-14에서 「톡이즈 상위」보다 위, 메타·G3 등)이 먼저 가져갈 DB를 뺀다(12-17 사용자).
+  // 그 사람 수량(1차 계산)만큼 오래된 DB부터 채운다고 보고, 상한일이면 커트라인까지만 본다
+  const cutMin = p1.capDay && p1.cutoff ? p1.cutoff.slice(0, 16) : null;
+  const eligible = cutMin ? inflow.filter(r => !r[0] || String(r[0]).slice(0, 16) <= cutMin) : inflow;
+  const cap = {};
+  for (const r of p1.people) cap[nameKey(r.name)] = r.send;
+  const t = tzmPreTake({ inflow: eligible, pre: logics, cap });
+  if (!t.total) return { ...p1, pre: t };
+  const scale = {};
+  for (const [k, g] of Object.entries(t.got)) scale[k] = cap[k] > 0 ? Math.max(0, 1 - g / cap[k]) : 0;
+  const rest = eligible.filter((r, i) => !t.taken.has(i));
+  // 2차: 남은 DB·남은 인원으로 비중. 상한일 판단·커트라인·보류는 1차 값(보류는 전체 DB에 거는 것이라)
+  const p2 = planCore({ date, inflow: rest, people, adjust, settings: { ...settings, cap: Infinity }, scale, base: p1.capDay ? p1.base : null });
+  const out = p2.people.map((r, i) => {
+    const g = t.got[nameKey(r.name)] || 0;
+    if (!g) return r;
+    const r1 = p1.people[i];
+    const note = `${t.byPerson[nameKey(r.name)].join('·')} ${g}건 먼저`;
+    // 인원 환산·지각은 1차 값으로 둔다(꽉 찬 사람이 결근처럼 보이지 않게). 2차 수량(남은 몫) + 앞 로직 몫
+    const reason = [r1.reason, note].filter(Boolean).join(', ');
+    return { ...r, factor: r1.factor, late: r1.late, calc: r.calc + g, send: r.send + g, reason, adjusted: true, pre: g };
+  });
+  return { ...p2, counts: p1.counts, headSum: p1.headSum, avg: p1.avg, capDay: p1.capDay, total: p1.total, cutoff: p1.cutoff, holdN: p1.holdN, base: p1.base, people: out, pre: t };
+}
+
+/** 매체코드가 앞 로직 조건에 맞는지. inner·innerEx = 쉼표로 나눈 내부코드(대소문자 무시, 포함), ml = ML계열 목록(비면 모두) */
+export function tzmPreMatch(row, l) {
+  const code = String(row && row[2] != null ? row[2] : '').toLowerCase();
+  const list = v => String(v == null ? '' : v).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const inc = list(l.inner), exc = list(l.innerEx);
+  if (inc.length && !inc.some(c => code.includes(c))) return false;
+  if (exc.some(c => code.includes(c))) return false;
+  const ml = (l.ml || []).map(String);
+  return !ml.length || ml.includes(String(row[1] == null ? '' : row[1]).trim());
+}
+
+/**
+ * 앞 로직이 가져갈 DB. pre = [{name, inner, innerEx, ml, members:[이름]}](15-14 순서), cap = {이름(빈칸 없앤): 수량}.
+ * 로직 순서대로, 맞는 DB를 오래된 것부터 대상자 중 덜 받은 사람에게 하나씩(가중치는 같다고 봄), 수량이 차면 멈춘다.
+ * → {total, taken:Set(inflow 순번), got:{이름키:n}, byPerson:{이름키:[로직 이름]}, byLogic:[{name, matched, taken}]}
+ */
+export function tzmPreTake({ inflow = [], pre = [], cap = {} } = {}) {
+  const order = inflow.map((r, i) => i).sort((a, b) => String(inflow[a][0] || '').localeCompare(String(inflow[b][0] || '')) || a - b);
+  const taken = new Set(), got = {}, byPerson = {}, byLogic = [];
+  for (const l of pre) {
+    const mem = [...new Set((l.members || []).map(nameKey))].filter(k => (cap[k] || 0) > 0);
+    let matched = 0, n = 0;
+    for (const i of order) {
+      if (taken.has(i) || !tzmPreMatch(inflow[i], l)) continue;
+      matched++;
+      const open = mem.filter(k => (got[k] || 0) < cap[k]);
+      if (!open.length) continue;
+      const k = open.reduce((a, b) => ((got[b] || 0) < (got[a] || 0) ? b : a));
+      got[k] = (got[k] || 0) + 1; taken.add(i); n++;
+      const ln = byPerson[k] || (byPerson[k] = []);
+      if (!ln.includes(l.name)) ln.push(l.name);
+    }
+    byLogic.push({ name: l.name, matched, taken: n });
+  }
+  return { total: taken.size, taken, got, byPerson, byLogic };
+}
+
+/** 1차·2차 계산 본체. scale = {이름키: 인원 환산에 곱할 값}(앞 로직으로 일부 찬 사람), base = 1인 기본 수량을 이 값으로 */
+function planCore({ date, inflow = [], people = [], adjust = [], settings, scale = null, base: baseIn = null } = {}) {
   const s = mergeSettings(settings);
 
   // ④ 사람: 인원 환산·지각 차감(그룹 1인당 DB가 나와야 개인 수량을 셀 수 있어 두 번에 나눔)
@@ -124,9 +194,10 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings 
     const a = adjustOf(p.name, date, adjust);
     const ratio = a ? Number(a.ratio) : 1;
     const attShow = tzmShowToday(p.attToday), attPrev = clean(p.attPrev);
-    const factor = tzmAttFactor(attShow, attPrev, ratio, s);
-    const late = factor === 0 ? 0 : tzmLate(attPrev, s);
-    return { name: p.name, group: p.group, attToday: clean(p.attToday), attShow, attPrev, ratio, adjNote: a ? a.reason || '' : '', factor, late };
+    const sc = scale && Object.prototype.hasOwnProperty.call(scale, nameKey(p.name)) ? scale[nameKey(p.name)] : 1;
+    const factor = tzmAttFactor(attShow, attPrev, ratio, s) * sc;
+    const late = factor === 0 || sc < 1 ? 0 : tzmLate(attPrev, s);   // 앞 로직으로 일부 찬 사람은 1차 수량에 이미 차감됨
+    return { name: p.name, group: p.group, attToday: clean(p.attToday), attShow, attPrev, ratio, adjNote: a ? a.reason || '' : '', factor, late, part: sc < 1 };
   });
   const heads = TZM_GROUPS.map(g => rows.filter(r => r.group === g).reduce((t, r) => t + r.factor, 0));
   const headSum = heads[0] + heads[1] + heads[2] + heads[3];
@@ -175,14 +246,14 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings 
   // ③ 그룹 1인당 DB, ④ 개인 수량
   const groupSum = [grid.hi[0] + grid.lo[0], grid.hi[1] + grid.lo[1], grid.hi[2] + grid.lo[2], t4Target];
   const perHead = groupSum.map((x, j) => div(x, heads[j]));
-  const base = capDay ? s.cap : floor(avg);
+  const base = baseIn != null ? baseIn : capDay ? s.cap : floor(avg);
   const out = rows.map(r => {
     const gi = TZM_GROUPS.indexOf(r.group);
     const ph = gi < 0 ? 0 : perHead[gi];
     const calc = r.factor === 0 ? 0 : Math.max(0, Math.round(ph * r.factor + 1e-9) - r.late);
     const reason = tzmReason(r);
     const adjusted = reason !== '';
-    const send = r.factor === 0 ? 0 : adjusted ? calc : base;
+    const send = r.factor === 0 ? 0 : adjusted || r.part ? calc : base;
     return {
       name: r.name, group: r.group, attToday: r.attToday, attShow: r.attShow, attPrev: r.attPrev,
       ratio: r.ratio, factor: r.factor, late: r.late, calc, reason, adjusted, send,

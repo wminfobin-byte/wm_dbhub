@@ -6,7 +6,7 @@
 // 부르는 감시 프로그램 파일: cms_auto/tz_morning.mjs(요청 고리 handleMorning), tz_morning_run.mjs(결과 파일)
 //   공용폴더 RAW\데일리 성과 메일 발송 자료\ tz_morning_data.json·tz_morning_confirm.json·cms_tzam_request.json·cms_tzam_status.json·tz_morning_result.json
 //   공용폴더 00 DB_분배\_자동백업\톡이즈_오전분배_설정.json
-import { tzmPlan, TZM_DEFAULTS, TZM_LOGIC, TZM_GROUPS } from './tzm-calc.mjs';
+import { tzmPlan, TZM_DEFAULTS, TZM_LOGIC, TZM_LOGIC_NAME, TZM_GROUPS } from './tzm-calc.mjs';
 
 export const TZM_BRIDGE = '04_영업관리실 성과/09_WM_데일리 성과 RAW/데일리 성과 메일 발송 자료/';
 export const TZM_FILES = {
@@ -20,9 +20,9 @@ export const TZM_SAVE_KEY = 'tzm_last_save';
 export const TZM_STALE_MS = 15 * 60000;
 
 export const TZM_LOGIC_ROWS = [
-  { seq: TZM_LOGIC.hi, label: '로직 6 상위' },
-  { seq: TZM_LOGIC.m4, label: '로직 7 4계열' },
-  { seq: TZM_LOGIC.m56, label: '로직 9 5·6계열' },
+  { seq: TZM_LOGIC.hi, label: TZM_LOGIC_NAME.hi },
+  { seq: TZM_LOGIC.m4, label: TZM_LOGIC_NAME.m4 },
+  { seq: TZM_LOGIC.m56, label: TZM_LOGIC_NAME.m56 },
 ];
 const GROUP_NAME = { 9: '톡이즈1', 10: '톡이즈2', 11: '톡이즈3', 20: '톡이즈4' };
 export const MODE_TEXT = { load: '불러오기', check: '확인만', save: 'CMS 저장', run: '순차 분배 실행', release: '보류 해제', fetch12: '1-2 다시 받기' };
@@ -235,9 +235,16 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   const m = manual && manual.date === today ? manual : { ov: {}, slack: null };
   const slack = m.slack != null ? m.slack : cfg.settings.holdSlack;
   out.slack = slack;
-  const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack } });
+  const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack }, pre: data.pre || [] });
   out.plan = plan;
   out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap };
+  // 앞 로직(메타·G3 등, 15-14에서 「톡이즈 상위」보다 위)이 먼저 가져갈 DB — 빼고 비중을 냄(12-17)
+  const preLogics = Array.isArray(data.pre) ? data.pre : [];
+  if (preLogics.length) {
+    const p = plan.pre || { total: 0, byLogic: [] };
+    out.summary.pre = { total: p.total, logics: (p.byLogic || []).filter(l => l.matched > 0 || l.taken > 0), names: preLogics.map(l => l.name),
+      people: plan.people.filter(r => r.pre > 0).length };
+  }
 
   // ③ 사람별 줄
   const flag = list => new Set((list || []).map(nameKey));
@@ -269,6 +276,10 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   }
 
   // 경고
+  const allAge = '10,20,30,40,50,60,00', allGrade = '0,1,2,3,4,5,6,7,8,9';
+  const odd = preLogics.filter(l => (l.dbInfo || '') !== '' || ((l.grade || '') !== '' && l.grade !== allGrade) || ((l.age || '') !== '' && l.age !== allAge));
+  if (odd.length) out.warnings.push(`앞 로직 ${odd.map(l => `「${l.name}」`).join(' ')}에 DB정보·등급·연령 조건이 있습니다. 매체코드·계열로만 빼서 실제와 조금 다를 수 있습니다`);
+  if (preLogics.length && (data.inflow || []).length && (data.inflow || []).every(r => !r || r[2] == null)) out.warnings.push('불러온 데이터에 매체코드가 없어 메타·G3 로직 몫을 빼지 못했습니다. [불러오기]를 다시 눌러 주세요');
   if ((data.notInAtt || []).length) out.warnings.push(`2-8 근태에 없는 사람 ${data.notInAtt.length}명: ${data.notInAtt.join(', ')} (근태가 비어 수량이 0으로 계산됩니다)`);
   if ((data.notInCodi || []).length) out.warnings.push(`그룹에는 있는데 코디 관리에 없는 코디 ${data.notInCodi.length}명(user_key ${data.notInCodi.join(', ')})은 명단에 넣지 못했습니다`);
   if ((data.dupAtt || []).length) out.warnings.push(`2-8에 같은 이름이 두 줄인 사람 ${data.dupAtt.length}명: ${data.dupAtt.join(', ')} (첫 줄을 씁니다)`);
