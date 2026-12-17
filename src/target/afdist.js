@@ -471,6 +471,22 @@ async function afFindTzAdj(){
     return {adjust:Array.isArray(j&&j.adjust)?j.adjust:[]};
   }catch(e){console.warn('톡이즈 분배조정',e);return null;}
 }
+// 톡이즈 근태 패널티 = 오전 분배와 같은 전 영업일 결근 50% (2026-12-17 사용자 「오후에도 근태 패널티」, 신입이 전일 결근이면 25%)
+//  근태는 톡이즈 오전 분배 데이터(tz_morning_data.json의 people[].attPrev, 2-8 전 영업일)를 그대로 쓴다. 날짜가 오늘인 것만
+//  지각 차감(1·2·3건)은 오전 수량에서 이미 뺀 개수라 오후에 다시 빼지 않는다
+const AF_TZ_DATA=['04_영업관리실 성과','09_WM_데일리 성과 RAW','데일리 성과 메일 발송 자료','tz_morning_data.json'];
+let afTzPrev=null;   // {date, prevDate, abs:Set(이름 키)} | null(못 읽음)
+async function afFindTzPrev(){
+  const root=(typeof S!=='undefined'&&S&&S.fsRoot)||null;
+  if(!root)return null;
+  try{
+    let h=root;for(const n of AF_TZ_DATA.slice(0,-1))h=await h.getDirectoryHandle(n);
+    const j=JSON.parse(await (await (await h.getFileHandle(AF_TZ_DATA[AF_TZ_DATA.length-1])).getFile()).text());
+    const abs=new Set((Array.isArray(j&&j.people)?j.people:[]).filter(p=>p&&String(p.attPrev||'').includes('결근')).map(p=>afNameKey(p.name)).filter(Boolean));
+    return {date:String(j.date||''),prevDate:String(j.prevDate||''),abs};
+  }catch(e){console.warn('톡이즈 전일 근태',e);return null;}
+}
+const afTzPrevOk=()=>!!(afTzPrev&&afTzPrev.date===afBase());
 // 그날 기간 안에 드는 첫 줄(오전 계산과 같은 규칙). 이름은 센터 표시와 띄어쓰기를 빼고 맞춘다
 const afNameKey=s=>afBare(s).replace(/\s+/g,'');
 function afTzAdjOf(bare,iso){
@@ -601,7 +617,8 @@ async function afRefreshYest(request){
   if(!afToday||!String(afToday.src||'').startsWith('끌어놓')){const t=await afFindTodayAuto(afBase());if(t){afToday=t;afSaveState();}}   // 직접 끌어놓은 파일이 우선
   {const ca=await afFindCrdAuto(afBase());if(ca){if(!afCrdT||afCrdT.src!=='올림')afCrdT=ca.t;if(!afCrdY||afCrdY.src!=='올림')afCrdY=ca.y;afSaveState();}}   // 직접 올린 파일이 우선
   if(!afHire)afHire=await afFindHires(afBase());
-  {const a=await afFindTzAdj();if(a||!afTzAdj)afTzAdj=a;}   // 오전 화면에서 고친 분배조정을 탭 열 때마다 다시
+  {const a=await afFindTzAdj();if(a||!afTzAdj)afTzAdj=a;}
+  {const a=await afFindTzPrev();if(a||!afTzPrev)afTzPrev=a;}   // 오전 분배 데이터의 전 영업일 근태   // 오전 화면에서 고친 분배조정을 탭 열 때마다 다시
   if(!afYestAuto&&afYest){afRender();return;}
   afBusy=true;afRender();
   try{
@@ -1112,12 +1129,12 @@ function afAllocRoles(pk,cols,all,ex,out){
     parts:{W:W.length,wTot,wWant,wCap,isMon,H:H.length,hTot,hLack,low5:afInflow.low5,N0:N0.length,bTot,b,N2:N2.length,nTot,left,miss:0}};
 }
 // 사업부마다: ① 대상 열 수량을 모두 합쳐 사람별 총 개수를 점수 비례로 ② 열별로는 남은 몫에 비례해 채운다
-// 오후 분배에서 50%를 받는 사람 이름(CMS·G열 오전 반차, 톡이즈 신입, 분배조정 100%가 아닌 사람) — 분배 현황 보고가 정상 평균에서 뺀다(2026-12-12 사용자)
+// 오후 분배에서 50%를 받는 사람 이름(CMS·G열 오전 반차, 톡이즈 신입·전일 결근, 분배조정 100%가 아닌 사람) — 분배 현황 보고가 정상 평균에서 뺀다(2026-12-12 사용자)
 function afHalfNames(){
   if(!afSheet||(!afYest&&!afToday))return [];
   try{
     const a=afAllocate(),s=new Set();
-    for(const pk in a.pools)(a.pools[pk].elig||[]).forEach(p=>{if(p.f<1||(p.half&&p.adj==null)||(p.adj!=null&&p.adj!==1))s.add(p.raw||p.bare);});   // 센터 붙은 이름(QA M-2)
+    for(const pk in a.pools)(a.pools[pk].elig||[]).forEach(p=>{if(p.f<1||(p.half&&p.adj==null)||(p.adj!=null&&p.adj!==1)||p.prevAbs)s.add(p.raw||p.bare);});   // 센터 붙은 이름(QA M-2)
     return [...s].sort();
   }catch(e){return [];}   // 계산이 실패해도 보고·화면 그리기는 막지 않는다(QA M-3)
 }
@@ -1140,7 +1157,8 @@ function afAllocate(){
     const MS=afMinScore(pk);
     // 톡이즈 신입(입사 1개월 이내): 계약이 있어 대상이면 1/n 100%, 계약이 없어도 대상에 넣고 1/n의 50% (사용자 지정 2026-12-02)
     if(pk==='tz')cand.forEach(p=>{p.newbie=afIsNewbie(p.bare);p.half=p.newbie&&p.score<MS;
-      const a=afTzAdjOf(p.bare,afBase());if(a){p.adj=a.ratio;p.adjWhy=a.reason;}});   // 분배조정: 받을지는 점수·신입 규칙 그대로, 수량만 비율
+      const a=afTzAdjOf(p.bare,afBase());if(a){p.adj=a.ratio;p.adjWhy=a.reason;}
+      p.prevAbs=afTzPrevOk()&&afTzPrev.abs.has(afNameKey(p.bare));});   // 분배조정: 받을지는 점수·신입 규칙 그대로, 수량만 비율
     const elig=cand.filter(p=>p.score>=MS||p.half).sort((a,b)=>(a.half-b.half)||b.score-a.score||a.bare.localeCompare(b.bare,'ko'));
     // 톡이즈 사람별 수량을 손으로 넣었으면 그 값 그대로(점수가 모자라도 받는 사람으로) — 2026-12-14 사용자
     const man=pk==='tz'?afTzMan():null;
@@ -1152,7 +1170,7 @@ function afAllocate(){
     const infCol=infN>0?Math.max(0,cols.findIndex(c=>c.label.includes('오후'))):-1;   // 유입 DB는 구분 없이 「오후」 열(없으면 첫 대상 열)로
     let colTot=cols.map((c,ci)=>{const k=c.c+'|'+pk;return k in afTotOv?afTotOv[k]:ci===infCol?infN:all.filter(r=>touched.has(r.r)).reduce((s,r)=>s+r.vals[c.c],0);});
     let total=colTot.reduce((a,b)=>a+b,0);
-    elig.forEach(p=>{p.one=(p.adj!=null?p.adj:p.half?0.5:1)*p.f;p.w=p.score*p.f;});   // 오전 반차: 영어는 점수 몫의 50%, 톡이즈는 1/n의 50%(신입 50%와 겹치면 25%). 톡이즈 분배조정은 신입 50% 대신 그 비율(겹쳐 곱하지 않음)
+    elig.forEach(p=>{p.one=(p.adj!=null?p.adj:p.half?0.5:1)*p.f*(p.prevAbs?0.5:1);p.w=p.score*p.f;});   // 오전 반차: 영어는 점수 몫의 50%, 톡이즈는 1/n의 50%(신입 50%와 겹치면 25%). 톡이즈 분배조정은 신입 50% 대신 그 비율(겹쳐 곱하지 않음), 전일 결근 50%는 모두에 곱함(신입 + 전일 결근 = 25%)
     // 톡이즈 휴일 근무자는 최소 1개 — 0개면 가장 많이 받은 사람(모두 1개면 휴일 근무 아닌 최저점자)에게서 1개 가져온다(합계 유지)
     const holMin=(L,T)=>L.forEach((p,i)=>{if(!p.hol||T[i]>0||p.adj===0)return;let m=-1;T.forEach((v,j)=>{if(v>1&&(m<0||v>T[m]))m=j;});
       if(m<0)for(let j=L.length-1;j>=0;j--)if(T[j]>0&&!L[j].hol){m=j;break;}   // 모두 1개뿐이면 휴일 근무가 아닌 사람 중 점수 낮은 사람에게서
@@ -1239,7 +1257,7 @@ function afRenderResult(){
     h+=`<div class="af-tots">${P.cols.map((c,i)=>{const k=c.c+'|'+pk;const ov=k in afTotOv;return `<label class="af-tot"><span>${c.letter} ${afEsc(c.label)}</span><input class="pv-input tg-in" type="number" min="0" style="width:80px;text-align:right${ov?';border-color:#4361ee':''}" value="${P.colTot[i]}" onchange="afSetTot('${k}',this.value)"> 건${!ov&&i===P.infCol?' <span class="tg-src">← 실제 유입 DB</span>':''}${ov?` <button class="pv-btn tg-x" title="현황표 합계로" onclick="afSetTot('${k}','')">↺</button>`:''}</label>`;}).join('')}</div>`;
     if(pk==='tz'){
       const hs=afHol?Object.keys(afHol.names):[];
-      h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'} · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'}</div>`;
+      h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'} · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'} · 근태 패널티: 전 영업일 결근은 1/n의 50%(신입·분배조정과 곱함)${afTzPrevOk()?` — 전 영업일 ${afFmtD(afTzPrev.prevDate)} 결근 ${(P.elig||[]).filter(p=>p.prevAbs).length}명`:' <b>— 오늘 톡이즈 오전 분배 데이터가 없어 전일 결근을 반영하지 못했습니다</b>'}</div>`;
       const M=afTzMan(),ovN=Object.keys(M.ov).length;
       h+=`<div class="af-tots"><label class="af-tot"><span>1인 수량</span><input class="pv-input tg-in" type="number" min="0" style="width:60px;text-align:right${M.per!=null?';border-color:#4361ee':''}" value="${M.per!=null?M.per:''}" placeholder="1/n" onchange="afSetTzPer(this.value)"> 개${M.per!=null?' <button class="pv-btn tg-x" title="1/n으로" onclick="afSetTzPer(\'\')">↺</button>':' <span class="tg-src">비우면 나눌 수량을 1/n</span>'}</label>`
         +(ovN?`<span class="af-tot"><span class="tg-src">사람별로 고친 ${ovN}명</span><button class="pv-btn tg-mini" onclick="afClearTzOv()">모두 되돌리기</button></span>`:'')
@@ -1272,7 +1290,7 @@ function afRenderResult(){
         const off=P.roleMode?!p.amt:!P.elig.includes(p);
         const ovIn=pk==='tz'?`<input class="pv-input tg-in" type="number" min="0" style="width:52px;text-align:right${p.ov!=null?';border-color:#4361ee':''}" value="${p.total||0}" data-n="${afEsc(p.bare)}" title="이 사람 수량 고치기(오늘만, 비우면 계산대로)" onchange="afSetTzOv(this.dataset.n,this.value)">${p.ov!=null?`<button class="pv-btn tg-x" title="계산대로" data-n="${afEsc(p.bare)}" onclick="afSetTzOv(this.dataset.n,'')">↺</button>`:''}`:'';
         const catTxt=P.catMode&&p.cat?P.cats.filter(x=>p.cat[x.key]).map(x=>`${x.label.replace('계열','')} ${p.cat[x.key]}`).join(' · '):'';
-        h+=`<tr class="${off?'tg-off':''}"><td><b>${afEsc(p.raw||p.bare)}</b>${p.hol?' <span class="tg-tag">휴일근무</span>':''}${p.newbie?` <span class="tg-tag">신입${p.half&&p.adj==null?' 50%':''}</span>`:''}${p.adj!=null?` <span class="tg-tag" title="${afEsc(p.adjWhy||'톡이즈 오전 분배 분배조정')}">분배조정 ${Math.round(p.adj*100)}%</span>`:''}${p.f<1?' <span class="tg-tag">오전 반차 50%</span>':''}</td><td>${afEsc(p.center)}</td><td style="text-align:center">${afEsc(p.grp)}${p.role==='W'?` <span class="tg-src">오전 ${p.am}</span>`:''}${p.role?` <span class="tg-src">${p.role}${p.how?'·'+p.how:''}</span>`:''}</td><td class="n">${p.yc}</td><td class="n">${p.td}</td><td class="n"><b>${p.score}</b></td>${P.cols.map(c=>{const o=p.vals[c.c],n=p.by[c.c];return `<td class="n${n?' af-db':''}"><span class="tg-src">${o}</span> → ${ovIn&&!multi?ovIn:`<b>${n}</b>`}${catTxt?`<div class="tg-src" style="white-space:nowrap">${catTxt}</div>`:''}</td>`;}).join('')}${multi?`<td class="n af-db">${ovIn||p.total}</td>`:''}</tr>`;
+        h+=`<tr class="${off?'tg-off':''}"><td><b>${afEsc(p.raw||p.bare)}</b>${p.hol?' <span class="tg-tag">휴일근무</span>':''}${p.newbie?` <span class="tg-tag">신입${p.half&&p.adj==null?' 50%':''}</span>`:''}${p.adj!=null?` <span class="tg-tag" title="${afEsc(p.adjWhy||'톡이즈 오전 분배 분배조정')}">분배조정 ${Math.round(p.adj*100)}%</span>`:''}${p.prevAbs?' <span class="tg-tag">전일 결근 50%</span>':''}${p.f<1?' <span class="tg-tag">오전 반차 50%</span>':''}</td><td>${afEsc(p.center)}</td><td style="text-align:center">${afEsc(p.grp)}${p.role==='W'?` <span class="tg-src">오전 ${p.am}</span>`:''}${p.role?` <span class="tg-src">${p.role}${p.how?'·'+p.how:''}</span>`:''}</td><td class="n">${p.yc}</td><td class="n">${p.td}</td><td class="n"><b>${p.score}</b></td>${P.cols.map(c=>{const o=p.vals[c.c],n=p.by[c.c];return `<td class="n${n?' af-db':''}"><span class="tg-src">${o}</span> → ${ovIn&&!multi?ovIn:`<b>${n}</b>`}${catTxt?`<div class="tg-src" style="white-space:nowrap">${catTxt}</div>`:''}</td>`;}).join('')}${multi?`<td class="n af-db">${ovIn||p.total}</td>`:''}</tr>`;
       }
       h+='</table></div>';
     }
