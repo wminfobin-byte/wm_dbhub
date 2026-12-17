@@ -11,9 +11,12 @@ export const APP = 'wm_dbhub_accounts';
 
 // 권한을 줄 수 있는 메뉴(계정 관리는 슈퍼 관리자만이라 빼고)
 export const MENU_IDS = ROUTES.filter(r => r.id !== 's-accounts').map(r => r.id);
+// 메뉴가 아닌 권한: 어떤 화면 안의 일부 기능만 따로 열어 줄 때 쓴다. under = 계정 관리 화면에서 이 칸을 그릴 메뉴 줄
+export const EXTRA_PERMS = [{ id: 'recall-edit', label: '재콜 설정 바꾸기', under: 'd-recall' }];
+export const PERM_IDS = [...MENU_IDS, ...EXTRA_PERMS.map(p => p.id)];
 export const BUNDLES = {
   deputy: ['home', 'd-today', 'd-rooms', 'd-afternoon', 'help'],
-  all: MENU_IDS,
+  all: PERM_IDS,
 };
 
 export const validId = id => typeof id === 'string' && /^[a-z0-9_]{2,20}$/.test(id);
@@ -37,7 +40,7 @@ export async function verifyPassword(acc, pw) {
 
 export async function makeAccount({ id, name, pw, menus, now }, iter = ITER) {
   const { salt, hash } = await hashPassword(pw, undefined, iter);
-  const acc = { id, name: String(name || ''), salt, hash, iter, menus: id === SUPER_ID ? [] : (menus || []).filter(m => MENU_IDS.includes(m)), createdAt: now };
+  const acc = { id, name: String(name || ''), salt, hash, iter, menus: id === SUPER_ID ? [] : (menus || []).filter(m => PERM_IDS.includes(m)), createdAt: now };
   if (id === SUPER_ID) acc.super = true;
   return acc;
 }
@@ -62,6 +65,13 @@ export function canOpen(acc, routeId) {
   if (acc.super) return true;
   if (routeId === 's-accounts') return false;
   return Array.isArray(acc.menus) && acc.menus.includes(routeId);
+}
+
+// 메뉴가 아닌 권한 확인: 슈퍼 관리자는 늘 true, 나머지는 권한 목록에 그 id가 있을 때만(메뉴만 받은 것으로는 안 열림)
+export function can(acc, permId) {
+  if (!acc) return false;
+  if (acc.super) return true;
+  return Array.isArray(acc.menus) && acc.menus.includes(permId);
 }
 
 // 처음 보여 줄 화면: 오늘 할 일이 있으면 그것, 없으면 받은 메뉴 중 첫 화면(새 탭 문서 제외)

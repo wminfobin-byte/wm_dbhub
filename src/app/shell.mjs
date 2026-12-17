@@ -2,7 +2,7 @@
 //   로그인(설계 7장): 시작할 때 이 브라우저 세션만 동기로 읽어 로그인 화면 또는 메뉴를 바로 그린다(첫 화면을 늦추지 않음).
 //   메뉴는 로그인한 계정이 볼 수 있는 것만, 막힌 주소는 카드만 보이고 그 화면 코드는 받지 않는다(화면에서만 숨기는 권한).
 // 읽고 쓰는 저장소 키: localStorage hub.detailOpen(「자세히」 펼침), sessionStorage hub.loginNote(목록 맞추기로 로그아웃된 이유, 새로 연 뒤 로그인 화면에 한 번), 로그인은 session.mjs / 부르는 감시 프로그램 파일: 없음
-import { ROUTES, GROUPS, parseHash, nowRouteIds } from './routes.mjs';
+import { ROUTES, GROUPS, parseHash, nowRouteIds, oldHashOf } from './routes.mjs';
 import { renderHome } from './home.mjs';
 import { measureNav } from './perf.mjs';
 import { makeForecastOpener } from './forecast-open.mjs';
@@ -117,6 +117,8 @@ function route() {
   const acc = auth.current();
   if (!acc) { showLogin(); return; }
   const r = parseHash(location.hash);
+  // 옛 주소(#/dist/recall)로 들어오면 주소창만 새 주소로 바꾼다(hashchange 없이)
+  if (oldHashOf(location.hash)) history.replaceState(null, '', location.pathname + location.search + r.hash);
   const g = guardRoute(acc, r);
   if (!g.ok && g.redirect) { location.replace(g.redirect); return; }
   current = r;

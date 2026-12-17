@@ -3,7 +3,7 @@
 // 읽고 쓰는 저장소 키: hub-auth(hub.accounts), worklog-store(hub.logQueue), 공용폴더 허브_계정.json·작업기록/*.jsonl
 // 부르는 감시 프로그램 파일: 없음
 import { ROUTES, GROUPS } from './routes.mjs';
-import { MENU_IDS, BUNDLES, SUPER_ID, validId, makeAccount } from '../lib/accounts.mjs';
+import { MENU_IDS, EXTRA_PERMS, BUNDLES, SUPER_ID, validId, makeAccount } from '../lib/accounts.mjs';
 import { ACTIONS, dayOf } from '../lib/worklog.mjs';
 import { auth, worklog, fs, log } from './session.mjs';
 import { MIN_PW } from './login.mjs';
@@ -17,7 +17,7 @@ const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2,
 
 export function permIds(bundle) {
   if (bundle === 'deputy') return BUNDLES.deputy.slice();
-  if (bundle === 'all') return MENU_IDS.slice();
+  if (bundle === 'all') return BUNDLES.all.slice();
   return [];
 }
 
@@ -31,13 +31,19 @@ function fsHtml(m) {
   return '<p class="acc-fs">' + s + (m.pending ? ' <span class="acc-warn">이 PC에서 고친 계정 목록을 아직 공용폴더에 올리지 않았습니다.</span>' : '') + '</p>';
 }
 
-function permHtml(acc, dis) {
+function permHtml(acc, dis, routes = ROUTES) {
   const have = new Set(acc.menus || []);
   const box = r => '<label class="acc-chk"><input type="checkbox" name="perm" value="' + esc(r.id) + '"' + (have.has(r.id) ? ' checked' : '') + '>' + esc(r.label) + '</label>';
-  const mine = ROUTES.filter(r => MENU_IDS.includes(r.id));
+  // 메뉴 아닌 권한은 under 메뉴 줄 바로 아래에, 그 메뉴 줄이 없으면 목록 맨 끝에 그린다
+  const mine = routes.filter(r => r.id !== 's-accounts');
+  const extraOf = id => EXTRA_PERMS.filter(p => p.under === id);
+  const placed = new Set(mine.flatMap(r => extraOf(r.id).map(p => p.id)));
+  const boxes = r => box(r) + extraOf(r.id).map(box).join('');
+  const rest = EXTRA_PERMS.filter(p => !placed.has(p.id));
   const rows = [['', mine.filter(r => !r.group)], ...GROUPS.map(g => [g.label, mine.filter(r => r.group === g.id)])]
     .filter(([, list]) => list.length)
-    .map(([label, list]) => '<div class="acc-perm-row"><span class="acc-perm-g">' + esc(label || '기본') + '</span>' + list.map(box).join('') + '</div>').join('');
+    .map(([label, list]) => '<div class="acc-perm-row"><span class="acc-perm-g">' + esc(label || '기본') + '</span>' + list.map(boxes).join('') + '</div>').join('')
+    + (rest.length ? '<div class="acc-perm-row"><span class="acc-perm-g">기능</span>' + rest.map(box).join('') + '</div>' : '');
   return '<form class="acc-edit" data-acc-form="perm" data-id="' + esc(acc.id) + '"><h3>' + esc(acc.id) + ' 메뉴 권한</h3>'
     + '<p class="acc-bundles"><button type="button" class="hub-btn hub-btn-soft" data-bundle="deputy">대무자용</button>'
     + '<button type="button" class="hub-btn hub-btn-soft" data-bundle="all">전체</button>'
@@ -58,14 +64,14 @@ export function accountsHtml(m) {
   const dis = m.busy ? ' disabled' : '';
   const rows = m.accounts.map(a => {
     const isSuper = a.id === SUPER_ID || a.super;
-    const menus = isSuper ? '전체(슈퍼 관리자)' : (a.menus || []).length + '개';
+    const menus = isSuper ? '전체(슈퍼 관리자)' : (a.menus || []).filter(id => MENU_IDS.includes(id)).length + '개';   // 「재콜 설정 바꾸기」 같은 추가 권한은 메뉴가 아니라 세지 않는다
     const btns = (isSuper ? '' : '<button type="button" class="hub-linkbtn" data-acc="perm" data-id="' + esc(a.id) + '"' + dis + '>메뉴 권한</button>')
       + '<button type="button" class="hub-linkbtn" data-acc="reset" data-id="' + esc(a.id) + '"' + dis + '>비밀번호 초기화</button>'
       + (isSuper ? '' : '<button type="button" class="hub-linkbtn acc-del" data-acc="del" data-id="' + esc(a.id) + '"' + dis + '>지우기</button>');
     return '<tr><td>' + esc(a.id) + '</td><td>' + esc(a.name) + '</td><td>' + esc(menus) + '</td><td>' + esc(day(a.createdAt)) + '</td><td class="acc-btns">' + btns + '</td></tr>';
   }).join('');
   const ed = m.editing && m.accounts.find(a => a.id === m.editing.id);
-  const edit = ed ? (m.editing.mode === 'reset' ? resetHtml(ed, dis) : permHtml(ed, dis)) : '';
+  const edit = ed ? (m.editing.mode === 'reset' ? resetHtml(ed, dis) : permHtml(ed, dis, m.routes || ROUTES)) : '';
   return '<div class="hub-card acc-card"><h2>계정 관리</h2>'
     + (m.err ? '<p class="hub-err" role="alert">' + esc(m.err) + '</p>' : '') + (m.note ? '<p class="acc-ok" role="status">' + esc(m.note) + '</p>' : '')
     + fsHtml(m)

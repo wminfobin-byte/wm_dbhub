@@ -14,6 +14,7 @@ const LINKS = [
   ['아침', '목표 산정·공유', '#/dist/today'],
   ['오전 분배 뒤', '분배 현황 보고', '#/detail/report'],
   ['오후 2시', '오후 수량 나누기', '#/dist/afternoon'],
+  ['저녁', '재콜 분배 관리', '#/recall/manage'],
 ];
 
 export function homeLinks(acc) {

@@ -5,12 +5,13 @@
 export const GROUPS = [
   { id: 'forecast', label: '예상', cadence: '매주', collapsed: false },
   { id: 'dist', label: '분배', cadence: '매일', collapsed: false },
+  { id: 'recall', label: '재콜', cadence: '매일', collapsed: false },
   { id: 'detail', label: '자세히', collapsed: true },
   { id: 'settings', label: '설정', collapsed: false },
 ];
 
 // superOnly: 슈퍼 관리자만 보는 메뉴(권한을 줄 수 없음)
-// kind: accounts(계정 관리, src/app/accounts.mjs) | home(오늘 할 일) | target(목표 도구 화면) | forecast(예상 화면·톡이즈 오전 분배, module = src/forecast/<module>.mjs) | old(아직 옛 화면) | link(새 탭 문서)
+// kind: accounts(계정 관리, src/app/accounts.mjs) | home(오늘 할 일) | target(목표 도구 화면) | forecast(예상 화면·톡이즈 오전 분배·재콜 분배, module = src/forecast/<module>.mjs) | old(아직 옛 화면) | link(새 탭 문서)
 export const ROUTES = [
   { id: 'home', hash: '#/home', group: null, label: '오늘 할 일', kind: 'home', desc: '지금 할 일로 가는 바로가기' },
   { id: 'f-analysis', hash: '#/forecast/analysis', group: 'forecast', label: '유입 분석', kind: 'forecast', module: 'analysis', desc: '지난 DB 유입을 요일·시간·매체별로 봅니다' },
@@ -22,6 +23,7 @@ export const ROUTES = [
   { id: 'd-today', hash: '#/dist/today', group: 'dist', label: '목표 산정', kind: 'target', target: { tab: 'today' }, when: '아침', hours: [0, 11], desc: '파일을 올려 목표를 산정하고 보고·공유까지' },
   { id: 'd-rooms', hash: '#/dist/rooms', group: 'dist', label: '분배방 만들기', kind: 'target', target: { tab: 'afternoon', pane: 'rooms' }, when: '종일', desc: 'CMS 분배방을 만듭니다(하루 종일)' },
   { id: 'd-afternoon', hash: '#/dist/afternoon', group: 'dist', label: '오후 수량 나누기', kind: 'target', target: { tab: 'afternoon', pane: 'calc' }, when: '14시', hours: [14, 24], desc: '오후 2시 추가 분배 수량을 나눕니다' },
+  { id: 'd-recall', hash: '#/recall/manage', group: 'recall', label: '재콜 분배 관리', kind: 'forecast', module: 'recall', when: '저녁', hours: [17, 24], desc: '영어·제2외국어·톡이즈 재콜 분배 계획·결과·설정을 봅니다' },
   { id: 'x-raw', hash: '#/detail/raw', group: 'detail', label: 'RAW 단가', kind: 'target', target: { tab: 'raw' }, desc: '① RAW 단가 계산을 자세히 봅니다' },
   { id: 'x-export', hash: '#/detail/export', group: 'detail', label: '광고비·이전계약', kind: 'target', target: { tab: 'export' }, desc: '② 광고비와 이전계약' },
   { id: 'x-coeff', hash: '#/detail/coeff', group: 'detail', label: '계수·목표', kind: 'target', target: { tab: 'coeff' }, desc: '③ 계수와 목표 계산' },
@@ -35,6 +37,14 @@ export const ROUTES = [
 
 const BY_ID = new Map(ROUTES.map(r => [r.id, r]));
 const BY_HASH = new Map(ROUTES.filter(r => r.hash.startsWith('#/')).map(r => [r.hash, r]));
+// 옛 주소 → 지금 주소(즐겨찾기·DM 링크가 그대로 열리게. 셸이 주소창도 새 주소로 바꾼다)
+export const OLD_HASHES = { '#/dist/recall': '#/recall/manage' };
+/** 옛 주소면 지금 주소, 아니면 null */
+export function oldHashOf(hash) {
+  let h = String(hash || '');
+  try { h = decodeURIComponent(h); } catch (e) { /* 그대로 */ }
+  return OLD_HASHES[h.split('?')[0].replace(/\/+$/, '')] || null;
+}
 
 export function routeById(id) { return BY_ID.get(id) || BY_ID.get('home'); }
 
@@ -42,7 +52,7 @@ export function parseHash(hash) {
   let h = String(hash || '');
   try { h = decodeURIComponent(h); } catch (e) { /* 깨진 인코딩은 그대로 */ }
   h = h.split('?')[0].replace(/\/+$/, '');
-  return BY_HASH.get(h) || BY_ID.get('home');
+  return BY_HASH.get(OLD_HASHES[h] || h) || BY_ID.get('home');
 }
 
 export function targetToHash(tab, sub, pane) {
