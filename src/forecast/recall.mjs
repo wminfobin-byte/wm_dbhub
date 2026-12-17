@@ -124,19 +124,20 @@ ${v.note ? `<p class="${/실행하지 않습니다/.test(v.note) ? 'rcl-warn-t' 
 </section>`;
 }
 
-// 분배 결과 한 칸(영어 | 제2외국어 | 톡이즈)
+// 분배 결과 한 칸(영어 | 제2외국어 | 톡이즈) → { top: 이름·단계 표, ppl: 상담원별 표 }
+//  위·아래를 따로 돌려 세 칸의 상담원별 표가 같은 줄에서 시작하게 한다(제2외국어만 회수콜 줄이 하나 더 있어 밀렸음, 12-17 사용자)
 function resultColHtml(t, people) {
   const n = v => (v == null ? '' : esc(v));
   const head = `<h4>${esc(t.label)}${t.status ? ` <span class="rcl-tag${t.status === '멈춤' ? ' bad' : t.status === '시험' ? ' warn' : ''}">${esc(t.status)}</span>` : ''}</h4>`;
-  if (!t.rows.length) return `<div class="rcl-col">${head}<p class="hub-muted">기록 없음</p></div>`;
+  if (!t.rows.length) return { top: `${head}<p class="hub-muted">기록 없음</p>`, ppl: '' };
   const why = t.why ? `<p class="rcl-warn-t">${esc(t.why)}</p>` : t.dryWhy ? `<p class="hub-muted">${esc(t.dryWhy)}</p>` : '';
-  const ut = '<table class="rcl-t"><thead><tr><th>단계</th><th>회수 대상 DB 분배일</th><th class="n">회수 DB수</th><th class="n">받는 사람</th><th>신입 DB수</th><th>상태</th></tr></thead><tbody>'
+  const ut = '<table class="rcl-t"><thead><tr><th>단계</th><th>회수 대상 DB<br>분배일</th><th class="n">회수<br>DB수</th><th class="n">받는 사람</th><th>신입<br>DB수</th><th>상태</th></tr></thead><tbody>'
     + t.rows.map(r => `<tr><td>${esc(r.stage)}</td><td>${esc(r.from)}</td><td class="n">${n(r.count)}</td><td class="n">${n(r.people)}</td><td>${esc(r.newbie)}</td><td>${esc(r.status)}</td></tr>`).join('') + '</tbody></table>';
   const pt = people && t.people.length
-    ? `<table class="rcl-t rcl-ppl"><thead><tr><th>상담원</th><th class="n">합계</th>${t.stages.map(s => `<th class="n">${esc(s)}</th>`).join('')}</tr></thead><tbody>`   // 합계 = 단계 칸 앞(12-17 사용자)
-      + t.people.map(p => `<tr><td>${esc(p.name)}</td><td class="n"><b>${p.counts.reduce((a, c) => a + (Number(c) || 0), 0) || ''}</b></td>${p.counts.map(c => `<td class="n">${c ? esc(c) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+    ? `<table class="rcl-t rcl-ppl"><thead><tr><th>상담원</th>${t.hasAtt ? '<th>근태</th>' : ''}<th class="n">합계</th>${t.stages.map(s => `<th class="n">${esc(s)}</th>`).join('')}</tr></thead><tbody>`   // 근태 = 상담원 옆, 합계 = 단계 칸 앞(12-17 사용자)
+      + t.people.map(p => `<tr${p.counts.some(c => c > 0) ? '' : ' class="rcl-off"'}><td>${esc(p.name)}</td>${t.hasAtt ? `<td>${esc(p.att || '-')}</td>` : ''}<td class="n"><b>${p.counts.reduce((a, c) => a + (Number(c) || 0), 0) || ''}</b></td>${p.counts.map(c => `<td class="n">${c ? esc(c) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
     : '';
-  return `<div class="rcl-col">${head}${why}${ut}${pt}</div>`;
+  return { top: `${head}${why}${ut}`, ppl: pt };
 }
 
 function resultHtml(S) {
@@ -159,7 +160,8 @@ function resultHtml(S) {
       ? (S.png.url ? `<p><img class="rcl-png" src="${esc(S.png.url)}" alt="${esc(dayLabel(D))} 재콜 분배 이력 그림"></p>` : `<p class="hub-muted">${esc(S.png.err || '그림을 읽는 중입니다.')}</p>`)
       : '';
     body = v.lines.map(l => `<p>${esc(l)}</p>`).join('')
-      + `<div class="rcl-cols">${tables.map(t => resultColHtml(t, S.detail)).join('')}</div>`
+      + (cols => `<div class="rcl-cols">${cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2}">${c.top}</div>`).join('')}`
+        + (cols.some(c => c.ppl) ? cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2 + 1}">${c.ppl}</div>`).join('') : '') + '</div>')(tables.map(t => resultColHtml(t, S.detail)))
       + '<div class="rcl-btns">'
       + (hasPeople ? `<button type="button" class="hub-btn hub-btn-soft" data-rcl="detail">${S.detail ? '사람별 닫기' : '사람별 보기'}</button>` : '')
       + `<button type="button" class="hub-btn hub-btn-soft" data-rcl="png" data-d="${esc(D)}">그림 보기</button></div>${png}`;

@@ -412,7 +412,7 @@ export function historyTables(day, settings) {
   const prods = isObj(day) && isObj(day.products) ? day.products : {};
   return HISTORY_PRODUCTS.map(([id, label]) => {
     const P = prods[id];
-    if (!isObj(P)) return { id, label, status: '', why: '', rows: [], stages: [], people: [] };
+    if (!isObj(P)) return { id, label, status: '', why: '', rows: [], stages: [], people: [], hasAtt: false };
     const units = Object.entries(isObj(P.units) ? P.units : {});
     const rows = units.map(([sid, u]) => ({
       stage: HIST_STAGE(id, sid, settings), from: md(u.from), count: u.count ?? null,
@@ -431,8 +431,16 @@ export function historyTables(day, settings) {
       add(u.byPerson);
       if (u.status !== 'dry') add(u.newbieByPerson);
     });
-    const people = [...byName].sort((a, b) => a[0].localeCompare(b[0], 'ko')).map(([name, counts]) => ({ name, counts }));
-    return { id, label, status: UNIT_WORD[P.status] || P.status || '', why: P.why || '', dryWhy: P.dryWhy || '', rows, stages, people };
+    // 근태(12-17 사용자): 결과에 그 상품 재콜그룹 사람마다 그날 근태가 있으면 못 받은 사람(연차 등)까지 넣고 근태 칸을 둔다.
+    //  받은 사람 먼저(이름순), 그다음 못 받은 사람(이름순). 근태가 없는 예전 결과는 예전 표 그대로
+    const attList = Array.isArray(P.attendance) ? P.attendance : null;
+    const akey = s => String(s || '').replace(/\s+/g, '');
+    const attBy = new Map((attList || []).map(a => [akey(a && a.name), String((a && a.att) || '')]));
+    if (attList) for (const a of attList) { const name = String((a && a.name) || ''); if (name && ![...byName.keys()].some(n => akey(n) === akey(name))) byName.set(name, stages.map(() => 0)); }
+    const got = c => c.some(x => x > 0) ? 0 : 1;
+    const people = [...byName].sort((a, b) => (attList ? got(a[1]) - got(b[1]) : 0) || a[0].localeCompare(b[0], 'ko'))
+      .map(([name, counts]) => (attList ? { name, att: attBy.get(akey(name)) ?? '', counts } : { name, counts }));
+    return { id, label, status: UNIT_WORD[P.status] || P.status || '', why: P.why || '', dryWhy: P.dryWhy || '', rows, stages, people, hasAtt: !!attList };
   });
 }
 

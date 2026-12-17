@@ -1,6 +1,6 @@
 /* 「재콜 분배」 화면(src/forecast/recall.mjs). 색은 tokens.css 값만 쓴다. 본문 13px, 표 14px */
 .rcl { display: grid; gap: 14px; font-size: var(--fs-body); color: var(--ink); }
-.rcl .hub-card { max-width: 1100px; min-width: 0; }
+.rcl .hub-card { max-width: none; min-width: 0; container-type: inline-size; }   /* 화면 너비를 다 쓴다(12-17 사용자: 흰 칸이 좁고 좌우 스크롤) */
 .rcl h3 { font-size: 14px; margin: 0 0 10px; }
 .rcl h3 small { font-weight: 400; color: var(--sub); font-size: var(--fs-small); margin-left: 6px; }
 .rcl h3.rcl-sub { margin-top: 18px; }
@@ -40,8 +40,13 @@
 .rcl-daypick { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 4px 0 10px; }
 .rcl-lab { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
 .rcl-in.rcl-in-d { width: auto; min-width: 0; }
-.rcl-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; overflow-x: auto; }
-.rcl-col { min-width: 0; overflow-x: auto; }
+.rcl-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; align-items: start; }
+.rcl-col { min-width: 0; }
+.rcl-col .rcl-t { width: 100%; }
+.rcl-ppl tr.rcl-off td { color: var(--sub); }
+/* 세 칸이 안 들어가는 너비면 좌우 스크롤 대신 한 줄로 쌓는다(칸마다 단계 표 → 상담원별 표 순서) */
+@container (max-width: 1280px) { .rcl-cols { grid-template-columns: minmax(0, 1fr); }
+  .rcl-o0 { order: 0; } .rcl-o1 { order: 1; } .rcl-o2 { order: 2; } .rcl-o3 { order: 3; } .rcl-o4 { order: 4; } .rcl-o5 { order: 5; } }
 .rcl-col .rcl-t th, .rcl-col .rcl-t td { padding: 5px 6px; white-space: nowrap; }
 .rcl-col h4 { font-size: 14px; margin: 6px 0; }
 .rcl-ppl th { color: var(--ink); }
@@ -90,4 +95,6 @@
 .rcl-edit { text-align: right; margin-top: 8px; }
 .rcl-perstage { margin-top: 8px; }
 .rcl-perstage summary { cursor: pointer; color: var(--pri-d); font-weight: 700; }
-@media (max-width: 900px) { .rcl-cards, .rcl-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .rcl-cards, .rcl-cols { grid-template-columns: minmax(0, 1fr); }
+  /* 한 줄로 쌓일 때는 칸마다 단계 표 → 상담원별 표 순서로 */
+  .rcl-o0 { order: 0; } .rcl-o1 { order: 1; } .rcl-o2 { order: 2; } .rcl-o3 { order: 3; } .rcl-o4 { order: 4; } .rcl-o5 { order: 5; } }
