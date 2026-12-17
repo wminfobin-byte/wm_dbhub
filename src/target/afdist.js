@@ -1029,8 +1029,9 @@ async function afLoadDesk(){
       let dist=root;for(const n of U.DIST_DIR.split('/'))dist=await dist.getDirectoryHandle(n);
       const s=await afFindDaySheet(dist,afTodayISO());
       if(s.err)msgs.push('⚠️ '+s.err);
-      else{await afIngest([s.file]);msgs.push('현황표: '+s.where+' ('+new Date(s.file.lastModified).toTimeString().slice(0,5)+' 저장)');}
+      else{const at=new Date(s.file.lastModified).toTimeString().slice(0,5);await afIngest([s.file]);if(afSheet)afSheet.from=s.where+' ('+at+' 저장)';msgs.push('현황표: '+s.where+' ('+at+' 저장)');}
     }catch(e){msgs.push('⚠️ 현황표: '+e.message);}
+    try{await afRefreshYest(false);}catch(e){}   // ① 하나로 어제 계약·오늘 오전 계약·신용정보 보류도 다시 찾는다(2026-12-17 화면 정리)
     afDeskMsg=msgs.join(' / ')+' — 감시 프로그램에 맡겼습니다. 15-1 [신규DB를 CMS로 가져오기]를 누른 뒤 15-1 목록을 가져오는 중…';afRender();
     // 2) 15-1 목록 + 15-14 근태: 감시 프로그램
     if(!(await M.fsaccess.ensureWritable(root))){msgs.push('⚠️ 공용폴더에 쓸 권한이 없어 15-1은 못 불러왔습니다');return;}
@@ -1060,7 +1061,7 @@ async function afLoadDesk(){
     afDeskBusy=false;afRender();
   }
 }
-const afDeskBtn=()=>`<button class="pv-btn pv-dark tg-mini" ${afDeskBusy?'disabled':''} onclick="afLoadDesk()">${afDeskBusy?'불러오는 중…':'현황표 + 15-1 불러오기'}</button>`;
+const afDeskBtn=()=>`<button class="pv-btn pv-dark af-big" ${afDeskBusy?'disabled':''} onclick="afLoadDesk()">${afDeskBusy?'불러오는 중…':'현황표 + 15-1 불러오기'}</button>`;
 function afUseAutoYest(){afYestAuto=true;afYest=null;afSaveState();afRefreshYest(false);}
 function afSetTot(key,v){const s=String(v).trim();if(s==='')delete afTotOv[key];else afTotOv[key]=Math.max(0,Math.round(afNum(s)));afRenderResult();}
 
@@ -1238,6 +1239,30 @@ function afAllocate(){
 
 // ── 렌더 ──
 function afRender(){afRenderSrc();afRenderResult();afRenderEx();}
+let afManOpen=false;   // 「직접 파일 올리기」 펼침 (다시 그려도 유지)
+// ② 자료 확인 줄: st ok(들어옴)·wait(아직, 언제 들어오는지)·bad(무엇을 하면 되는지), how 버튼(①)·자동
+function afSrcRows(yMsg){
+  const T=afTodayISO(),tag=T.replace(/-/g,'_'),nw=new Date(),hm=nw.getHours()*100+nw.getMinutes(),early=hm<1410;
+  const rows=[],R=(st,name,how,txt)=>rows.push({st,name,how,txt});
+  const sh=afSheet,inf=afInflow;
+  if(sh){const d=(String(sh.fileName).match(/\d{4}_\d{2}_\d{2}/)||[])[0],old=!!d&&d!==tag;
+    R(old?'bad':'ok','DB 분배 현황표','버튼',afEsc(sh.from||sh.fileName)+(old?' — 오늘 파일이 아닙니다. ①을 다시 눌러 주세요':''));}
+  else R('wait','DB 분배 현황표','버튼','아직 없음 — ①을 누르면 공용폴더 00 DB_분배의 오늘 날짜 폴더에서 가져옵니다');
+  if(inf){const d=String(inf.to||inf.from||'').slice(0,10),old=/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<T;
+    R(old?'bad':'ok','실제 유입 DB','버튼',`영어 ${inf.eng}건 · 톡이즈 ${inf.tz}건 <span class="af-chk-f">${afEsc(inf.fileName||'')}</span>`+(old?` — 오늘 것이 아닙니다(${afFmtD(d)}). ①을 다시 눌러 주세요`:''));}
+  else R('wait','실제 유입 DB','버튼','아직 없음 — ①을 누르면 CMS 15-1에서 가져옵니다(없으면 현황표에 써 놓은 값 합계로 나눕니다)');
+  if(afBusy)R('wait','어제 계약','자동','공용폴더 확인 중…');
+  else if(afYest){const off=afIsOff(afYest.date),late=!!(afToday&&afYest.date>=afToday.date);
+    R(off||late?'bad':'ok','어제 계약',afYestAuto?'자동':'직접 올림',`${afFmtD(afYest.date)}${afYest.kind==='cont'?` 계약 ${(afYest.nAll-afYest.nIn).toLocaleString()}건`:''}`+(off?' — 주말·공휴일 파일입니다':'')+(late?' — 오늘 오전 파일보다 날짜가 늦거나 같습니다':''));}
+  else R('bad','어제 계약','자동',(yMsg||'못 찾았습니다')+(afFolderMsg==='perm'?` <button class="pv-btn pv-dark tg-mini" onclick="afRefreshYest(true)">공용폴더 허용</button>`:''));
+  if(afToday){const old=afToday.date!==T;
+    R(old?'bad':'ok','오늘 오전 계약',String(afToday.src||'').startsWith('끌어놓')?'직접 올림':'자동',`${afFmtD(afToday.date)} · ${afEsc(afToday.src||'')}`+(old?' — 오늘 파일이 아닙니다':''));}
+  else R(early?'wait':'bad','오늘 오전 계약','자동',early?'13:58부터 CMS에서 받아 저절로 들어옵니다(보통 14:05 전). 그 전에는 어제 계약만으로 계산합니다':'아직 없음 — ①을 눌러 다시 찾거나 아래 「직접 파일 올리기」로 올려 주세요. 지금은 어제 계약만으로 계산합니다');
+  const cy=afCrdY,ct=afCrdT,up=x=>x&&x.src==='올림';
+  if(ct)R('ok','신용정보 보류',up(ct)||up(cy)?'직접 올림':'자동',`어제 ${cy?cy.n+'건':'-'} · 오늘 ${ct.n}건`);
+  else R(early?'wait':'bad','신용정보 보류','자동',(early?'14:00에 CMS 1-2에서 저절로 들어옵니다':'오늘 것이 아직 없음 — ①을 눌러 다시 찾거나 아래 「직접 파일 올리기」로 올려 주세요')+(cy?` (어제 ${cy.n}건은 있음)`:''));
+  return rows;
+}
 function afRenderSrc(){
   const el=afEl('afSrc');if(!el)return;
   const base=afBase();
@@ -1248,23 +1273,27 @@ function afRenderSrc(){
      (afFolderMsg==='perm'?`<button class="pv-btn pv-dark tg-mini" onclick="afRefreshYest(true)">공용폴더 허용</button>`:
       `<button class="pv-btn tg-mini" onclick="afRefreshYest(true)">다시 찾기</button>`));
   const sh=afSheet,inf=afInflow;
-  const infBox=`<div class="af-src${inf?'':' af-src-empty'}"><div class="af-src-t">실제 유입 DB (나눌 수량)</div>${inf?`<div class="af-src-d" style="font-size:15px">영어 ${inf.eng}건 · 톡이즈 ${inf.tz}건</div><div class="af-src-f">${afEsc(inf.fileName)} · 유입 ${afEsc(inf.from.slice(5))} ~ ${afEsc(inf.to.slice(11))}${inf.other?` · 기타 ${inf.other}건 제외`:''}</div><button class="pv-btn tg-mini" onclick="afClearInflow()">지우기</button>`:'<div class="af-src-f"><b>[불러오기]를 누르거나 DB수 파일을 끌어놓아 주세요</b><br>CMS 15-1 뇌새김+톡이즈 목록의 제품(코드)타입 뇌새김 → 영어, 톡이즈 → 톡이즈 건수를 「오후」 열 수량으로 씁니다. 없으면 현황표에 써놓은 값 합계</div>'}</div>`;
+  const infBox=`<div class="af-src${inf?'':' af-src-empty'}"><div class="af-src-t">실제 유입 DB (나눌 수량)</div>${inf?`<div class="af-src-d" style="font-size:15px">영어 ${inf.eng}건 · 톡이즈 ${inf.tz}건</div><div class="af-src-f">${afEsc(inf.fileName)} · 유입 ${afEsc(inf.from.slice(5))} ~ ${afEsc(inf.to.slice(11))}${inf.other?` · 기타 ${inf.other}건 제외`:''}</div><button class="pv-btn tg-mini" onclick="afClearInflow()">지우기</button>`:'<div class="af-src-f">DB수 파일<br>CMS 15-1 뇌새김+톡이즈 목록의 제품(코드)타입 뇌새김 → 영어, 톡이즈 → 톡이즈 건수를 「오후」 열 수량으로 씁니다. 없으면 현황표에 써놓은 값 합계</div>'}</div>`;
   const cy=afCrdY,ct=afCrdT,crdUp=!!((cy&&cy.src==='올림')||(ct&&ct.src==='올림'));
   const crdBox=`<div class="af-src${cy||ct?'':' af-src-empty'}"><div class="af-src-t">톡이즈 신용정보 보류 (1-2)</div>
     <div class="af-src-d" style="font-size:15px">어제 ${cy?cy.n+'건':'-'} · 오늘 ${ct?ct.n+'건':'-'}</div>
-    <div class="af-src-f">${[cy,ct].filter(Boolean).map(x=>`${x.src==='올림'?'올림':afIsCrdAuto(x)?afEsc(x.src):'공용폴더'} · ${afEsc(x.fileName||'')}`).filter((v,i,a)=>a.indexOf(v)===i).join('<br>')||'1-2 고객관리 파일을 올려 주세요 (고객상태 「신용정보 보류」만 셈)'}</div>
-    <label class="pv-btn pv-dark tg-mini" style="cursor:pointer">파일 올리기<input type="file" accept=".xlsx,.xls" multiple hidden onchange="afIngest([...this.files]);this.value=''"></label>${crdUp?` <button class="pv-btn tg-mini" onclick="afClearCrd()">지우기</button>`:''}</div>`;
-  // [현황표 + 15-1 불러오기]는 파일 칸 밖 맨 위 한 줄에 한 번만, 안내 글 자리는 늘 둔다 — 칸 안에 있으면 버튼이 칸을 넘고, 글이 생겼다 없어지면 칸이 움직였다(2026-12-11)
+    <div class="af-src-f">${[cy,ct].filter(Boolean).map(x=>`${x.src==='올림'?'올림':afIsCrdAuto(x)?afEsc(x.src):'공용폴더'} · ${afEsc(x.fileName||'')}`).filter((v,i,a)=>a.indexOf(v)===i).join('<br>')||'1-2 고객관리 파일 (고객상태 「신용정보 보류」만 셈)'}</div>
+    ${crdUp?`<button class="pv-btn tg-mini" onclick="afClearCrd()">지우기</button>`:''}</div>`;
+  // 2026-12-17 사용자: 대무자가 처음 보면 파일을 다 직접 올려야 하는 줄 안다 → ① 버튼 하나, ② 자료 5개 상태(버튼/자동), 직접 올리기는 접어 둠
+  //  [현황표 + 15-1 불러오기]는 파일 칸 밖에 한 번만, 안내 글 줄은 늘 둔다(2026-12-11 칸이 움직이던 문제)
   const deskBar=`<div class="af-desk-bar">${afDeskBtn()}<span style="color:${/⚠️|오류|없어요|없습니다|못/.test(afDeskMsg)?'#c0392b':'#1e7e45'}">${afEsc(afDeskMsg||'')}</span>${afCmsAttMsg()?`<span style="color:#334155">${afEsc(afCmsAttMsg())}</span>`:''}</div>`;
-  el.innerHTML=deskBar+box('어제 계약 (×1점)',afYest,yExtra,yMsg||'파일 없음')+
-    box('오늘 오전 일계약 (×2점)',afToday,(afToday?`<button class="pv-btn tg-mini" onclick="afClearToday()">지우기</button> `:'')+`<button class="pv-btn tg-mini" onclick="afLoadTodayAuto()">CMS 파일 불러오기</button>`,'<b>오늘 신청자관리(일마감) 파일을 끌어놓아 주세요</b><br>분배일 = 오늘인 계약만 2점 (IN·재콜 제외)')+
-    `<div class="af-src${sh?'':' af-src-empty'}"><div class="af-src-t">DB 분배 현황표</div>${sh?`<div class="af-src-d" style="font-size:15px">${afEsc(sh.fileName)}</div><div class="af-src-f">${afEsc(sh.sheetName)} 시트 · 대상 열 ${sh.cols.map(c=>`<b>${c.letter}</b> ${afEsc(c.label)}`).join(', ')}</div><button class="pv-btn tg-mini" onclick="afClearSheet()">지우기</button>`:'<div class="af-src-f"><b>[불러오기]를 누르거나 현황표 엑셀을 끌어놓아 주세요</b><br>공용폴더 00 DB_분배의 오늘 날짜 폴더에서 DB 분배 현황표를 가져옵니다. 「오후…」「…(영)」「…(톡)」 열만 다시 나눕니다</div>'}</div>`+infBox+crdBox;
-  const w=[];
-  if(afToday&&afToday.date!==afTodayISO())w.push(`오늘 오전 파일 날짜가 오늘이 아닙니다 (${afFmtD(afToday.date)})`);
-  if(!afToday)w.push('오늘 오전 파일이 아직 없어서 어제 계약만으로 계산하고 있습니다');
-  {const d=afInflow&&String(afInflow.to||afInflow.from||'').slice(0,10);if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<afTodayISO())w.push(`실제 유입 DB 파일이 오늘 것이 아닙니다 (${afFmtD(d)}) — 지우거나 오늘 DB수 파일을 올려 주세요`);}   // 지난 파일이 남아 있으면 모르고 쓰게 됨(12-07)
-  if(afToday&&afYest&&afYest.date>=afToday.date)w.push('어제 파일 날짜가 오늘 파일보다 늦거나 같습니다');
-  if(afYest&&afIsOff(afYest.date))w.push(`어제 파일(${afFmtD(afYest.date)})이 주말·공휴일입니다`);
+  const step1=`<div class="af-step"><div class="af-step-t">① 이 버튼 하나만 누르세요</div>${deskBar}<div class="af-step-s">DB 분배 현황표(공용폴더 00 DB_분배 오늘 날짜 폴더)와 실제 유입 DB(CMS 15-1)를 가져오고, 나머지 자료도 다시 찾습니다. 현황표는 공용폴더에 저장한 뒤 눌러 주세요.</div></div>`;
+  const chk=afSrcRows(yMsg);
+  const okN=chk.filter(r=>r.st==='ok').length;
+  const step2=`<div class="af-step"><div class="af-step-t">② 자료 확인 — ${okN===chk.length?'<span class="af-ready">준비 끝. 아래 코디별 수량을 확인하세요</span>':`${chk.length}개 중 ${okN}개 준비됨`}</div>
+    <div class="af-chk">${chk.map(r=>`<div class="af-chk-r af-st-${r.st}"><span class="af-chk-i">${{ok:'✓',wait:'…',bad:'⚠'}[r.st]}</span><span class="af-chk-n">${r.name}</span><span class="af-chk-x">${r.txt}</span><span class="af-chk-h${r.how==='버튼'?' af-btn':''}">${r.how}</span></div>`).join('')}</div></div>`;
+  const man=`<details class="af-man"${afManOpen?' open':''} ontoggle="afManOpen=this.open"><summary>직접 파일 올리기 (자동이 안 될 때만)</summary>
+    <div class="af-man-top"><label class="pv-btn pv-dark tg-mini" style="cursor:pointer">파일 올리기<input type="file" accept=".xlsx,.xls" multiple hidden onchange="afIngest([...this.files]);this.value=''"></label><span class="af-src-f">파일 종류는 저절로 알아봅니다(신청자관리 일마감, DB 분배 현황표, DB수, 1-2 고객관리). 화면 아무 곳에나 끌어놓아도 됩니다. 직접 올린 파일이 자동 파일보다 먼저 쓰입니다.</span></div>
+    <div class="af-man-grid">`+box('어제 계약 (×1점)',afYest,yExtra,yMsg||'파일 없음')+
+    box('오늘 오전 일계약 (×2점)',afToday,(afToday?`<button class="pv-btn tg-mini" onclick="afClearToday()">지우기</button> `:'')+`<button class="pv-btn tg-mini" onclick="afLoadTodayAuto()">CMS 파일 다시 찾기</button>`,'오늘 신청자관리(일마감) 파일<br>분배일 = 오늘인 계약만 2점 (IN·재콜 제외)')+
+    `<div class="af-src${sh?'':' af-src-empty'}"><div class="af-src-t">DB 분배 현황표</div>${sh?`<div class="af-src-d" style="font-size:15px">${afEsc(sh.fileName)}</div><div class="af-src-f">${afEsc(sh.sheetName)} 시트 · 대상 열 ${sh.cols.map(c=>`<b>${c.letter}</b> ${afEsc(c.label)}`).join(', ')}</div><button class="pv-btn tg-mini" onclick="afClearSheet()">지우기</button>`:'<div class="af-src-f">현황표 엑셀<br>「오후…」「…(영)」「…(톡)」 열만 다시 나눕니다</div>'}</div>`+infBox+crdBox+`</div></details>`;
+  el.innerHTML=step1+step2+man;
+  const w=[];   // 날짜가 다른 파일·아직 없는 파일 안내는 ② 자료 확인 줄로 옮김 (2026-12-17)
   const warn=afEl('afWarn');warn.innerHTML=w.map(x=>`<div>⚠ ${x}</div>`).join('');warn.classList.toggle('hidden',!w.length);
 }
 function afRenderResult(){
@@ -1272,7 +1301,7 @@ function afRenderResult(){
   const el=afEl('afResult');if(!el)return;
   const btns=['afSheetBtn','afExcelBtn','afCopyBtn'];
   const dis=v=>btns.forEach(id=>{const b=afEl(id);if(b)b.disabled=v;});
-  if(!afSheet){el.innerHTML='<div class="tg-none">DB 분배 현황표를 끌어놓으면 대상자별 수량이 나옵니다.</div>';dis(true);return;}
+  if(!afSheet){el.innerHTML='<div class="tg-none">위 ① [현황표 + 15-1 불러오기]를 누르면 대상자별 수량이 나옵니다.</div>';dis(true);return;}
   if(!afYest&&!afToday){el.innerHTML='<div class="tg-none">어제·오늘 성과 파일이 있어야 계산할 수 있습니다.</div>';dis(true);return;}
   const a=afAllocate();
   let h='';
