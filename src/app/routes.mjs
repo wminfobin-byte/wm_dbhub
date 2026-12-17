@@ -5,8 +5,8 @@
 export const GROUPS = [
   { id: 'forecast', label: '예상', cadence: '매주', collapsed: false },
   { id: 'dist', label: '분배', cadence: '매일', collapsed: false },
-  { id: 'recall', label: '재콜', cadence: '매일', collapsed: false },
   { id: 'detail', label: '자세히', collapsed: true },
+  { id: 'recall', label: '재콜', cadence: '매일', collapsed: false },
   { id: 'settings', label: '설정', collapsed: false },
 ];
 
