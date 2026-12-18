@@ -24,6 +24,7 @@ export const ROUTES = [
   { id: 'd-rooms', hash: '#/dist/rooms', group: 'dist', label: '분배방 만들기', kind: 'target', target: { tab: 'afternoon', pane: 'rooms' }, when: '종일', desc: 'CMS 분배방을 만듭니다(하루 종일)' },
   { id: 'd-afternoon', hash: '#/dist/afternoon', group: 'dist', label: '오후 수량 나누기', kind: 'target', target: { tab: 'afternoon', pane: 'calc' }, when: '14시', hours: [14, 24], desc: '오후 2시 추가 분배 수량을 나눕니다' },
   { id: 'd-recall', hash: '#/recall/manage', group: 'recall', label: '재콜 분배 관리', kind: 'forecast', module: 'recall', when: '저녁', hours: [17, 24], desc: '영어·제2외국어·톡이즈 재콜 분배 계획·결과·설정을 봅니다' },
+  { id: 'd-gunja', hash: '#/recall/gunja', group: 'recall', label: '군자 분배 관리', kind: 'forecast', module: 'gunja', when: '주 1회', desc: '헬프콜·헬프재콜 이번 주 계획과 군자센터 공유 표를 봅니다' },
   { id: 'x-raw', hash: '#/detail/raw', group: 'detail', label: 'RAW 단가', kind: 'target', target: { tab: 'raw' }, desc: '① RAW 단가 계산을 자세히 봅니다' },
   { id: 'x-export', hash: '#/detail/export', group: 'detail', label: '광고비·이전계약', kind: 'target', target: { tab: 'export' }, desc: '② 광고비와 이전계약' },
   { id: 'x-coeff', hash: '#/detail/coeff', group: 'detail', label: '계수·목표', kind: 'target', target: { tab: 'coeff' }, desc: '③ 계수와 목표 계산' },

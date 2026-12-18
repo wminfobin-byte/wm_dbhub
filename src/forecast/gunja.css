@@ -1,0 +1,18 @@
+/* 「재콜 › 군자 분배 관리」 화면(src/forecast/gunja.mjs). 색은 tokens.css 값만 쓴다. 본문 13px, 표 14px */
+.gj { display: grid; gap: 14px; font-size: var(--fs-body); color: var(--ink); }
+.gj .hub-card { max-width: none; min-width: 0; }
+.gj h3 { font-size: 14px; margin: 12px 0 8px; }
+.gj p { margin: 6px 0; line-height: 1.6; }
+.gj-band { padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); margin: 8px 0; }
+.gj-band.bad { background: var(--bad-soft); color: var(--bad); }
+.gj-t { border-collapse: collapse; font-size: var(--fs-table); margin: 6px 0; }
+.gj-t th { text-align: left; font-weight: 500; color: var(--sub); border-bottom: 1px solid var(--line); padding: 6px 10px; white-space: nowrap; }
+.gj-t td { border-bottom: 1px solid var(--line2); padding: 6px 10px; vertical-align: top; }
+.gj-t td.n, .gj-t th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.gj-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-small); background: var(--line2); color: var(--sub); }
+.gj-tag.ok { background: var(--ok-soft); color: var(--ok); }
+.gj-tag.warn { background: var(--warn-soft); color: var(--warn); }
+.gj-tag.bad { background: var(--bad-soft); color: var(--bad); }
+.gj-bad { color: var(--bad); }
+.gj-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.gj-png { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
