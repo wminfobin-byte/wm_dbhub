@@ -862,8 +862,8 @@ async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실
         const el=afEl('afTzStatus');if(!el)return;
         if(st.state==='running'){el.innerHTML='<span class="tg-src">⏳ CMS 작업 중…</span>';return;}
         clearInterval(afTzPoll);
-        const recv=(st.recv||[]).map(r=>`${afEsc(r.name)} ${r.before??'-'}→<b>${r.to}</b>`).join(' · ');
-        el.innerHTML=(st.error?`<div class="af-warn">⚠ ${afEsc(st.error)}</div>`:'')+
+        const recv=(st.recv||[]).map(r=>`${afEsc(r.name)} ${r.before??'-'}${r.got!=null&&r.got>(r.before||0)?`(받음 ${r.got})`:''}→<b>${r.to}</b>`).join(' · ');   // 받음 = 재분배 등으로 오전 한도보다 많이 받아 그 수에 더한 사람
+        el.innerHTML=(st.error?`<div class="af-warn">⚠ ${afEsc(st.error)}</div>`:'')+(st.warn?`<div class="af-warn">⚠ ${afEsc(st.warn)}</div>`:'')+
           `<div class="af-sum">${st.ran?'<b style="color:#16a34a">순차 분배 실행 완료</b>':st.saved?'<b>코디 관리 저장됨</b>':'확인 결과'} · 받는 사람 ${(st.recv||[]).length}명 · 0으로 바뀌는 사람 ${st.zeroed??'-'}명${st.cnt!=null?` · 분배수량 전체조회 ${st.cnt}`:''}</div><div class="tg-help">${recv}</div>`;
       }catch(e){}
     },4000);
@@ -1353,7 +1353,7 @@ function afRenderResult(){
   }
   if(a.pools.tz){const TP=a.pools.tz,rec=TP.elig.filter(p=>p.total>0);
     h+=`<div class="pv-card" style="margin-top:12px;background:#f8fafc"><div class="tg-h3">톡이즈 → CMS 15-14 DB분배 자동화 (그룹 2026-08-19~ 톡이즈)</div>
-      <div class="tg-help">코디 관리에서 <b>받는 사람 ${rec.length}명 = 지금 「당일 최대 DB 분배 수량」 + 오후 개수</b>, 나머지는 전부 0으로 저장 → 분배수량 전체조회 → 순차 분배 실행. 이 PC의 cms_auto가 합니다(10초 안에 시작). <b>순차 분배 실행은 실제로 DB를 나눠 줍니다.</b></div>
+      <div class="tg-help">코디 관리에서 <b>받는 사람 ${rec.length}명 = 지금 「당일 최대 DB 분배 수량」과 오늘 1-2에서 실제 받은 수(재분배 포함) 중 큰 쪽 + 오후 개수</b>, 나머지는 전부 0으로 저장 → 분배수량 전체조회 → 순차 분배 실행. 이 PC의 cms_auto가 합니다(10초 안에 시작). <b>순차 분배 실행은 실제로 DB를 나눠 줍니다.</b></div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pv-btn" ${rec.length?'':'disabled'} onclick="afTzRequest(0)">확인만 (저장 안 함)</button><button class="pv-btn pv-dark" ${rec.length?'':'disabled'} onclick="afTzRequest(2)">코디 관리 저장 + 순차 분배 실행</button></div>
       <div id="afTzStatus" style="margin-top:8px"></div></div>`;}
   const untouched=afSheet.rows.filter(r=>!r.pool).length;
