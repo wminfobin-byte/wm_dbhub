@@ -12,7 +12,7 @@ import { fs, auth, log } from '../app/session.mjs';
 import {
   tzmView, tzmStatusView, tzmRequest, tzmManual, tzmSetSend, tzmClearSend, tzmSetSlack, tzmRememberSave, tzmLastSave,
   tzmResultView, tzmSettingsSave, tzmSettingsOf, tzmSortRows,
-  TZM_BRIDGE, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
+  TZM_BRIDGE, TZM_DIR12, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
   tzmAdjustView, tzmRatioText, tzmNameMatches,
 } from '../lib/tzm-view.mjs';
 
@@ -241,7 +241,9 @@ ${statusHtml(S, v)}
 /** S = {files, folder, readErr, pending} → {v(화면 모델), busy}. today·now·manual·saved는 시험·미리 보기에서 넘길 수 있다 */
 export function resultHtml(S, v, busy) {
   const rv = tzmResultView(S.files.result, v.rows, { today: v.today });
-  const btn = `<button type="button" class="hub-btn hub-btn-soft" data-tzm="fetch12"${busy || S.folder !== 'ok' ? ' disabled' : ''}>다시 받기</button>`;
+  const f12 = S.files.result && S.files.result.file;
+  const open = f12 ? `<button type="button" class="hub-btn hub-btn-soft" data-tzm="open12" title="${esc(f12)}"${S.folder !== 'ok' ? ' disabled' : ''}>파일 열기</button>` : '';
+  const btn = `<button type="button" class="hub-btn hub-btn-soft" data-tzm="fetch12"${busy || S.folder !== 'ok' ? ' disabled' : ''}>다시 받기</button>${open}`;
   if (!rv) return `<section class="hub-card"><h3>④ 분배 결과<small>1-2 기준 오늘 분배 전체</small></h3><p class="hub-muted">순차 분배를 실행하면 1-2 고객관리를 저절로 받아 여기에 사람별 계획과 실제를 보입니다.</p><p>${btn}</p></section>`;
   const S12 = rv.bySeries;
   const series = S12 ? `<p>계열별 실제: 상위 ${S12.hi}건, 4계열 ${S12.m4}건, 5·6계열 ${S12.m56}건${S12.other ? `, 그 밖 ${S12.other}건` : ''}</p>` : `<p class="tzm-warn">${esc(rv.seriesNote)}</p>`;
@@ -435,6 +437,23 @@ function poll(S, at) {
   }, POLL_MS);
 }
 
+/** ④ [파일 열기]: 감시 프로그램이 받아 둔 1-2를 공용폴더에서 읽어 내려받는다. 브라우저는 탐색기·엑셀을 직접 못 열어서
+ *  내려받은 파일을 크롬 아래 다운로드 표시에서 누르면 엑셀로 열린다(「이 유형의 파일 항상 열기」를 켜 두면 저절로 열림) */
+async function open12(S) {
+  const name = S.files.result && S.files.result.file;
+  if (!name || !S.root) return;
+  let buf = null;
+  try { buf = await fs.readBytes(S.root.handle, TZM_DIR12 + name); }
+  catch (e) { alert('1-2 파일을 읽지 못했습니다: ' + (e && e.message ? e.message : e)); return; }
+  if (!buf) { alert(`공용폴더에 ${name} 파일이 없습니다. [다시 받기]를 눌러 주세요.`); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  log(MENU, '1-2 파일 열기', name);
+}
+
 async function onClick(S, b) {
   const act = b.dataset.tzm;
   if (act === 'allow') {
@@ -451,6 +470,7 @@ async function onClick(S, b) {
   if (act === 'set-undo') { S.draft = null; S.setErrors = []; S.setMsg = ''; draw(S); return; }
   if (act === 'set-save') { S.saveFrom = b.dataset.from || 'set'; return saveSettings(S); }
   if (act === 'reset-all') { tzmClearSend(); draw(S); return; }
+  if (act === 'open12') return open12(S);
   const { v, busy } = compute(S);
   S.view = v;
   if (busy) return;

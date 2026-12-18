@@ -13,6 +13,8 @@ export const TZM_FILES = {
   data: 'tz_morning_data.json', confirm: 'tz_morning_confirm.json', req: 'cms_tzam_request.json',
   status: 'cms_tzam_status.json', result: 'tz_morning_result.json',
 };
+/** 감시 프로그램이 받은 1-2 원본(톡이즈_오전분배_1-2_YYMMDD.xlsx)이 있는 공용폴더 칸 */
+export const TZM_DIR12 = '04_영업관리실 성과/09_WM_데일리 성과 RAW/톡이즈 오전분배/';
 export const TZM_SETTINGS_PATH = '00_2023년 이전자료/10000_고객사업팀/00 DB_분배/_자동백업/톡이즈_오전분배_설정.json';
 export const TZM_MANUAL_KEY = 'tzm_manual';
 export const TZM_SAVE_KEY = 'tzm_last_save';
