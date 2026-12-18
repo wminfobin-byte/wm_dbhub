@@ -1,6 +1,6 @@
 /* 「톡이즈 오전 분배」 화면(src/forecast/tzmorning.mjs). 색은 tokens.css 값만 쓴다. 본문 13px, 표 14px */
 .tzm { display: grid; gap: 14px; font-size: var(--fs-body); color: var(--ink); }
-.tzm .hub-card { max-width: 980px; }
+.tzm .hub-card { max-width: none; min-width: 0; }   /* 화면 너비를 다 쓴다(12-18 사용자: 목표 산정처럼 넓게) */
 .tzm h3 { font-size: 14px; margin: 0 0 10px; }
 .tzm h3 small { font-weight: 400; color: var(--sub); font-size: var(--fs-small); margin-left: 6px; }
 .tzm p { margin: 6px 0; line-height: 1.6; }
