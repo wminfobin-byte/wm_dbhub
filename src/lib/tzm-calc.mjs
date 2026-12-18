@@ -129,10 +129,10 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings,
   const eligible = cutMin ? inflow.filter(r => !r[0] || String(r[0]).slice(0, 16) <= cutMin) : inflow;
   const cap = {};
   for (const r of p1.people) cap[nameKey(r.name)] = r.send;
-  const tk = tzmTikTok({ inflow: eligible, logics, cap });
-  if (tk) for (const [k, v] of Object.entries(tk.share)) cap[k] = Math.max(cap[k], v);
+  const so = tzmSolo({ inflow: eligible, logics, cap });
+  for (const k of Object.keys(so.raised)) cap[k] = so.sum[k];
   const t = tzmPreTake({ inflow: eligible, pre: logics, cap });
-  if (tk) t.tiktok = tk;
+  t.solo = so.list;
   if (!t.total) return { ...p1, pre: t };
   const scale = {};
   for (const [k, g] of Object.entries(t.got)) scale[k] = cap[k] > 0 ? Math.max(0, 1 - g / cap[k]) : 0;
@@ -143,8 +143,10 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings,
     const g = t.got[nameKey(r.name)] || 0;
     if (!g) return r;
     const r1 = p1.people[i];
-    const k = nameKey(r.name), up = tk && Object.prototype.hasOwnProperty.call(tk.raised, k);
-    const note = up ? `${tk.name} ${tk.n}건 중 ${tk.share[k]}건(평소 ${tk.raised[k]}건)` : `${t.byPerson[k].join('·')} ${g}건 먼저`;
+    const k = nameKey(r.name), up = Object.prototype.hasOwnProperty.call(so.raised, k);
+    const note = up
+      ? so.list.filter(x => x.share[k] != null).map(x => `${x.name} ${x.n}건 중 ${x.share[k]}건`).join(', ') + `(평소 ${so.raised[k]}건)`
+      : `${t.byPerson[k].join('·')} ${g}건 먼저`;
     // 인원 환산·지각은 1차 값으로 둔다(꽉 찬 사람이 결근처럼 보이지 않게). 2차 수량(남은 몫) + 앞 로직 몫
     const reason = [r1.reason, note].filter(Boolean).join(', ');
     return { ...r, factor: r1.factor, late: r1.late, calc: r.calc + g, send: r.send + g, reason, adjusted: true, pre: g };
@@ -194,24 +196,37 @@ export function tzmPreTake({ inflow = [], pre = [], cap = {} } = {}) {
   return { total: taken.size, taken, got, byPerson, byLogic };
 }
 
+const ALL_ML = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+/** 전량 로직 = 내부코드 조건이 있고 ML계열을 0~9 전부 고른 앞 로직(지금은 「틱톡」, 매체가 바뀌어도 같은 모양이면 알아봄, 12-18 사용자).
+ *  메타·G3처럼 계열을 나눈 로직은 아님 */
+export function tzmIsSolo(l) {
+  if (!l || !String(l.inner || '').trim()) return false;
+  const ml = (l.ml || []).map(x => String(x).trim());
+  return ALL_ML.every(x => ml.includes(x));
+}
+
 /**
- * 틱톡 로직(내부코드에 tiktok 또는 이름에 「틱톡」, 12-18 사용자): 그날 틱톡 건수를 일하는 대상자(1차 수량 > 0)가 똑같이 나눈 몫.
- * 홀수면 명단 앞사람이 1건 더, 한 사람이 쉬면 남은 사람이 다. 몫이 평소 수량보다 크면 그 몫이 수량(B안), 작으면 평소 수량 그대로.
- * 앞선 앞 로직이 가져갈 건 빼고 센다. → {name, n, share:{이름키:몫}, raised:{이름키:평소 수량}} | null(틱톡 로직 없음)
+ * 전량 로직마다 그날 맞는 건수를 일하는 대상자(1차 수량 > 0)가 똑같이 나눈 몫(12-18 사용자 B안).
+ * 홀수면 명단 앞사람이 1건 더, 한 사람이 쉬면 남은 사람이 다. 몫(여러 로직이면 합)이 평소 수량보다 크면 그 몫이 수량, 작으면 평소 수량 그대로.
+ * 앞선 앞 로직이 가져갈 건 빼고 센다.
+ * → {list:[{name, n, share:{이름키:몫}}], sum:{이름키:몫 합}, raised:{이름키:평소 수량}(몫이 더 커서 올린 사람)}
  */
-export function tzmTikTok({ inflow = [], logics = [], cap = {} } = {}) {
-  const i = logics.findIndex(l => l && (/tiktok/i.test(String(l.inner || '')) || has(l.name, '틱톡')));
-  if (i < 0) return null;
-  const l = logics[i];
-  const mem = [...new Set((l.members || []).map(nameKey))].filter(k => (cap[k] || 0) > 0);
-  const probe = tzmPreTake({ inflow, pre: logics.slice(0, i + 1), cap: { ...cap, ...Object.fromEntries(mem.map(k => [k, Infinity])) } });
-  const n = probe.byLogic[i].matched;
-  const share = {}, raised = {};
-  mem.forEach((k, j) => {
-    share[k] = Math.floor(n / mem.length) + (j < n % mem.length ? 1 : 0);
-    if (share[k] > cap[k]) raised[k] = cap[k];
+export function tzmSolo({ inflow = [], logics = [], cap = {} } = {}) {
+  const idx = logics.map((l, i) => (tzmIsSolo(l) ? i : -1)).filter(i => i >= 0);
+  const mems = idx.map(i => [...new Set((logics[i].members || []).map(nameKey))].filter(k => (cap[k] || 0) > 0));
+  const open = { ...cap };
+  for (const m of mems) for (const k of m) open[k] = Infinity;
+  const probe = idx.length ? tzmPreTake({ inflow, pre: logics, cap: open }) : null;
+  const list = idx.map((i, j) => {
+    const n = probe.byLogic[i].matched, mem = mems[j], share = {};
+    mem.forEach((k, q) => { share[k] = Math.floor(n / mem.length) + (q < n % mem.length ? 1 : 0); });
+    return { name: logics[i].name, n, share };
   });
-  return { name: l.name, n, share, raised };
+  const sum = {};
+  for (const x of list) for (const [k, v] of Object.entries(x.share)) sum[k] = (sum[k] || 0) + v;
+  const raised = {};
+  for (const [k, v] of Object.entries(sum)) if (v > (cap[k] || 0)) raised[k] = cap[k] || 0;
+  return { list, sum, raised };
 }
 
 /** 1차·2차 계산 본체. scale = {이름키: 인원 환산에 곱할 값}(앞 로직으로 일부 찬 사람), base = 1인 기본 수량을 이 값으로 */
