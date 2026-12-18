@@ -315,7 +315,7 @@ function adjustHtml(S, v, busy) {
       + `<td><span class="tzm-adjst ${m.state}">${m.stateText}</span></td><td>${esc(m.group)}</td><td class="n">${m.send == null ? '' : m.send}</td>`
       + `<td><button type="button" class="hub-linkbtn" data-tzm="adj-del" data-i="${i}">삭제</button></td></tr>`;
   }).join('');
-  const dirty = S.draft ? '<p class="tzm-warn">고친 내용은 [분배조정 저장]을 눌러야 사람별 수량에 반영됩니다.</p>' : '';
+  const dirty = S.draft ? '<p class="tzm-warn">고친 내용은 [분배조정 저장]을 누르거나 아무 칸에서나 Enter를 눌러야 사람별 수량에 반영됩니다.</p>' : '';
   return `<section class="hub-card tzm-adjcard"><h3>분배조정<small>오늘(${esc(date)}) 적용 ${av.on}명</small></h3>
 <p class="hub-muted">신규입사자나 영업센터 요청으로 일정 기간 분배 비율을 바꿀 사람을 넣습니다. 분배일이 기간 안이면 그 사람 인원 환산에 비율을 곱하고 그룹별 1인당 수량도 다시 계산합니다. 이름은 근태와 똑같이(예: (R_송내)홍길동), 하루만이면 시작일과 종료일을 같게, 지난 줄은 저절로 빠지니 지우지 않아도 됩니다.</p>
 <div class="tzm-adjwrap"><table class="tzm-t"><thead><tr><th>이름</th><th>시작일</th><th>종료일</th><th>비율</th><th>사유</th><th>오늘 상태</th><th>그룹</th><th class="n">오늘 수량</th><th></th></tr></thead>
@@ -645,7 +645,16 @@ function wire(S) {
   S.box.addEventListener('focusout', e => { if (S.pick && e.target === S.pick.input) pickClose(S); });
   S.box.addEventListener('keydown', e => {
     const P = S.pick;
-    if (!P || e.target !== P.input || e.isComposing) return;
+    if (e.isComposing) return;
+    // 분배조정 칸에서 Enter = [분배조정 저장](12-18 사용자). 이름 고르기 목록이 떠 있으면 먼저 이름을 고른다
+    const t = e.target;
+    if (e.key === 'Enter' && t.matches && t.matches('[data-set^="adj."]') && !(P && P.input === t && P.list.length)) {
+      e.preventDefault();
+      const btn = S.box.querySelector('[data-tzm="set-save"][data-from="adj"]');
+      if (btn && !btn.disabled) { if (S.pick) pickClose(S); btn.click(); }
+      return;
+    }
+    if (!P || t !== P.input) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (P.list.length) { P.at = (P.at + (e.key === 'ArrowDown' ? 1 : -1) + P.list.length) % P.list.length; pickOpen(S, P.input); }
