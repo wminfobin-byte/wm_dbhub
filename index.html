@@ -29,7 +29,7 @@ var F=["src/forecast/analysis.mjs","src/forecast/share.mjs","src/forecast/predic
 for(var j=0;j<F.length;j++){var k=document.createElement('link');k.href=F[j];
 if(/\.mjs$/.test(F[j]))k.rel='modulepreload';else{k.rel='preload';k.as=/\.css$/.test(F[j])?'style':'script';}document.head.appendChild(k);}return;}
 if(/^#\/dist\/morning(\?|\/?$)/.test(h)){
-var Z=["src/forecast/tzmorning.mjs","src/lib/tzm-view.mjs","src/lib/tzm-calc.mjs","src/forecast/tzmorning.css"];/*HUB_TZM*/
+var Z=["src/forecast/tzmorning.mjs","src/lib/tzm-view.mjs","src/lib/tzm-calc.mjs","src/lib/tzm-groups.mjs","src/forecast/tzmorning.css"];/*HUB_TZM*/
 for(var z=0;z<Z.length;z++){var y=document.createElement('link');y.href=Z[z];
 if(/\.mjs$/.test(Z[z]))y.rel='modulepreload';else{y.rel='preload';y.as='style';}document.head.appendChild(y);}return;}
 if(/^#\/(dist\/recall|recall\/manage)(\?|\/?$)/.test(h)){

@@ -28,7 +28,7 @@ export const UP_ASSETS = [
 ];
 
 /** 톡이즈 오전 분배 화면이 끌어오는 파일(예상 엔진·목표 도구·차트 없음). index.html HUB_TZM 목록과 같아야 함 */
-export const TZM_ASSETS = ['src/forecast/tzmorning.mjs', 'src/lib/tzm-view.mjs', 'src/lib/tzm-calc.mjs', 'src/forecast/tzmorning.css'];
+export const TZM_ASSETS = ['src/forecast/tzmorning.mjs', 'src/lib/tzm-view.mjs', 'src/lib/tzm-calc.mjs', 'src/lib/tzm-groups.mjs', 'src/forecast/tzmorning.css'];
 
 /** 재콜 분배 화면이 끌어오는 파일(예상 엔진·목표 도구·톡이즈 오전 분배 모델·차트 없음). index.html HUB_RCL 목록과 같아야 함 */
 export const RCL_ASSETS = ['src/forecast/recall.mjs', 'src/forecast/recall-settings.mjs', 'src/lib/recall-view.mjs', 'src/lib/recall-edit.mjs', 'src/forecast/recall.css'];

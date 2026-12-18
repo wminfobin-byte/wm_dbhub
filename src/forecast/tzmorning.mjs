@@ -15,6 +15,7 @@ import {
   TZM_BRIDGE, TZM_DIR12, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
   tzmAdjustView, tzmRatioText, tzmNameMatches,
 } from '../lib/tzm-view.mjs';
+import { tzgParse, tzgRows, tzgRequest, tzgCurrent, TZG_FILES } from '../lib/tzm-groups.mjs';
 
 const MENU = '톡이즈 오전 분배';
 const POLL_MS = 4000, POLL_MAX = 150, REFRESH_MS = 15000;
@@ -56,13 +57,13 @@ async function reload(S) {
   if (r.permission !== 'granted') { S.folder = 'perm'; return; }
   S.folder = 'ok';
   try {
-    const [data, confirm, status, result, settings] = await Promise.all([
+    const [data, confirm, status, result, settings, grp] = await Promise.all([
       readJson(r.handle, bridge(TZM_FILES.data)), readJson(r.handle, bridge(TZM_FILES.confirm)),
       readJson(r.handle, bridge(TZM_FILES.status)), readJson(r.handle, bridge(TZM_FILES.result)),
-      readJson(r.handle, TZM_SETTINGS_PATH),
+      readJson(r.handle, TZM_SETTINGS_PATH), readJson(r.handle, bridge(TZG_FILES.status)),
     ]);
     // 반쯤 쓰인 파일(null)이면 앞에 읽은 것을 그대로 둔다
-    S.files = { data: data || S.files.data || null, confirm: confirm || S.files.confirm || null, status: status || S.files.status || null, result: result || S.files.result || null, settings: settings || S.files.settings || null };
+    S.files = { data: data || S.files.data || null, confirm: confirm || S.files.confirm || null, status: status || S.files.status || null, result: result || S.files.result || null, settings: settings || S.files.settings || null, grp: grp || S.files.grp || null };
     if (status && status.mode === 'save' && status.state !== 'running') tzmRememberSave(status);
     S.readErr = '';
   } catch (e) {
@@ -325,6 +326,88 @@ ${dirty}${S.saveFrom === 'adj' ? saveMsgHtml(S) : ''}
 </section>`;
 }
 
+// ── 👥 그룹 바꾸기 (2026-12-18 사용자): 센터 주간 요청 글 → 톡이즈1~4 → 감시 프로그램이 CMS 15-14 코디 그룹 저장 ──
+function grpState(S) { if (!S.grp) S.grp = { open: false, text: '', edits: {}, added: [], pending: null }; return S.grp; }
+/** 표 모델(순수): 지금 그룹 = 오전 데이터와 감시 프로그램이 새로 읽은 것 중 새것 */
+export function grpModel(S) {
+  const G = grpState(S), f = S.files || {};
+  const people = tzgCurrent(f.data, f.grp);
+  const codi = (f.data && f.data.cms && f.data.cms.codi) || [];
+  const parsed = tzgParse(G.text);
+  const m = tzgRows({ people, codi, parsed, edits: G.edits, added: G.added });
+  const fresh = f.grp && f.grp.current && +f.grp.at > +((f.data && f.data.at) || 0);
+  return { ...m, parsed, codi, people, nowAt: fresh ? +f.grp.at : f.data && f.data.at, nowFrom: fresh ? 'CMS에서 새로 읽음' : '오전 [불러오기]' };
+}
+function groupsHtml(S, busy) {
+  const G = grpState(S), m = grpModel(S), st = S.files.grp;
+  const pend = !!G.pending && (!st || st.reqAt !== G.pending || st.state === 'running');
+  const off = busy || pend || S.folder !== 'ok';
+  const opt = (sel) => ['톡이즈1', '톡이즈2', '톡이즈3', '톡이즈4', ''].map(g => `<option value="${g}"${g === sel ? ' selected' : ''}>${g || '그룹 없음'}</option>`).join('');
+  const read = G.text.trim()
+    ? (m.parsed.found.length ? `<p class="hub-muted">읽은 구간: ${m.parsed.found.map(esc).join(', ')}${m.parsed.rest ? ` · 「나머지」 → ${m.parsed.rest}` : ' · 「나머지」 없음(글에 없는 사람은 지금 그룹 그대로)'}</p>` : '<p class="tzm-warn">상위권(…)·중위권(…)·하위권(…)·하위전담(…) 꼴을 찾지 못했습니다.</p>')
+    : '';
+  const warn = (m.unknown.length ? `<p class="tzm-band bad">이름을 못 찾았습니다: ${m.unknown.map(esc).join(', ')}. 글을 고치거나 아래에서 직접 추가해 주세요. 이대로는 저장할 수 없습니다.</p>` : '')
+    + (m.dup.length ? `<p class="tzm-band bad">두 구간에 들어간 이름: ${m.dup.map(esc).join(', ')}(뒤 구간으로 잡았습니다). 드롭다운으로 확인해 주세요.</p>` : '');
+  const rows = m.rows.map(r => {
+    const ch = r.to !== r.from;
+    return `<tr${ch ? ' class="tzg-chg"' : ''}><td>${esc(r.name)}</td><td>${esc(r.from || '그룹 없음')}</td><td><select class="tzg-sel${r.edited ? ' tzm-edited' : ''}" data-tzg-to="${r.key}">${opt(r.to)}</select></td><td>${ch ? '<span class="tzm-chg">바뀜</span>' : ''}</td></tr>`;
+  }).join('');
+  const c = m.counts;
+  const sum = `<p><strong>바뀌는 사람 ${m.changed}명</strong> · 톡이즈1 ${c['톡이즈1']}명 · 톡이즈2 ${c['톡이즈2']}명 · 톡이즈3 ${c['톡이즈3']}명 · 톡이즈4 ${c['톡이즈4']}명${c[''] ? ` · 그룹 없음 ${c['']}명` : ''}</p>`;
+  const inG = new Set(m.rows.map(r => +r.key));
+  S.tzgNames = m.codi.filter(x => !inG.has(+x.key)).map(x => x.name).sort((a, b) => a.localeCompare(b, 'ko'));   // 추가 칸 아래 목록(pick*)
+  let stat = '';
+  if (pend) stat = '<p class="tzm-band">⏳ 감시 프로그램이 CMS에서 처리하는 중입니다(10초 안에 시작).</p>';
+  else if (st && st.reqAt === G.last) {
+    if (st.state === 'error') stat = `<p class="tzm-band bad">${esc(st.error)}</p>`;
+    else if (st.saved) stat = `<p class="tzm-band ok">${esc(hhmmOf(st.at))} CMS 코디 그룹을 저장했습니다(${(st.changes || []).length}명 바뀜, 다시 읽어 확인). 오늘 오전 분배 계산에 쓰려면 [불러오기]를 다시 눌러 주세요.</p>`;
+    else stat = `<p class="tzm-band ok">${esc(hhmmOf(st.at))} CMS 기준 확인: 저장하면 ${(st.changes || []).length}명이 바뀝니다${(st.changes || []).length ? ': ' + st.changes.map(x => `${esc(x.name)} ${esc(x.from || '없음')}→${esc(x.to || '없음')}`).join(', ') : ''}.</p>`;
+  }
+  return `<section class="hub-card"><details class="tzm-fold" data-tzg-fold${G.open ? ' open' : ''}><summary>👥 그룹 바꾸기(톡이즈1~4)</summary>
+<p class="hub-muted">센터 주간 요청 글을 붙여 넣으면 상위권 → 톡이즈1, 중위권 → 톡이즈2, 하위권 → 톡이즈3, 하위전담 → 톡이즈4로 읽습니다. 「나머지」는 지금 톡이즈 그룹에 있는데 글에 이름이 없는 사람입니다. 드롭다운으로 고칠 수 있습니다.</p>
+<textarea class="tzg-text" data-tzg-text rows="6" placeholder="상위권(…)&#10;중위권(나머지)&#10;하위권(…)&#10;하위전담(…)">${esc(G.text)}</textarea>
+${read}${warn}
+<p class="hub-muted">「지금」 기준: ${esc(m.nowFrom)} ${m.nowAt ? esc(hhmmOf(m.nowAt)) : ''}. 저장할 때 감시 프로그램이 CMS 그룹을 다시 읽어 이것과 다르면 저장하지 않습니다.</p>
+${sum}
+<table class="tzm-t"><thead><tr><th>이름</th><th>지금</th><th>바꿀 그룹</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+<div class="tzm-line"><input class="tzm-txt" data-pick="1" data-tzg-add autocomplete="off" placeholder="그룹 밖 사람 추가(이름 일부를 쳐서 고르기)"><span class="hub-muted">고르면 톡이즈2로 들어갑니다(드롭다운으로 바꿀 수 있음)</span></div>
+${stat}
+<div class="tzm-btns"><button type="button" class="hub-btn hub-btn-soft" data-tzm="tzg-check"${off ? ' disabled' : ''}>확인만(저장 안 함)</button>
+<button type="button" class="hub-btn" data-tzm="tzg-save"${off || !m.changed || m.unknown.length ? ' disabled' : ''}>CMS에 저장</button>
+${G.text || Object.keys(G.edits).length || G.added.length ? '<button type="button" class="hub-btn hub-btn-soft" data-tzm="tzg-reset">글·고친 것 지우기</button>' : ''}</div>
+</details></section>`;
+}
+
+async function grpSend(S, save) {
+  const G = grpState(S), m = grpModel(S);
+  if (save) {
+    if (!m.changed || m.unknown.length) return;
+    const list = m.rows.filter(r => r.to !== r.from).map(r => `  ${r.name}: ${r.from || '그룹 없음'} → ${r.to || '그룹 없음'}`).join('\n');
+    if (!confirm(`CMS 15-14 톡이즈 코디 그룹을 바꿉니다. 바뀌는 사람 ${m.changed}명\n${list}\n\n톡이즈1 ${m.counts['톡이즈1']} · 톡이즈2 ${m.counts['톡이즈2']} · 톡이즈3 ${m.counts['톡이즈3']} · 톡이즈4 ${m.counts['톡이즈4']}명\n진행하시겠습니까?`)) return;
+  }
+  if (!S.root) { await reload(S); if (!S.root) { S.readErr = '공용폴더가 연결돼 있지 않습니다'; draw(S); return; } }
+  if (!(await fs.askWrite(S.root.handle))) { S.readErr = '공용폴더 쓰기 허용이 필요합니다. [공용폴더 허용]을 눌러 주세요'; draw(S); return; }
+  const acc = auth.current();
+  const req = { at: Date.now(), by: acc ? acc.id : '', save: !!save, ...tzgRequest(m.rows) };
+  try { await fs.writeText(S.root.handle, bridge(TZG_FILES.req), JSON.stringify(req)); }
+  catch (e) { S.readErr = '요청 파일을 쓰지 못했습니다: ' + (e && e.message ? e.message : e); draw(S); return; }
+  log(MENU, save ? '그룹 저장' : '그룹 확인', `${m.changed}명 바뀜`);
+  G.pending = req.at; G.last = req.at;
+  draw(S);
+  clearInterval(G.poll);
+  let n = 0;
+  G.poll = setInterval(async () => {
+    if (!S.box.isConnected || ++n > POLL_MAX) { clearInterval(G.poll); G.pending = null; return; }
+    let st = null;
+    try { st = await readJson(S.root.handle, bridge(TZG_FILES.status)); } catch (e) { st = null; }
+    if (!st || st.reqAt !== req.at || st.state === 'running') return;
+    clearInterval(G.poll);
+    S.files.grp = st; G.pending = null;
+    if (st.saved) { G.edits = {}; G.added = []; }
+    if (!editing(S)) draw(S); else S.grpDirty = true;
+  }, POLL_MS);
+}
+
 function compute(S, { today = localDay(), now = Date.now(), manual = tzmManual(today), saved = tzmLastSave(today) } = {}) {
   const f = S.files || {};
   const v = tzmView({ data: f.data, settings: f.settings, manual, status: f.status, saved, confirm: f.confirm, today, now, draftAdjust: S.draft ? S.draft.adjust : null });
@@ -335,7 +418,7 @@ function compute(S, { today = localDay(), now = Date.now(), manual = tzmManual(t
 /** 화면 전체 HTML(순수 — DOM 없이 그림). draw와 시험·미리 보기가 같이 쓴다 */
 export function pageHtml(S, opts) {
   const { v, busy } = compute(S, opts);
-  return { v, html: `<div class="tzm">${headHtml(S, v, busy)}${todayHtml(v)}${weightsHtml(v)}${adjustHtml(S, v, busy)}${peopleHtml(v, busy)}${actionsHtml(S, v, busy)}${resultHtml(S, v, busy)}${settingsHtml(S, busy)}</div>` };
+  return { v, html: `<div class="tzm">${headHtml(S, v, busy)}${todayHtml(v)}${weightsHtml(v)}${adjustHtml(S, v, busy)}${peopleHtml(v, busy)}${actionsHtml(S, v, busy)}${resultHtml(S, v, busy)}${groupsHtml(S, busy)}${settingsHtml(S, busy)}</div>` };
 }
 
 function draw(S) {
@@ -350,13 +433,14 @@ function draw(S) {
 /** 다시 그린 뒤에도 커서가 있던 칸(data-set·data-tzm-send)에 그대로 둔다 */
 function drawKeepFocus(S) {
   const a = document.activeElement;
-  const sel = a && S.box.contains(a) && a.dataset ? (a.dataset.set ? `[data-set="${a.dataset.set}"]` : a.dataset.tzmSend ? `[data-tzm-send="${CSS.escape(a.dataset.tzmSend)}"]` : null) : null;
+  const sel = a && S.box.contains(a) && a.dataset ? (a.dataset.set ? `[data-set="${a.dataset.set}"]` : a.dataset.tzmSend ? `[data-tzm-send="${CSS.escape(a.dataset.tzmSend)}"]` : a.matches('[data-tzg-text]') ? '[data-tzg-text]' : null) : null;
+  const caret = a && a.matches && a.matches('[data-tzg-text]') ? [a.selectionStart, a.selectionEnd] : null;
   draw(S);
   const n = sel && S.box.querySelector(sel);
-  if (n) n.focus();
+  if (n) { n.focus(); if (caret) n.setSelectionRange(caret[0], caret[1]); }
 }
 
-const editing = S => { const a = document.activeElement; return !!a && S.box.contains(a) && a.tagName === 'INPUT'; };
+const editing = S => { const a = document.activeElement; return !!a && S.box.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'); };
 
 // ── 요청 ──
 function weightChanges(v) {
@@ -471,6 +555,9 @@ async function onClick(S, b) {
   if (act === 'set-save') { S.saveFrom = b.dataset.from || 'set'; return saveSettings(S); }
   if (act === 'reset-all') { tzmClearSend(); draw(S); return; }
   if (act === 'open12') return open12(S);
+  if (act === 'tzg-check') return grpSend(S, false);
+  if (act === 'tzg-save') return grpSend(S, true);
+  if (act === 'tzg-reset') { const G = grpState(S); G.text = ''; G.edits = {}; G.added = []; draw(S); return; }
   const { v, busy } = compute(S);
   S.view = v;
   if (busy) return;
@@ -514,7 +601,7 @@ async function saveSettings(S) {
 // ── 분배조정 이름 고르기: 이름 칸 아래 목록. 친 글자가 이름 어디에 있든 걸린다(브라우저 기본 자동완성은 앞글자만 맞춤, 2026-12-17 사용자) ──
 function pickClose(S) { if (S.pick) { S.pick.el.remove(); S.pick = null; } }
 function pickOpen(S, input) {
-  const list = tzmNameMatches(S.adjNames || [], input.value);
+  const list = tzmNameMatches((input.matches('[data-tzg-add]') ? S.tzgNames : S.adjNames) || [], input.value);
   if (!S.pick || S.pick.input !== input) {
     pickClose(S);
     const el = document.createElement('ul');
@@ -538,6 +625,11 @@ function pickOpen(S, input) {
 function pickChoose(S, name) {
   const P = S.pick;
   if (!P) return;
+  if (P.input.matches('[data-tzg-add]')) {   // 👥 그룹 밖 사람 추가
+    const G = grpState(S), hit = (grpModel(S).codi || []).find(c => c.name === name);
+    if (hit && !G.added.includes(+hit.key)) G.added.push(+hit.key);
+    pickClose(S); draw(S); return;
+  }
   const path = P.input.dataset.set;
   S.draft = draftOf(S);
   setPath(S.draft, path, name);
@@ -565,6 +657,8 @@ function wire(S) {
   window.addEventListener('scroll', e => { if (S.pick && !(S.pick.el.contains && S.pick.el.contains(e.target))) pickClose(S); }, true);
   S.box.addEventListener('input', e => {
     const t = e.target;
+    if (t.matches && t.matches('[data-tzg-add]')) { if (S.pick) S.pick.at = 0; pickOpen(S, t); return; }
+    if (t.matches && t.matches('[data-tzg-text]')) { grpState(S).text = t.value; clearTimeout(S.grpT); S.grpT = setTimeout(() => drawKeepFocus(S), 300); return; }
     if (!t.matches || !t.matches('[data-set]')) return;
     S.draft = draftOf(S);
     setPath(S.draft, t.dataset.set, t.value);
@@ -572,7 +666,7 @@ function wire(S) {
     if (t.matches('[data-pick]')) { if (S.pick) S.pick.at = 0; pickOpen(S, t); }
   });
   // details 열림은 다시 그려도 그대로(toggle은 거품이 안 일어 잡기 단계에서)
-  S.box.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-tzm-fold]')) S.setOpen = e.target.open; }, true);
+  S.box.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-tzm-fold]')) S.setOpen = e.target.open; if (e.target.matches && e.target.matches('[data-tzg-fold]')) grpState(S).open = e.target.open; }, true);
   S.box.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-tzm]');
     if (!b || b.disabled || !S.box.contains(b)) return;
@@ -581,6 +675,7 @@ function wire(S) {
   S.box.addEventListener('change', e => {
     const t = e.target;
     if (t.matches && t.matches('[data-set^="adj."]')) { setTimeout(() => drawKeepFocus(S), 0); return; }   // ③ 미리보기를 바로(12-17). 포커스가 옮겨 간 칸은 그대로
+    if (t.matches && t.matches('[data-tzg-to]')) { grpState(S).edits[t.dataset.tzgTo] = t.value; draw(S); return; }
     if (t.matches && t.matches('[data-tzm-send]')) { tzmSetSend(t.dataset.tzmSend, t.value); draw(S); }
     else if (t.matches && t.matches('[data-tzm-slack]')) { tzmSetSlack(t.value); draw(S); }
   });

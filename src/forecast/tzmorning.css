@@ -95,3 +95,7 @@ tr.tzm-sec td { background: var(--line2); color: var(--sub); font-weight: 700; f
 .tzm-logicdiff { padding: 10px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); margin: 8px 0; }
 .tzm-logicdiff strong { color: var(--warn); }
 .tzm-logicdiff ul { margin: 4px 0 0; padding-left: 20px; }
+/* 👥 그룹 바꾸기 */
+.tzg-text { width: 100%; max-width: 720px; box-sizing: border-box; font: inherit; font-size: var(--fs-body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); resize: vertical; }
+tr.tzg-chg td { background: color-mix(in srgb, var(--pri) 10%, var(--card)); }
+.tzg-sel { font: inherit; font-size: var(--fs-table); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
