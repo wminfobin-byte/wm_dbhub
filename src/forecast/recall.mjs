@@ -15,7 +15,7 @@ import { can } from '../lib/accounts.mjs';
 import {
   RCL_BRIDGE, RCL_FILES, RCL_SETTINGS_PATH, RERUN_RULE, dayLabel, planView, resultView, stoppedView,
   editErrors, rclDefaults, settingsFileOf, parseCell, withCell, addCodeError, changeLine, changeLogView,
-  rclRequest, requestDone, unitLabel, historyTables, dayOf, resultDays, historyFileOf, historyPngOf,
+  rclRequest, requestDone, unitLabel, historyTables, dayOf, resultDays, lastDistDay, historyFileOf, historyPngOf,
 } from '../lib/recall-view.mjs';
 import { addCode, removeCode, setStageCode, describeChanges, planSave, verifySaved, SAVE_RACE, taskPlan } from '../lib/recall-edit.mjs';
 import { settingsSectionHtml, taskPreviewHtml } from './recall-settings.mjs';
@@ -143,7 +143,7 @@ function resultColHtml(t, people) {
 function resultHtml(S) {
   const set = shownSettings(S) || undefined;
   const days = resultDays(S.files.result);
-  const D = S.day || days[0];
+  const D = S.day || lastDistDay(S.files.result);   // 기본 = 마지막으로 분배한 날(12-18 사용자)
   if (!D) return '<section class="hub-card"><h3>분배 결과</h3><p class="hub-muted">결과 파일이 아직 없습니다. 감시 프로그램이 분배를 돌리면 여기에 나옵니다.</p></section>';
   const opts = days.map(d => `<option value="${esc(d)}"${d === D ? ' selected' : ''}>${esc(dayLabel(d))}</option>`).join('')
     + (days.includes(D) ? '' : `<option value="${esc(D)}" selected>${esc(dayLabel(D))} (보관)</option>`);

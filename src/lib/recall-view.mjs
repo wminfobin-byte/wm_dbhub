@@ -455,3 +455,9 @@ export function dayOf(result, archives, D) {
 export function resultDays(result) {
   return isObj(result) && isObj(result.days) ? Object.keys(result.days).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse() : [];
 }
+
+/** 분배 결과 기본 날짜 = 상품 결과가 든 가장 최근 날(헬프콜 주간 계획만 든 다음 분배일은 건너뜀, 12-18 사용자). 없으면 가장 늦은 날 */
+export function lastDistDay(result) {
+  const days = resultDays(result);
+  return days.find(d => isObj(result.days[d].products) && Object.keys(result.days[d].products).length) || days[0];
+}
