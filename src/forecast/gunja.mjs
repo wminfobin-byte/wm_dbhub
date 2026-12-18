@@ -98,7 +98,7 @@ ${codes ? `<h3>코드</h3><table class="gj-t"><thead><tr><th>구분</th><th>코�
 </section>`;
 }
 
-const cnt = n => (n == null ? '' : esc(n));
+const cnt = n => (n == null ? '' : esc(typeof n === 'number' ? n.toLocaleString('en-US') : n));
 const tag = s => `<span class="gj-tag${s === '완료' ? ' ok' : s === '오류' || s === '멈춤' ? ' bad' : s === '시험' || s === '건너뜀' ? ' warn' : ''}">${esc(s)}</span>`;
 
 export function resultHtml(S) {
@@ -109,7 +109,7 @@ export function resultHtml(S) {
   if (v.none) return `<section class="hub-card"><h3>지난 결과</h3>${pick}<p class="hub-muted">${esc(v.text)}</p></section>`;
   const lines = v.lines.map(l => `<p class="gj-line gj-bad">${esc(l)}</p>`).join('');
   const rows = v.rows.map(r => `<tr><td>${esc(r.bundle)}</td><td>${esc(r.step)}</td><td>${esc(r.from)}</td><td class="n">${cnt(r.count)}</td><td>${r.status ? tag(r.status) : ''}</td><td${r.status === '오류' ? ' class="gj-bad"' : ''}>${esc(r.why)}</td></tr>`).join('');
-  const tot = v.totals.length ? `<p>합계 ${v.totals.map(t => `${esc(t.name)} <b>${esc(t.count)}</b>건`).join(' · ')}</p>` : '';
+  const tot = v.totals.length ? `<p>합계 ${v.totals.map(t => `${esc(t.name)} <b>${cnt(t.count)}</b>건`).join(' · ')}</p>` : '';
   const h = v.help ? `<p>헬프재콜 ${esc(v.help.range)}: <b>${cnt(v.help.count)}</b>건 ${tag(v.help.status)}${v.help.why ? ` <span class="gj-bad">${esc(v.help.why)}</span>` : ''}</p>` : '';
   const sh = v.share ? `<p>공유 표 합계 <b>${cnt(v.share.total)}</b>건 · 그림 ${v.share.png ? '있음' : '없음'} · 엑셀 ${v.share.xlsx ? '있음' : '없음'} ${tag(v.share.status)}${v.share.why ? ` <span class="gj-bad">${esc(v.share.why)}</span>` : ''}</p>` : '<p class="hub-muted">공유 표: 아직</p>';
   const ar = v.archive ? `<p>보관용 1-2 ${v.archive.saved ? '저장함' : '아직'} ${tag(v.archive.status)}${v.archive.why ? ` <span class="gj-bad">${esc(v.archive.why)}</span>` : ''}</p>` : '';

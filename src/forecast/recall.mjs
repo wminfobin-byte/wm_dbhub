@@ -127,7 +127,7 @@ ${v.note ? `<p class="${/실행하지 않습니다/.test(v.note) ? 'rcl-warn-t' 
 // 분배 결과 한 칸(영어 | 제2외국어 | 톡이즈) → { top: 이름·단계 표, ppl: 상담원별 표 }
 //  위·아래를 따로 돌려 세 칸의 상담원별 표가 같은 줄에서 시작하게 한다(제2외국어만 회수콜 줄이 하나 더 있어 밀렸음, 12-17 사용자)
 function resultColHtml(t, people) {
-  const n = v => (v == null ? '' : esc(v));
+  const n = v => (v == null ? '' : esc(typeof v === 'number' ? v.toLocaleString('en-US') : v));
   const head = `<h4>${esc(t.label)}${t.status ? ` <span class="rcl-tag${t.status === '멈춤' ? ' bad' : t.status === '시험' ? ' warn' : ''}">${esc(t.status)}</span>` : ''}</h4>`;
   if (!t.rows.length) return { top: `${head}<p class="hub-muted">기록 없음</p>`, ppl: '' };
   const why = t.why ? `<p class="rcl-warn-t">${esc(t.why)}</p>` : t.dryWhy ? `<p class="hub-muted">${esc(t.dryWhy)}</p>` : '';
@@ -135,7 +135,7 @@ function resultColHtml(t, people) {
     + t.rows.map(r => `<tr><td>${esc(r.stage)}</td><td>${esc(r.from)}</td><td class="n">${n(r.count)}</td><td class="n">${n(r.people)}</td><td>${esc(r.newbie)}</td><td>${esc(r.status)}</td></tr>`).join('') + '</tbody></table>';
   const pt = people && t.people.length
     ? `<table class="rcl-t rcl-ppl"><thead><tr><th>상담원</th>${t.hasAtt ? '<th>근태</th>' : ''}<th class="n">합계</th>${t.stages.map(s => `<th class="n">${esc(s)}</th>`).join('')}</tr></thead><tbody>`   // 근태 = 상담원 옆, 합계 = 단계 칸 앞(12-17 사용자)
-      + t.people.map(p => `<tr${p.counts.some(c => c > 0) ? '' : ' class="rcl-off"'}><td>${esc(p.name)}</td>${t.hasAtt ? `<td>${esc(p.att || '-')}</td>` : ''}<td class="n"><b>${p.counts.reduce((a, c) => a + (Number(c) || 0), 0) || ''}</b></td>${p.counts.map(c => `<td class="n">${c ? esc(c) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
+      + t.people.map(p => `<tr${p.counts.some(c => c > 0) ? '' : ' class="rcl-off"'}><td>${esc(p.name)}</td>${t.hasAtt ? `<td>${esc(p.att || '-')}</td>` : ''}<td class="n"><b>${(p.counts.reduce((a, c) => a + (Number(c) || 0), 0) || '').toLocaleString('en-US')}</b></td>${p.counts.map(c => `<td class="n">${c ? esc(typeof c === 'number' ? c.toLocaleString('en-US') : c) : ''}</td>`).join('')}</tr>`).join('') + '</tbody></table>'
     : '';
   return { top: `${head}${why}${ut}`, ppl: pt };
 }
