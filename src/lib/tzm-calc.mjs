@@ -129,7 +129,10 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings,
   const eligible = cutMin ? inflow.filter(r => !r[0] || String(r[0]).slice(0, 16) <= cutMin) : inflow;
   const cap = {};
   for (const r of p1.people) cap[nameKey(r.name)] = r.send;
+  const tk = tzmTikTok({ inflow: eligible, logics, cap });
+  if (tk) for (const [k, v] of Object.entries(tk.share)) cap[k] = Math.max(cap[k], v);
   const t = tzmPreTake({ inflow: eligible, pre: logics, cap });
+  if (tk) t.tiktok = tk;
   if (!t.total) return { ...p1, pre: t };
   const scale = {};
   for (const [k, g] of Object.entries(t.got)) scale[k] = cap[k] > 0 ? Math.max(0, 1 - g / cap[k]) : 0;
@@ -140,7 +143,8 @@ export function tzmPlan({ date, inflow = [], people = [], adjust = [], settings,
     const g = t.got[nameKey(r.name)] || 0;
     if (!g) return r;
     const r1 = p1.people[i];
-    const note = `${t.byPerson[nameKey(r.name)].join('·')} ${g}건 먼저`;
+    const k = nameKey(r.name), up = tk && Object.prototype.hasOwnProperty.call(tk.raised, k);
+    const note = up ? `${tk.name} ${tk.n}건 중 ${tk.share[k]}건(평소 ${tk.raised[k]}건)` : `${t.byPerson[k].join('·')} ${g}건 먼저`;
     // 인원 환산·지각은 1차 값으로 둔다(꽉 찬 사람이 결근처럼 보이지 않게). 2차 수량(남은 몫) + 앞 로직 몫
     const reason = [r1.reason, note].filter(Boolean).join(', ');
     return { ...r, factor: r1.factor, late: r1.late, calc: r.calc + g, send: r.send + g, reason, adjusted: true, pre: g };
@@ -188,6 +192,26 @@ export function tzmPreTake({ inflow = [], pre = [], cap = {} } = {}) {
     byLogic.push({ name: l.name, matched, taken: n });
   }
   return { total: taken.size, taken, got, byPerson, byLogic };
+}
+
+/**
+ * 틱톡 로직(내부코드에 tiktok 또는 이름에 「틱톡」, 12-18 사용자): 그날 틱톡 건수를 일하는 대상자(1차 수량 > 0)가 똑같이 나눈 몫.
+ * 홀수면 명단 앞사람이 1건 더, 한 사람이 쉬면 남은 사람이 다. 몫이 평소 수량보다 크면 그 몫이 수량(B안), 작으면 평소 수량 그대로.
+ * 앞선 앞 로직이 가져갈 건 빼고 센다. → {name, n, share:{이름키:몫}, raised:{이름키:평소 수량}} | null(틱톡 로직 없음)
+ */
+export function tzmTikTok({ inflow = [], logics = [], cap = {} } = {}) {
+  const i = logics.findIndex(l => l && (/tiktok/i.test(String(l.inner || '')) || has(l.name, '틱톡')));
+  if (i < 0) return null;
+  const l = logics[i];
+  const mem = [...new Set((l.members || []).map(nameKey))].filter(k => (cap[k] || 0) > 0);
+  const probe = tzmPreTake({ inflow, pre: logics.slice(0, i + 1), cap: { ...cap, ...Object.fromEntries(mem.map(k => [k, Infinity])) } });
+  const n = probe.byLogic[i].matched;
+  const share = {}, raised = {};
+  mem.forEach((k, j) => {
+    share[k] = Math.floor(n / mem.length) + (j < n % mem.length ? 1 : 0);
+    if (share[k] > cap[k]) raised[k] = cap[k];
+  });
+  return { name: l.name, n, share, raised };
 }
 
 /** 1차·2차 계산 본체. scale = {이름키: 인원 환산에 곱할 값}(앞 로직으로 일부 찬 사람), base = 1인 기본 수량을 이 값으로 */
