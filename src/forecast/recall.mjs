@@ -159,12 +159,13 @@ function resultHtml(S) {
     const png = S.png && S.png.D === D
       ? (S.png.url ? `<p><img class="rcl-png" src="${esc(S.png.url)}" alt="${esc(dayLabel(D))} 재콜 분배 이력 그림"></p>` : `<p class="hub-muted">${esc(S.png.err || '그림을 읽는 중입니다.')}</p>`)
       : '';
-    body = v.lines.map(l => `<p>${esc(l)}</p>`).join('')
-      + (cols => `<div class="rcl-cols">${cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2}">${c.top}</div>`).join('')}`
-        + (cols.some(c => c.ppl) ? cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2 + 1}">${c.ppl}</div>`).join('') : '') + '</div>')(tables.map(t => resultColHtml(t, S.detail)))
-      + '<div class="rcl-btns">'
+    // 버튼은 표 위(사람별 표가 길어져도 그 자리에서 닫게, 12-18 사용자), 그림은 버튼 바로 아래
+    const btns = '<div class="rcl-btns">'
       + (hasPeople ? `<button type="button" class="hub-btn hub-btn-soft" data-rcl="detail">${S.detail ? '사람별 닫기' : '사람별 보기'}</button>` : '')
-      + `<button type="button" class="hub-btn hub-btn-soft" data-rcl="png" data-d="${esc(D)}">그림 보기</button></div>${png}`;
+      + `<button type="button" class="hub-btn hub-btn-soft" data-rcl="png" data-d="${esc(D)}">${S.png && S.png.D === D ? '그림 닫기' : '그림 보기'}</button></div>`;
+    body = v.lines.map(l => `<p>${esc(l)}</p>`).join('') + btns + png
+      + (cols => `<div class="rcl-cols">${cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2}">${c.top}</div>`).join('')}`
+        + (cols.some(c => c.ppl) ? cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2 + 1}">${c.ppl}</div>`).join('') : '') + '</div>')(tables.map(t => resultColHtml(t, S.detail)));
   }
   return `<section class="hub-card"><h3>분배 결과<small>${esc(dayLabel(D))} · 상담원 이름과 건수만 보입니다</small></h3>${pick}${body}</section>`;
 }
@@ -400,7 +401,10 @@ async function onClick(S, b) {
   }
   if (act === 'detail') { S.detail = !S.detail; draw(S); return; }
   if (act === 'expand') { const k = b.dataset.key; if (S.expand.has(k)) S.expand.delete(k); else S.expand.add(k); draw(S); return; }
-  if (act === 'png') return showPng(S, b.dataset.d);
+  if (act === 'png') {   // 열려 있으면 닫기(12-18 사용자)
+    if (S.png && S.png.D === b.dataset.d) { if (S.png.url) URL.revokeObjectURL(S.png.url); S.png = null; draw(S); return; }
+    return showPng(S, b.dataset.d);
+  }
   if (!S.canEdit || S.folder !== 'ok') return;
   const saved = S.setKind === 'file' && S.files.settings ? S.files.settings.settings : undefined;   // 확인 창은 고치는 중인 값이 아니라 저장된 설정으로
   if (act === 'resolve-done' || act === 'resolve-retry') {
