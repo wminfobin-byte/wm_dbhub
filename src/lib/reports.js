@@ -476,9 +476,15 @@
     { key: '톡이즈', label: '톡이즈', brand: '톡이즈' },
   ];
   // ⑤ 설정 「추가 보고 그룹」(2026-12-09): 분배표 I열 그룹 글자 | 보고 이름 | 브랜드. 같은 글자가 기본에 있으면 설정이 이긴다.
-  let extraGroups = [];
-  function setGroups(list) { extraGroups = (list || []).filter(g => g && g.key && g.label && BRANDS.includes(g.brand)); }
-  const activeGroups = () => GROUPS.map(g => extraGroups.find(e => e.key === g.key) || g).concat(extraGroups.filter(e => !GROUPS.some(g => g.key === e.key)));
+  //   full = true면(2026-12-21 사용자 「나오는 순서 조정 · 기본 그룹도 수정」) list가 그룹 전체이고 그 순서대로 보고한다(기본 그룹을 고치거나 지운 것 포함).
+  //   이때 이름은 목록에 적힌 그대로 쓴다(A·B·C → W·N·H그룹 바꿔 부르기는 기본 목록에 이미 들어 있음)
+  let extraGroups = [], fullGroups = null;
+  function setGroups(list, full) {
+    const ok = (list || []).filter(g => g && g.key && g.label && BRANDS.includes(g.brand));
+    if (full && ok.length) { fullGroups = ok.filter((g, i) => ok.findIndex(x => x.key === g.key) === i); extraGroups = []; }
+    else { fullGroups = null; extraGroups = ok; }
+  }
+  const activeGroups = () => fullGroups || GROUPS.map(g => extraGroups.find(e => e.key === g.key) || g).concat(extraGroups.filter(e => !GROUPS.some(g => g.key === e.key)));
   function parseGroups(text) {
     const list = [], bad = [];
     for (const raw of String(text || '').split(/\r?\n/)) {
@@ -502,7 +508,15 @@
   // 12/01 분배표부터 뇌새김 영어 그룹 글자 A·B·C를 보고에서는 W·N·H그룹으로 부른다(2026-12-01 사용자 결정)
   const NEW_GROUP_FROM = '2026-12-01';
   const NEW_GROUP_LABEL = { A: 'W그룹', B: 'N그룹', C: 'H그룹' };
-  const groupLabel = (g, distDate) => (distDate && distDate >= NEW_GROUP_FROM && NEW_GROUP_LABEL[g.group || g.key]) || g.label;
+  const groupLabel = (g, distDate) => (!fullGroups && distDate && distDate >= NEW_GROUP_FROM && NEW_GROUP_LABEL[g.group || g.key]) || g.label;
+  // 설정 화면용: 지금 보고 그룹 전체(순서대로). saved = S.saved — 전체 목록이 있으면 그것, 없으면 기본 + 예전에 더한 그룹
+  function groupListOf(saved) {
+    const s = saved || {};
+    if (Array.isArray(s.reportGroupList) && s.reportGroupList.length) return s.reportGroupList.map(g => ({ key: g.key, label: g.label, brand: g.brand }));
+    const extra = s.reportGroups || [], base = baseGroupList().map(g => extra.find(e => e.key === g.key) || g);
+    return base.concat(extra.filter(e => !base.some(g => g.key === e.key))).map(g => ({ key: g.key, label: g.label, brand: g.brand }));
+  }
+  const applyGroups = saved => (saved && Array.isArray(saved.reportGroupList) && saved.reportGroupList.length ? setGroups(saved.reportGroupList, true) : setGroups(saved && saved.reportGroups));
 
   // 열 목록: persons.cols(분류명 행에서 읽음). 직접 만든 사람 목록이면 11/27 모양(오전 AM_LABELS, 오후는 모두 '오후 일반')
   function colsOf(persons) {
@@ -823,5 +837,5 @@
   }
 
   return { readStatus, readBlock, roundCenters, formatManwon, targetReport, boardBlock, distributionReport, afternoonReports, morningTotal, groupSummary,
-    reportIssues, setGroups, setHalf, centerBrands, realCenters, unknownCenterWarnings, prefixCenter, orderCenters, groupBrand, BASE_BRAND, parseGroups, formatGroups, BASE_GROUPS, baseGroupList, parseNames, formatNames, effectiveNames, savedNames, DEFAULT_NAMES };
+    reportIssues, setGroups, setHalf, centerBrands, realCenters, unknownCenterWarnings, prefixCenter, orderCenters, groupBrand, BASE_BRAND, parseGroups, formatGroups, BASE_GROUPS, baseGroupList, groupListOf, applyGroups, activeGroups, parseNames, formatNames, effectiveNames, savedNames, DEFAULT_NAMES };
 });

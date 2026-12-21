@@ -41,7 +41,8 @@ function edRow(spec, r) {
     const ph = lock && c.lockPh ? r[c.lockPh] : (c.ph || '');
     return '<td><input type="' + (c.type || 'text') + '" data-c="' + c.k + '" value="' + esc(v) + '" placeholder="' + esc(ph || '') + '"></td>';
   });
-  const end = lock ? '<td><span class="tag">기본</span></td>' : '<td><button class="ghost small" data-eddel="1" title="이 줄 지우기">지우기</button></td>';
+  const mv = spec.order ? '<button class="ghost small" data-edmv="-1" title="위로">↑</button><button class="ghost small" data-edmv="1" title="아래로">↓</button> ' : '';
+  const end = lock ? '<td><span class="tag">기본</span></td>' : '<td style="white-space:nowrap">' + mv + '<button class="ghost small" data-eddel="1" title="이 줄 지우기">지우기</button></td>';
   return '<tr data-row="1"' + (lock ? ' data-lock="1"' : '') + '>' + cells.join('') + end + '</tr>';
 }
 function edRender(spec) {
@@ -111,12 +112,17 @@ const SPECS = {
     check: r => (!r.k ? '분류명을 넣어 주세요' : !r.v ? '보고 이름을 넣어 주세요' : ''),
     save: rows => { const s = M.reports.savedNames(rows.map(r => [r.k, r.v])); return saveSaved({ reportNames: s.length ? s : undefined }, 'card-names'); },
   },
+  // 2026-12-21 사용자: 보고에 나오는 순서를 바꾸고 기본 그룹도 고칠 수 있게 → 기본 줄도 잠그지 않고 ↑↓로 순서, 전체 목록을 reportGroupList로 저장
   groups: {
-    id: 'edGroups', card: 'card-groups',
+    id: 'edGroups', card: 'card-groups', order: true,
     cols: [{ k: 'key', label: '기준표 I열 그룹 글자', lock: true, ph: '예: 제2외국어6' }, { k: 'label', label: '보고에 쓸 이름', lock: true, ph: '예: 신입' }, { k: 'brand', label: '브랜드', type: 'select', opts: BRAND_OPTS, lock: true }],
-    rows: () => M.reports.baseGroupList().map(g => Object.assign({}, g, { _lock: true })).concat((S.saved.reportGroups || []).map(g => Object.assign({}, g))),
-    check: r => (r._lock ? '' : !r.key ? '그룹 글자를 넣어 주세요' : !r.label ? '보고 이름을 넣어 주세요' : !BRAND_OPTS.includes(r.brand) ? '브랜드를 골라 주세요' : ''),
-    save: rows => { const l = rows.filter(r => !r._lock).map(r => ({ key: r.key, label: r.label, brand: r.brand })); return saveSaved({ reportGroups: l.length ? l : undefined }, 'card-groups'); },
+    rows: () => M.reports.groupListOf(S.saved),
+    check: r => (!r.key ? '그룹 글자를 넣어 주세요' : !r.label ? '보고 이름을 넣어 주세요' : !BRAND_OPTS.includes(r.brand) ? '브랜드를 골라 주세요' : ''),
+    save: rows => {
+      const seen = new Set(), l = [];
+      for (const r of rows) if (!seen.has(r.key)) { seen.add(r.key); l.push({ key: r.key, label: r.label, brand: r.brand }); }
+      return saveSaved({ reportGroupList: l.length ? l : undefined, reportGroups: undefined }, 'card-groups');
+    },
   },
   media: {
     id: 'edMedia', card: 'card-media',
@@ -167,7 +173,7 @@ function renderSetSums() {
   const hol = S.saved.holidays || [], today = typeof todayStr === 'function' ? todayStr() : '';
   set('sum-hol', hol.length + '일' + (today ? ' · 다가오는 날 ' + hol.filter(d => d >= today).slice(0, 3).map(d => d.slice(5).replace('-', '/')).join(', ') : ''));
   set('sum-names', '기본 ' + M.reports.DEFAULT_NAMES.length + '줄' + ((S.saved.reportNames || []).length ? ' · 고치거나 더한 줄 ' + S.saved.reportNames.length + '개' : ''));
-  set('sum-groups', 'W·N·H·상위·중위·하위·점프업·기타·톡이즈' + ((S.saved.reportGroups || []).length ? ' + 더한 그룹 ' + S.saved.reportGroups.length + '개' : ''));
+  set('sum-groups', M.reports.groupListOf(S.saved).map(g => g.label).join('·') + (S.saved.reportGroupList ? ' (고친 순서)' : ''));
   set('sum-media', 'GFA·메타·카카오·GDN·틱톡·당근 등' + ((S.saved.mediaKeywords || []).length ? ' + 더한 매체 ' + S.saved.mediaKeywords.length + '개' : ''));
   const lab = Object.assign({}, U.SETTINGS_DEFAULTS.productLabels, S.saved.productLabels || {});
   set('sum-labels', Object.entries(lab).map(([k, v]) => k + ' → ' + v).join(', '));
@@ -192,6 +198,22 @@ UI_INIT.push(() => {
     if (spec && t.matches('[data-c]')) edChanged(spec).catch(e => alert(e.message));
   });
   base.addEventListener('click', ev => {
+    const mv = ev.target.closest('[data-edmv]');
+    if (mv) {
+      const tr = mv.closest('tr'), wrap = mv.closest('[id^=ed]'), spec = wrap && Object.values(SPECS).find(s => s.id === wrap.id);
+      const filled = x => x && x.matches('tr[data-row]') && [...x.querySelectorAll('[data-c]')].some(el => el.value.trim());
+      if (!spec || !filled(tr)) return;
+      const to = mv.dataset.edmv === '-1' ? tr.previousElementSibling : tr.nextElementSibling;
+      if (!filled(to)) return;   // 맨 위·맨 아래(빈 줄 앞)면 그대로
+      if (mv.dataset.edmv === '-1') to.before(tr); else to.after(tr);
+      edChanged(spec).catch(e => alert(e.message));
+      return;
+    }
+    if (ev.target.closest('[data-edreset]')) {
+      if (!confirm('보고 그룹을 기본 목록(W·N·H·D·상위·중위·하위·점프업·기타·톡이즈)과 순서로 되돌리시겠습니까? 더한 그룹(예: 성남)도 지워집니다.')) return;
+      saveSaved({ reportGroupList: undefined, reportGroups: undefined }, 'card-groups').then(() => edRender(SPECS.groups)).catch(e => alert(e.message));
+      return;
+    }
     const b = ev.target.closest('[data-eddel]'); if (!b) return;
     const wrap = b.closest('[id^=ed]'), spec = wrap && Object.values(SPECS).find(s => s.id === wrap.id);
     const tr = b.closest('tr');

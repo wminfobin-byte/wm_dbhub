@@ -347,10 +347,11 @@ function groupsHtml(S, busy) {
     ? (m.parsed.found.length ? `<p class="hub-muted">읽은 구간: ${m.parsed.found.map(esc).join(', ')}${m.parsed.rest ? ` · 「나머지」 → ${m.parsed.rest}` : ' · 「나머지」 없음(글에 없는 사람은 지금 그룹 그대로)'}</p>` : '<p class="tzm-warn">상위권(…)·중위권(…)·하위권(…)·하위전담(…) 꼴을 찾지 못했습니다.</p>')
     : '';
   const warn = (m.unknown.length ? `<p class="tzm-band bad">이름을 못 찾았습니다: ${m.unknown.map(esc).join(', ')}. 글을 고치거나 아래에서 직접 추가해 주세요. 이대로는 저장할 수 없습니다.</p>` : '')
-    + (m.dup.length ? `<p class="tzm-band bad">두 구간에 들어간 이름: ${m.dup.map(esc).join(', ')}(뒤 구간으로 잡았습니다). 드롭다운으로 확인해 주세요.</p>` : '');
+    + (m.dup.length ? `<p class="tzm-band bad">두 구간에 들어간 이름: ${m.dup.map(esc).join(', ')}(뒤 구간으로 잡았습니다). 드롭다운으로 확인해 주세요.</p>` : '')
+    + (!m.counts['톡이즈4'] ? '<p class="tzm-band bad">톡이즈4(하위전담)가 0명입니다. 이대로면 틱톡처럼 톡이즈4로만 가는 로직의 DB가 아무에게도 나가지 않습니다. 하위전담 두 분을 톡이즈4로 넣어 주세요.</p>' : '');
   const rows = m.rows.map(r => {
     const ch = r.to !== r.from;
-    return `<tr${ch ? ' class="tzg-chg"' : ''}><td>${esc(r.name)}</td><td>${esc(r.from || '그룹 없음')}</td><td><select class="tzg-sel${r.edited ? ' tzm-edited' : ''}" data-tzg-to="${r.key}">${opt(r.to)}</select></td><td>${ch ? '<span class="tzm-chg">바뀜</span>' : ''}</td></tr>`;
+    return `<tr${ch ? ' class="tzg-chg"' : ''}><td>${esc(r.name)}</td><td>${esc(r.from || '그룹 없음')}</td><td>${r.fixed ? `${esc(r.to)} <span class="hub-muted">고정</span>` : `<select class="tzg-sel${r.edited ? ' tzm-edited' : ''}" data-tzg-to="${r.key}">${opt(r.to)}</select>`}</td><td>${ch ? '<span class="tzm-chg">바뀜</span>' : ''}</td></tr>`;
   }).join('');
   const c = m.counts;
   const sum = `<p><strong>바뀌는 사람 ${m.changed}명</strong> · 톡이즈1 ${c['톡이즈1']}명 · 톡이즈2 ${c['톡이즈2']}명 · 톡이즈3 ${c['톡이즈3']}명 · 톡이즈4 ${c['톡이즈4']}명${c[''] ? ` · 그룹 없음 ${c['']}명` : ''}</p>`;
@@ -364,7 +365,7 @@ function groupsHtml(S, busy) {
     else stat = `<p class="tzm-band ok">${esc(hhmmOf(st.at))} CMS 기준 확인: 저장하면 ${(st.changes || []).length}명이 바뀝니다${(st.changes || []).length ? ': ' + st.changes.map(x => `${esc(x.name)} ${esc(x.from || '없음')}→${esc(x.to || '없음')}`).join(', ') : ''}.</p>`;
   }
   return `<section class="hub-card"><details class="tzm-fold" data-tzg-fold${G.open ? ' open' : ''}><summary>👥 그룹 바꾸기(톡이즈1~4)</summary>
-<p class="hub-muted">센터 주간 요청 글을 붙여 넣으면 상위권 → 톡이즈1, 중위권 → 톡이즈2, 하위권 → 톡이즈3, 하위전담 → 톡이즈4로 읽습니다. 「나머지」는 지금 톡이즈 그룹에 있는데 글에 이름이 없는 사람입니다. 드롭다운으로 고칠 수 있습니다.</p>
+<p class="hub-muted">센터 주간 요청 글을 붙여 넣으면 상위권 → 톡이즈1, 중위권 → 톡이즈2, 하위권 → 톡이즈3, 하위전담 → 톡이즈4로 읽습니다. 「나머지」는 지금 톡이즈 그룹에 있는데 글에 이름이 없는 사람입니다(톡이즈4는 하위전담 김병준·조은혜로 고정이라, 글에 다른 구간으로 적혀 있어도 바뀌지 않습니다). 드롭다운으로 고칠 수 있습니다.</p>
 <textarea class="tzg-text" data-tzg-text rows="6" placeholder="상위권(…)&#10;중위권(나머지)&#10;하위권(…)&#10;하위전담(…)">${esc(G.text)}</textarea>
 ${read}${warn}
 <p class="hub-muted">「지금」 기준: ${esc(m.nowFrom)} ${m.nowAt ? esc(hhmmOf(m.nowAt)) : ''}. 저장할 때 감시 프로그램이 CMS 그룹을 다시 읽어 이것과 다르면 저장하지 않습니다.</p>

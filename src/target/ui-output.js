@@ -363,7 +363,7 @@ async function renderReport() {
     S.distView = null;
     $('#distBox').innerHTML = '<p class="help">분배 현황 보고는 분배표나 현황표의 사람별 배분이 있어야 만듭니다.</p>'; $('#groupBox').innerHTML = '';
   } else {
-    M.reports.setGroups(S.saved.reportGroups); // ⑤ 설정 추가 보고 그룹
+    M.reports.applyGroups(S.saved); // ⑤ 설정 보고 그룹(전체 목록·순서, 없으면 기본 + 더한 그룹)
     // 오후 분배 50%(CMS 오전 반차·톡이즈 신입)는 정상 평균에서 뺀다. 명단은 오늘 기준이라 오늘 분배일 보고에만(QA M-1)
     M.reports.setHalf(S.distDate === todayStr() && typeof window.afHalfNames === 'function' ? window.afHalfNames() : []);
     const ro = { persons, names: S.saved.reportNames || [], distDate: S.distDate, slotLabel, slotLabels: slotLabelsByBrand() };

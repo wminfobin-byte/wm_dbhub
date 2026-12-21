@@ -7,14 +7,16 @@ import { TZM_GROUPS, TZM_GROUP_SEQ } from './tzm-calc.mjs';
 export const TZG_FILES = { req: 'cms_tzgrp_request.json', status: 'cms_tzgrp_status.json' };
 const TIER = { 상위권: '톡이즈1', 중위권: '톡이즈2', 하위권: '톡이즈3', 하위전담: '톡이즈4' };
 const ORDER = [...TZM_GROUPS, ''];
+// 하위전담은 늘 이 두 사람(2026-12-21 사용자 「김병준, 조은혜는 무조건 톡이즈4」) — 글·「나머지」·드롭다운과 상관없이 톡이즈4
+export const TZG_FIXED_T4 = ['김병준', '조은혜'];
 const bare = s => String(s == null ? '' : s).replace(/^\([^)]*\)/, '').replace(/\s+/g, '');
 
 /** 요청 글 → {named:{그룹:[이름]}, rest: 그룹|null(「나머지」가 들어간 구간), found:[읽은 구간]} */
 export function tzgParse(text) {
   const out = { named: {}, rest: null, found: [] };
-  for (const m of String(text || '').matchAll(/(상위권|중위권|하위권|하위전담)\s*[(（]([^)）]*)[)）]/g)) {
-    const g = TIER[m[1]];
-    out.found.push(m[1]);
+  for (const m of String(text || '').matchAll(/(상위\s*권|중위\s*권|하위\s*권|하위\s*전담)\s*[(（]([^)）]*)[)）]/g)) {   // 「하위 전담」처럼 띄어 써도(12-21)
+    const t = m[1].replace(/\s+/g, ''), g = TIER[t];
+    out.found.push(t);
     for (const n of m[2].split(/[,，、/·\s]+/).map(x => x.trim()).filter(Boolean)) {
       if (n === '나머지') out.rest = g;
       else (out.named[g] = out.named[g] || []).push(n);
@@ -31,7 +33,8 @@ export function tzgParse(text) {
 export function tzgRows({ people = [], codi = [], parsed = { named: {}, rest: null }, edits = {}, added = [] } = {}) {
   const rows = new Map();
   for (const p of people) rows.set(+p.key, { key: +p.key, name: p.name, from: p.group || '', to: p.group || '' });
-  if (parsed.rest) for (const r of rows.values()) r.to = parsed.rest;
+  // 「나머지」는 톡이즈4(하위전담, 고정)를 끌어가지 않는다 — 글에 하위전담 줄이 없어 김병준·조은혜가 톡이즈2로 가고 틱톡이 안 나간 일(12-18 저장, 12-21 발견)
+  if (parsed.rest) for (const r of rows.values()) if (r.from !== TZM_GROUPS[3]) r.to = parsed.rest;
   const unknown = [], dup = [], namedAt = new Map();
   const find = n => {
     const inG = people.filter(p => bare(p.name) === n);
@@ -56,6 +59,12 @@ export function tzgRows({ people = [], codi = [], parsed = { named: {}, rest: nu
     if (c && !rows.has(+k)) rows.set(+k, { key: +k, name: c.name, from: '', to: TZM_GROUPS[1] });
   }
   for (const [k, g] of Object.entries(edits)) { const r = rows.get(+k); if (r && ORDER.includes(g)) { r.to = g; r.edited = true; } }
+  for (const n of TZG_FIXED_T4) {
+    const hit = people.find(p => bare(p.name) === n) || codi.find(c => bare(c.name) === n);
+    if (!hit) continue;
+    const r = rows.get(+hit.key) || { key: +hit.key, name: hit.name, from: '' };
+    rows.set(+hit.key, Object.assign(r, { to: TZM_GROUPS[3], fixed: true, edited: false }));
+  }
   const list = [...rows.values()].sort((a, b) => ORDER.indexOf(a.to) - ORDER.indexOf(b.to) || ORDER.indexOf(a.from) - ORDER.indexOf(b.from) || bare(a.name).localeCompare(bare(b.name), 'ko'));
   const counts = Object.fromEntries(ORDER.map(g => [g, list.filter(r => r.to === g).length]));
   return { rows: list, counts, changed: list.filter(r => r.to !== r.from).length, unknown, dup };
