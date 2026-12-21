@@ -261,7 +261,7 @@ function reportsHtml() {
     const el = id && document.getElementById(src);
     if (!el) continue;
     const warn = $$(box + ' > .msg').map(m => m.outerHTML).join('');
-    cell[src] = '<div><h4>' + esc(what) + '</h4>' + warn + outBox(id, el.value, what) + '</div>';
+    cell[src] = '<div><h4>' + esc(what) + '</h4>' + warn + (src === 'outBoard' ? boardOutBox(id, el.value) : outBox(id, el.value, what)) + '</div>';
   }
   // 두 칸씩 놓는다(2026-12-09): 목표|현황판 / 분배 현황 보고(회차 고르기)|재보고
   if (cell.outTarget || cell.outBoard) html += '<div class="rep-pair">' + (cell.outTarget || '') + (cell.outBoard || '') + '</div>';
@@ -398,6 +398,7 @@ UI_INIT.push(() => {
     const d = ev.target.dataset || {};
     if (d.copyout) copyText(document.getElementById(d.copyout).value, d.what);
     if (d.sendout) sendReport(d.what, document.getElementById(d.sendout).value);
+    if (d.boardsave) boardSave();
     if (d.prevretry) { T.prevTried = null; T.prevError = ''; rerender(); }
     const rb = ev.target.closest && ev.target.closest('[data-pmround]');
     if (rb) { S.pmPick = { key: pmPickKey(), upto: +rb.dataset.pmround }; rerender(); return; }
@@ -474,6 +475,41 @@ async function onShare() {
     sayShare('warn', '3분 안에 답이 없습니다. 감시 프로그램이 켜져 있는지 확인해 주세요(요청은 15분까지 유효합니다)');
   } finally { $('#btnShare').disabled = false; }
 }
+// ---------- [5-4 현황판 작성](2026-12-21 사용자): 현황판 목표만 CMS 5-4에 넣고 저장(메터모스트는 안 보냄, 하루 몇 번이든) ----------
+// [공유]처럼 공용폴더 _자동백업에 요청 파일을 남기면 감시 프로그램(cms_auto/share_target.mjs runBoardSave)이 CMS에 넣고 결과 파일을 남긴다.
+const BOARD_REQ = '현황판저장_요청.json', BOARD_RES = '현황판저장_결과.json', BOARD_KEY = '5-4 현황판';
+async function boardSaveNow() {
+  const boardText = ($('#outBoard') || {}).value || '';
+  const board = shareBoard(boardText);
+  const order = ['당산', '강동', '송내', '인천', '대전', '유성'];
+  if (order.some(n => board[n] === undefined)) { saySend(BOARD_KEY, 'bad', '현황판 목표를 읽지 못했습니다'); return; }
+  const by = shareSender();
+  if (!by) { saySend(BOARD_KEY, 'bad', '로그인 계정을 읽지 못했습니다. 다시 로그인해 주세요'); return; }
+  if (!S.fsRoot) { saySend(BOARD_KEY, 'bad', '공용폴더를 먼저 연결해 주세요'); return; }
+  if (!(await M.fsaccess.ensureWritable(S.fsRoot))) { saySend(BOARD_KEY, 'bad', '공용폴더에 쓸 권한이 없습니다'); return; }
+  const boardLine = Object.keys(board).map(n => n + ' ' + board[n]).join(' · ');
+  if (!confirm('CMS 5-4 현황판에 아래 목표를 넣고 저장합니다. 지금 칸에 있는 값은 바뀝니다.\n(메터모스트에는 보내지 않습니다)\n\n' + boardLine)) { saySend(BOARD_KEY, '', '저장하지 않았습니다'); return; }
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const req = { id, at: Date.now(), distDate: S.distDate, board, by };
+  await M.fsaccess.writeFile(S.fsRoot, shareDir() + BOARD_REQ, new TextEncoder().encode(JSON.stringify(req)), { overwrite: true });
+  saySend(BOARD_KEY, '', '감시 프로그램에 맡겼습니다. CMS에 넣는 중…');
+  for (const b of $$('[data-boardsave]')) b.disabled = true;
+  try {
+    for (let i = 0; i < 60; i++) { // 최대 3분
+      await new Promise(r => setTimeout(r, 3000));
+      let res = null;
+      try { res = JSON.parse(new TextDecoder().decode(await M.fsaccess.readFile(S.fsRoot, shareDir() + BOARD_RES))); } catch (e) { /* 아직 없음 */ }
+      if (!res || res.id !== id) continue;
+      if (res.error) { saySend(BOARD_KEY, 'bad', '저장하지 못했습니다: ' + res.error); return; }
+      const skip = res.skipped && res.skipped.length ? ' (CMS에 칸이 없어 못 넣음: ' + res.skipped.join(', ') + ')' : '';
+      saySend(BOARD_KEY, skip ? 'warn' : 'ok', '✓ ' + hmOf(res.at) + ' CMS 5-4 저장' + skip);
+      return;
+    }
+    saySend(BOARD_KEY, 'warn', '3분 안에 답이 없습니다. 감시 프로그램이 켜져 있는지 확인해 주세요(요청은 15분까지 유효합니다)');
+  } finally { for (const b of $$('[data-boardsave]')) b.disabled = false; }
+}
+function boardSave() { boardSaveNow().catch(e => { console.error(e); saySend(BOARD_KEY, 'bad', '저장 오류: ' + e.message); for (const b of $$('[data-boardsave]')) b.disabled = false; }); }
+
 UI_INIT.push(() => { const box = $('#shareBy'); if (box) { try { box.value = localStorage.getItem('wmt.shareBy') || ''; } catch (e) { /* 없으면 빈칸 */ } } });
 UI_INIT.push(() => { $('#btnShare').onclick = () => { onShare().catch(e => { console.error(e); sayShare('bad', '공유 오류: ' + e.message); $('#btnShare').disabled = false; }); }; });
 

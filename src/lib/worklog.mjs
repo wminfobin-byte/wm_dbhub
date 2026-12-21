@@ -23,6 +23,7 @@ export function classifyWrite(relPath) {
   const is = (action, summary = '') => ({ action, summary });
   if (name === '일일목표_설정.json') return is('설정 올리기');
   if (name === '목표공유_요청.json') return is('목표 공유');
+  if (name === '현황판저장_요청.json') return is('5-4 현황판 작성');
   if (/^보고발송_요청_.*\.json$/.test(name)) return is('보고 발송');
   if (name === '유입DB_요청.json') return is('15-1 불러오기');
   if (name === '1. WM 특수매체 광고비 단가.xlsx') return is('특수매체 갱신');

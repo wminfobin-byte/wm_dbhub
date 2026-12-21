@@ -302,6 +302,8 @@ function distHtml(v, prefix, issues) {
 const sendStHtml = key => { const st = (S.sendSt || {})[key]; return '<span class="help send-st' + (st && st.cls ? ' ' + st.cls : '') + '" data-sendst="' + esc(key) + '">' + (st ? esc(st.text) : '') + '</span>'; };
 const outBox = (id, text, what, sendName) => '<textarea class="out" readonly id="' + id + '">' + esc(text) + '</textarea><div class="row"><button data-copyout="' + id + '" data-what="' + esc(what) + '">' + esc(what) + ' 복사</button>' +
   (sendName ? '<button class="send" data-sendout="' + id + '" data-what="' + esc(sendName) + '">발송</button>' + sendStHtml(sendName) : '') + '</div>';
+// 현황판 목표 칸: 복사 대신 [5-4 현황판 작성](2026-12-21 사용자) → CMS 5-4에 저장(ui-today.js boardSave)
+const boardOutBox = (id, text) => '<textarea class="out" readonly id="' + id + '">' + esc(text) + '</textarea><div class="row"><button class="send" data-boardsave="1">5-4 현황판 작성</button>' + sendStHtml('5-4 현황판') + '</div>';
 
 async function renderReport() {
   // 슬롯 이름 후보: 분배일 슬롯 중 오후 예상 시간대(시작~마지막 시각)
@@ -355,7 +357,7 @@ async function renderReport() {
   try {
     const rw = M.reports.roundCenters(pick.centers, req).warning;
     $('#targetBox').innerHTML = (rw ? '<div class="msg warn">' + esc(rw) + '</div>' : '') + outBox('outTarget', M.reports.targetReport({ centers: pick.centers, ads, slotLabel, requested: req }), '목표 보고');
-    $('#boardBox').innerHTML = outBox('outBoard', M.reports.boardBlock(pick.centers, req), '현황판 목표');
+    $('#boardBox').innerHTML = boardOutBox('outBoard', M.reports.boardBlock(pick.centers, req));
   } catch (e) { $('#targetBox').innerHTML = errBox(e); $('#boardBox').innerHTML = ''; }
   if (!persons) {
     S.distView = null;
@@ -391,6 +393,7 @@ UI_INIT.push(() => {
   document.getElementById('tab-report').addEventListener('click', ev => {
     const rb = ev.target.closest && ev.target.closest('[data-pmround]');
     if (rb) { S.pmPick = { key: pmPickKey(), upto: +rb.dataset.pmround }; RENDER.report(); return; }
+    if (ev.target.dataset && ev.target.dataset.boardsave) { boardSave(); return; }
     const so = ev.target.dataset && ev.target.dataset.sendout;
     if (so) { sendReport(ev.target.dataset.what, document.getElementById(so).value); return; }
     const id = ev.target.dataset && ev.target.dataset.copyout; if (!id) return;
