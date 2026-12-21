@@ -886,6 +886,14 @@ async function afBridgeDir(){
   if(await spDirHandle.queryPermission({mode:'readwrite'})!=='granted'&&await spDirHandle.requestPermission({mode:'readwrite'})!=='granted')throw new Error('공용폴더 쓰기 허용이 필요합니다');
   return spDirHandle.getDirectoryHandle(AF_BRIDGE,{create:true});
 }
+// 실행 뒤 1-2 확인(감시 프로그램 check, 12-21): 계획보다 덜 받은 사람
+function afTzCheckHtml(c){
+  if(!c)return '';
+  if(c.error)return `<div class="af-warn">⚠ 계획대로 나갔는지 확인하지 못했습니다: ${afEsc(c.error)}</div>`;
+  if(c.unknown)return '';
+  if(!c.short.length)return `<div class="af-sum">1-2 확인: 계획 ${c.plan}건 모두 나갔습니다(실제 ${c.actual}건)</div>`;
+  return `<div class="af-warn">⚠ 1-2 확인: 계획 ${c.plan}건 중 ${c.actual}건 나감. 덜 받은 ${c.short.length}명 — ${c.short.map(x=>`${afEsc(afBare(x.name))} ${x.got}/${x.plan}`).join(' · ')} (중복 ${c.dup} · 불량 ${c.bad})</div>`;
+}
 let afTzPoll=0;
 async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실행
   const a=afAllocate();const TP=a&&a.pools.tz;if(!TP)return;
@@ -920,7 +928,7 @@ async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실
         clearInterval(afTzPoll);
         const recv=(st.recv||[]).map(r=>`${afEsc(r.name)} ${r.before??'-'}${r.got!=null&&r.got>(r.before||0)?`(받음 ${r.got})`:''}→<b>${r.to}</b>`).join(' · ');   // 받음 = 재분배 등으로 오전 한도보다 많이 받아 그 수에 더한 사람
         el.innerHTML=(st.error?`<div class="af-warn">⚠ ${afEsc(st.error)}</div>`:'')+(st.warn?`<div class="af-warn">⚠ ${afEsc(st.warn)}</div>`:'')+
-          `<div class="af-sum">${st.ran?'<b style="color:#16a34a">순차 분배 실행 완료</b>':st.saved?'<b>코디 관리 저장됨</b>':'확인 결과'} · 받는 사람 ${(st.recv||[]).length}명 · 0으로 바뀌는 사람 ${st.zeroed??'-'}명${st.cnt!=null?` · 분배수량 전체조회 ${st.cnt}`:''}${(st.solo||[]).map(l=>` · ${afEsc(l.logic)} 먼저 ${(l.give||[]).map(g=>`${afEsc(afBare(g.name))} ${g.got}건(계획 ${g.n})`).join(', ')}`).join('')}</div><div class="tg-help">${recv}</div>`;
+          `<div class="af-sum">${st.ran?'<b style="color:#16a34a">순차 분배 실행 완료</b>':st.saved?'<b>코디 관리 저장됨</b>':'확인 결과'} · 받는 사람 ${(st.recv||[]).length}명 · 0으로 바뀌는 사람 ${st.zeroed??'-'}명${st.cnt!=null?` · 분배수량 전체조회 ${st.cnt}`:''}${(st.solo||[]).map(l=>` · ${afEsc(l.logic)} 먼저 ${(l.give||[]).map(g=>`${afEsc(afBare(g.name))} ${g.got}건(계획 ${g.n})`).join(', ')}`).join('')}</div>${afTzCheckHtml(st.check)}<div class="tg-help">${recv}</div>`;
       }catch(e){}
     },4000);
   }catch(e){alert('요청 실패: '+e.message);}
