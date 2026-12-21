@@ -402,7 +402,9 @@ export function requestDone(status, sent) {
 
 // ── 분배 이력(영어 | 제2외국어 | 톡이즈) ──
 // cms_auto/recall_history.mjs historyTables와 같은 표(그쪽이 PNG·엑셀을 만든다. 시험이 같은지 본다)
-export const HISTORY_PRODUCTS = [['english', '영어'], ['second', '제2외국어'], ['talkis', '톡이즈']];
+export const HISTORY_PRODUCTS = [['english', '영어'], ['seongnam', '영어 성남'], ['second', '제2외국어'], ['talkis', '톡이즈']];
+// 그날 결과에 있을 때만 칸을 두는 상품(12-21 영어 성남 전담: 3그룹, galaxyB·ultra). 없는 날은 예전처럼 세 칸
+const HISTORY_OPTIONAL = new Set(['seongnam']);
 const TALKIS_STAGES = { recall: '재콜', rerecall: '재재콜' };
 const HIST_STAGE = (id, sid, settings) => (id === 'talkis' ? TALKIS_STAGES[sid] || sid
   : ((((settings && settings.products && settings.products[id] && settings.products[id].stages) || []).find(x => x && x.id === sid) || {}).label || ({ recall: '재콜', rerecall: '재재콜', collect: '회수콜' })[sid] || sid));
@@ -410,7 +412,7 @@ const HIST_STAGE = (id, sid, settings) => (id === 'talkis' ? TALKIS_STAGES[sid] 
 /** 하루 요약 → 세 칸 [{ id, label, status, why, dryWhy, rows:[{stage, from, count, people, newbie, status}], stages, people:[{name, counts}] }] */
 export function historyTables(day, settings) {
   const prods = isObj(day) && isObj(day.products) ? day.products : {};
-  return HISTORY_PRODUCTS.map(([id, label]) => {
+  return HISTORY_PRODUCTS.filter(([id]) => !HISTORY_OPTIONAL.has(id) || isObj(prods[id])).map(([id, label]) => {
     const P = prods[id];
     if (!isObj(P)) return { id, label, status: '', why: '', rows: [], stages: [], people: [], hasAtt: false };
     const units = Object.entries(isObj(P.units) ? P.units : {});

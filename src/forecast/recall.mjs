@@ -164,7 +164,7 @@ function resultHtml(S) {
       + (hasPeople ? `<button type="button" class="hub-btn hub-btn-soft" data-rcl="detail">${S.detail ? '사람별 닫기' : '사람별 보기'}</button>` : '')
       + `<button type="button" class="hub-btn hub-btn-soft" data-rcl="png" data-d="${esc(D)}">${S.png && S.png.D === D ? '그림 닫기' : '그림 보기'}</button></div>`;
     body = v.lines.map(l => `<p>${esc(l)}</p>`).join('') + btns + png
-      + (cols => `<div class="rcl-cols">${cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2}">${c.top}</div>`).join('')}`
+      + (cols => `<div class="rcl-cols${cols.length > 3 ? ' rcl-n4' : ''}">${cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2}">${c.top}</div>`).join('')}`
         + (cols.some(c => c.ppl) ? cols.map((c, i) => `<div class="rcl-col rcl-o${i * 2 + 1}">${c.ppl}</div>`).join('') : '') + '</div>')(tables.map(t => resultColHtml(t, S.detail)));
   }
   return `<section class="hub-card"><h3>분배 결과<small>${esc(dayLabel(D))} · 상담원 이름과 건수만 보입니다</small></h3>${pick}${body}</section>`;
