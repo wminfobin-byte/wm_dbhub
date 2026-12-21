@@ -764,6 +764,7 @@ function afPane(p){
   if(c)c.style.display=p==='calc'?'':'none';
   document.querySelectorAll('#page-afternoon .af-pane-btn').forEach(b=>b.classList.toggle('on',b.dataset.pane===p));
   if(p==='rooms')afRenderRooms();
+  afRenderMedia();
 }
 function afPaneNow(){try{return localStorage.getItem('af_pane')==='calc'?'calc':'rooms';}catch(e){return 'rooms';}}
 let afRoomErr='';
@@ -1257,7 +1258,55 @@ function afAllocate(){
 }
 
 // ── 렌더 ──
-function afRender(){afRenderSrc();afRenderResult();afRenderEx();}
+function afRender(){afRenderSrc();afRenderResult();afRenderEx();afRenderMedia();}
+
+// ── 갤럭시북·애플워치 계열 수량(2026-12-21 사용자): 지금 15-1 목록에서 매체코드 단어별 계열 건수 → 공유용 글 ──
+//  [지금 15-1에서 세기] = 감시 프로그램(cms_auto/inflow_fetch.mjs runMediaSeries)이 15-1 목록만 읽는다(신규DB 가져오기 안 누름, 오후 계산 자료 안 바꿈)
+const AF_MEDIA=[{w:'galaxyb',label:'갤럭시북'},{w:'ultra',label:'애플워치'}];
+const AF_MEDIA_COL='s';   // 계열 칸: 's' = 15-1 「계열」, 'ml' = 「ML계열」
+let afMedia={res:null,busy:false,msg:''};
+// 글: 합계 → 매체별. 0~5계열은 늘 적고, 그 밖(6계열·계열 없음)은 있을 때만
+function afMediaText(res,col){
+  if(!res||!res.counts)return '';
+  col=col||AF_MEDIA_COL;
+  const block=(label,m)=>{const L=[label];for(let i=0;i<=5;i++)L.push(i+'계열 '+(m[String(i)]||0)+'개');
+    Object.keys(m).filter(k=>!/^[0-5]$/.test(k)&&m[k]).sort().forEach(k=>L.push((k==='없음'?'계열 없음':k+'계열')+' '+m[k]+'개'));
+    L.push('총 '+Object.values(m).reduce((a,b)=>a+b,0)+'개');return L.join('\n');};
+  const sum={};const parts=AF_MEDIA.map(x=>{const m=(res.counts[x.w]||{})[col]||{};for(const k in m)sum[k]=(sum[k]||0)+m[k];return block(x.label,m);});
+  return [block('합계',sum)].concat(parts).join('\n\n');
+}
+function afRenderMedia(){
+  const el=afEl('afMedia');if(!el)return;
+  const r=afMedia.res,txt=afMediaText(r),hm=r?new Date(r.at).toTimeString().slice(0,5):'';
+  el.innerHTML=`<div class="pv-head"><div class="tg-h2">갤럭시북·애플워치 계열 수량 <span class="tg-src">(15-1 매체코드 galaxyB·ultra)</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pv-btn pv-dark" onclick="afMediaFetch()"${afMedia.busy?' disabled':''}>${afMedia.busy?'세는 중…':'지금 15-1에서 세기'}</button>${txt?'<button class="pv-btn" onclick="afMediaCopy()">복사</button>':''}</div></div>`
+    +(afMedia.msg?`<div class="${/^⚠/.test(afMedia.msg)?'af-warn':'tg-help'}">${afEsc(afMedia.msg)}</div>`:'')
+    +(txt?`<div class="tg-help">${hm} 15-1 기준(목록 ${r.total}줄)</div><textarea class="pv-input" readonly style="width:100%;height:220px;padding:8px 10px;box-sizing:border-box;font-family:inherit">${afEsc(txt)}</textarea>`
+      :'<div class="tg-help">버튼을 누르면 지금 15-1 목록에서 galaxyB(갤럭시북)·ultra(애플워치)를 계열별로 세어 붙여 넣을 글을 만듭니다. 신규DB 가져오기는 누르지 않고, 위 오후 수량 계산에도 영향이 없습니다.</div>');
+}
+async function afMediaFetch(){
+  if(afMedia.busy)return;
+  const root=(typeof S!=='undefined'&&S&&S.fsRoot)||null;
+  if(!root){afMedia.msg='⚠ 공용폴더를 먼저 연결해 주세요(맨 위 [공용폴더 연결])';afRenderMedia();return;}
+  if(!(await M.fsaccess.ensureWritable(root))){afMedia.msg='⚠ 공용폴더에 쓸 권한이 없습니다';afRenderMedia();return;}
+  const dir=U.DIST_DIR+'/_자동백업/',id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  afMedia.busy=true;afMedia.msg='감시 프로그램이 15-1 목록을 읽는 중…';afRenderMedia();
+  try{
+    await M.fsaccess.writeFile(root,dir+'매체계열_요청.json',new TextEncoder().encode(JSON.stringify({id,at:Date.now(),words:AF_MEDIA.map(x=>x.w)})),{overwrite:true});
+    let res=null;
+    for(let i=0;i<60&&!res;i++){   // 최대 90초
+      await new Promise(r=>setTimeout(r,1500));
+      try{const o=JSON.parse(new TextDecoder().decode(await M.fsaccess.readFile(root,dir+'매체계열_결과.json')));if(o&&o.id===id)res=o;}catch(e){}
+    }
+    if(!res)afMedia.msg='⚠ 90초 안에 감시 프로그램 답이 없습니다(담당자 PC의 감시 프로그램이 켜져 있는지 확인해 주세요)';
+    else if(!res.counts)afMedia.msg='⚠ '+((res.errors||[]).join(' / ')||'15-1을 읽지 못했습니다');
+    else{afMedia.res=res;afMedia.msg=(res.errors||[]).length?'⚠ '+res.errors.join(' / '):'';}
+  }catch(e){afMedia.msg='⚠ '+e.message;}
+  finally{afMedia.busy=false;afRenderMedia();}
+}
+async function afMediaCopy(){
+  const t=afMediaText(afMedia.res);if(!t)return;
+  try{await navigator.clipboard.writeText(t);afToast('복사했습니다');}catch(e){alert('복사 실패: '+e.message);}
+}
 let afManOpen=false;   // 「직접 파일 올리기」 펼침 (다시 그려도 유지)
 // ② 자료 확인 줄: st ok(들어옴)·wait(아직, 언제 들어오는지)·bad(무엇을 하면 되는지), how 버튼(①)·자동
 function afSrcRows(yMsg){
