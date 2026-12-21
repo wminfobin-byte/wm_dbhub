@@ -6,7 +6,7 @@
 // 부르는 감시 프로그램 파일: cms_auto/tz_morning.mjs(요청 고리 handleMorning), tz_morning_run.mjs(결과 파일)
 //   공용폴더 RAW\데일리 성과 메일 발송 자료\ tz_morning_data.json·tz_morning_confirm.json·cms_tzam_request.json·cms_tzam_status.json·tz_morning_result.json
 //   공용폴더 00 DB_분배\_자동백업\톡이즈_오전분배_설정.json
-import { tzmPlan, TZM_DEFAULTS, TZM_LOGIC, TZM_LOGIC_NAME, TZM_GROUPS } from './tzm-calc.mjs';
+import { tzmPlan, tzmSoloExtra, TZM_DEFAULTS, TZM_LOGIC, TZM_LOGIC_NAME, TZM_GROUPS } from './tzm-calc.mjs';
 
 export const TZM_BRIDGE = '04_영업관리실 성과/09_WM_데일리 성과 RAW/데일리 성과 메일 발송 자료/';
 export const TZM_FILES = {
@@ -153,10 +153,12 @@ const canon = v => (v && typeof v === 'object' && !Array.isArray(v)
   ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
   : JSON.stringify(v));
 /** 계획 키 = 날짜 + 사람별 보낼 수량 + 로직 비중 + 보류(커트라인·건수)를 정렬해 이은 글의 짧은 해시 */
-export function tzmPlanKey({ date, rows, weights, hold }) {
+export function tzmPlanKey({ date, rows, weights, hold, solo }) {
   const people = (rows || []).map(r => `${r.name}=${r.send}`).sort().join(',');
   const h = hold ? `${hold.cutoff}/${hold.n}` : '-';
-  return hash(`${date}|${people}|${canon(weights || {})}|${h}`);
+  // 전량 로직 먼저 돌리기가 있는 날만 뒤에 붙임(없는 날은 예전 키 그대로)
+  const sp = (solo || []).length ? '|' + solo.map(l => `${l.seq}:` + l.give.map(g => `${g.key}=${g.n}${g.extra ? '+' : ''}`).sort().join(',')).sort().join(';') : '';
+  return hash(`${date}|${people}|${canon(weights || {})}|${h}${sp}`);
 }
 
 /** 근태 확정 표. 오늘 것 중 새로 읽은 쪽(확정 파일 또는 데이터 파일의 confirm)을 쓰고, 기준값 팀만 본다 */
@@ -247,6 +249,9 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack }, pre: data.pre || [] });
   out.plan = plan;
   out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap };
+  // 전량 로직(틱톡) 나누기: 대상자 몫 + 틱톡 잔여 몫(12-21)
+  const solo = ((plan.pre && plan.pre.solo) || []).filter(x => x.n > 0);
+  if (solo.length) out.summary.solo = solo.map(x => ({ name: x.name, n: x.n, share: Object.entries(x.share).map(([k, n]) => ({ name: k, n })), spill: x.spill || 0 }));
   // 전 영업일과 달라진 15-14 로직(감시 프로그램이 불러올 때 비교, 12-17 사용자: 로직이 바뀌면 알려 주기)
   const ld = data.logicDiff;
   if (ld && Array.isArray(ld.lines) && ld.lines.length) out.summary.logicDiff = { since: ld.since || null, lines: ld.lines.map(String) };
@@ -296,6 +301,11 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   if ((data.notInAtt || []).length) out.warnings.push(`2-8 근태에 없는 사람 ${data.notInAtt.length}명: ${data.notInAtt.join(', ')} (근태가 비어 수량이 0으로 계산됩니다)`);
   if ((data.notInCodi || []).length) out.warnings.push(`그룹에는 있는데 코디 관리에 없는 코디 ${data.notInCodi.length}명(user_key ${data.notInCodi.join(', ')})은 명단에 넣지 못했습니다`);
   if ((data.dupAtt || []).length) out.warnings.push(`2-8에 같은 이름이 두 줄인 사람 ${data.dupAtt.length}명: ${data.dupAtt.join(', ')} (첫 줄을 씁니다)`);
+  const extra = tzmSoloExtra(data.pre, data.people).spill;
+  for (const l of extra) for (const m of l.members) {
+    const r = out.rows.find(q => nameKey(q.name) === nameKey(m));
+    if (r && !r.absent && !(r.ratio > 0 && r.ratio < 1)) out.warnings.push(`「${l.name}」 대상자 ${r.name}에게 오늘 분배조정(50% 등)이 없어 남는 틱톡을 주지 않습니다. 남는 틱톡은 톡이즈4가 받습니다`);
+  }
   const noKey = out.rows.filter(r => !r.key).map(r => r.name);
   if (noKey.length) out.warnings.push(`user_key가 없는 사람: ${noKey.join(', ')}`);
 
@@ -303,8 +313,25 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   const send = {};
   for (const r of out.rows) if (r.key) send[r.key] = r.send;
   const hold = out.hold ? { cutoff: out.hold.cutoff, n: out.hold.n } : null;
-  out.planKey = tzmPlanKey({ date: data.date, rows: out.rows, weights: plan.weights, hold });
-  out.request = { send, weights: plan.weights, hold };
+  // 전량 로직(틱톡) 먼저 돌리기(12-21): 실행 때 순차 분배 전에 그 로직만, 대상자 한도 = 받은 수 + 몫으로 돌려 계획한 건수가 섞여 나가게.
+  //   give = 대상자 전원(몫 0인 사람 포함 = 이 단계에서 안 받게). extra = 남을 때만 받는 사람(조수호) → 끝나면 한도 = 계획 + 실제로 받은 수
+  const rowOf = m => out.rows.find(q => nameKey(q.name) === nameKey(m));
+  const spill = [], first = [];
+  for (const x of plan.spill || []) { const r = rowOf(x.name); if (r && r.key) spill.push({ name: r.name, key: r.key, seq: +x.seq, logic: x.logic, n: x.n }); }
+  for (const x of (plan.pre && plan.pre.solo) || []) {
+    if (!(x.n > 0) || !(+x.seq > 0)) continue;
+    const give = [];
+    for (const [k, n] of Object.entries(x.share)) { const r = rowOf(k); if (r && r.key) give.push({ name: r.name, key: r.key, n, extra: false }); }
+    for (const l of extra.filter(l => +l.seq === +x.seq)) for (const m of l.members) {
+      const r = rowOf(m), sp = spill.find(q => q.seq === +x.seq && nameKey(q.name) === nameKey(m));
+      if (r && r.key && !give.some(g => g.key === r.key)) give.push({ name: r.name, key: r.key, n: sp ? sp.n : 0, extra: true });
+    }
+    if (give.length) first.push({ seq: +x.seq, logic: x.name, give });
+  }
+  out.spill = spill;
+  out.solo = first;
+  out.planKey = tzmPlanKey({ date: data.date, rows: out.rows, weights: plan.weights, hold, solo: first });
+  out.request = first.length ? { send, weights: plan.weights, hold, solo: first } : { send, weights: plan.weights, hold };
 
   // 막는 까닭(맨 앞 하나만 글로). 계산 미리 보기는 늘 그린다
   out.again = out.notToday ? null : againWhyOf(confirm, data, cfg.settings.teams, today);
@@ -392,6 +419,7 @@ export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {})
     else if (st.outcome === 'unknown') { out.unknown = true; out.tone = 'bad'; out.title = '실행됐는지 알 수 없습니다. ④ 1-2 결과를 보고 판단해 주세요'; }
     else if (st.outcome === 'refused') out.title = 'CMS가 순차 분배 실행을 거절했습니다';
     if (st.runAt) out.lines.push(`실행 요청 ${hhmmOf(st.runAt)}`);
+    for (const l of Array.isArray(st.solo) ? st.solo : []) out.lines.push(`「${l.logic}」 먼저 ${l.dis ?? '-'}건: ${(l.give || []).map(g => `${g.name} ${g.got ?? '-'}건(계획 ${g.n})`).join(', ')}`);
     if (st.release) out.lines.push(`보류 해제 ${st.release.released ?? '-'}건`);
     if (st.holdLeft) out.warn.push('15-1 보류가 아직 걸려 있을 수 있습니다. 확인한 뒤 [보류 해제]를 눌러 주세요');
     if (st.total != null) out.lines.push(`1-2 오늘 분배 ${st.total}건`);

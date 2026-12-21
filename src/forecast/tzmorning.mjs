@@ -123,7 +123,7 @@ function todayHtml(v) {
   if (!s) return '';
   const per = s.capDay ? `${s.avg.toFixed(2)} → 상한 ${s.cap}개(상한을 넘는 날)` : `${s.avg.toFixed(2)} → ${s.base}개`;
   return `<section class="hub-card"><h3>① 오늘 현황</h3>
-<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${logicDiffHtml(s.logicDiff)}${preHtml(s.pre)}</section>`;
+<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${logicDiffHtml(s.logicDiff)}${preHtml(s.pre)}${soloHtml(s.solo, v.spill)}</section>`;
 }
 
 function logicDiffHtml(d) {
@@ -138,6 +138,14 @@ function preHtml(p) {
   if (!p.total) return `<p class="hub-muted">15-14에서 톡이즈 로직보다 먼저 도는 ${p.names.map(n => `「${esc(n)}」`).join(' ')}이 오늘 가져갈 DB는 없습니다.</p>`;
   const by = p.logics.filter(l => l.taken > 0).map(l => `${esc(l.name)} ${l.taken}건`).join(', ');
   return `<p>15-14에서 먼저 도는 로직이 <strong>${p.total}</strong>건을 ${p.people}명에게 먼저 줍니다(${by}). 이 몫을 빼고 ② 비중을 냈습니다. 그 사람들의 ③ 수량은 이 몫을 더한 값입니다.</p>`;
+}
+
+/** 틱톡(전량 로직) 나누기 한 줄. 대상자 몫이 평소 수량을 넘으면 틱톡 잔여 로직 대상자(조수호)가 나머지 몫까지 먼저 받음 */
+function soloHtml(solo, spill) {
+  if (!solo || !solo.length) return '';
+  const sp = (spill || []).map(x => `${esc(x.name)} ${x.n}건(남는 틱톡)`).join(' · ');
+  const lines = solo.map(x => `${esc(x.name)} ${x.n}건 → ${x.share.map(q => `${esc(q.name)} ${q.n}건`).join(' · ')}${x.spill > 0 && sp ? ' · ' + sp : ''}`);
+  return `<p>${lines.join('<br>')}<br><span class="hub-muted">순차 분배 전에 이 로직만 이 수량대로 먼저 돌립니다. 같은 로직이라 대상자에게 섞여서 나갑니다.</span></p>`;
 }
 
 function weightsHtml(v) {
@@ -458,6 +466,9 @@ function holdWhere(st) {
 }
 
 /** 버튼 누름 → 확인 창 글(null이면 묻지 않음) */
+const spillLine = v => ((v.solo || []).length
+  ? v.solo.map(l => `- 순차 분배 전에 「${l.logic}」 로직만 먼저: ${l.give.map(g => `${g.name} ${g.n}건`).join(', ')}. 대상자 한도를 (받은 수 + 이 수)로 맞춰 돌린 뒤 한도를 계획대로 되돌립니다${l.give.some(g => g.extra && g.n > 0) ? '(남는 틱톡을 받는 사람은 계획 + 실제로 받은 수)' : ''}.\n`).join('')
+  : '');
 export function confirmText(mode, v, S) {
   const n = v.totals.people, sum = v.totals.send;
   if (mode === 'save') {
@@ -465,10 +476,12 @@ export function confirmText(mode, v, S) {
       + `- 코디 관리 당일 최대 수량: ${n}명에게 합계 ${sum}건. 명단 밖 코디는 0, 모든 코디는 「사용」으로 바꿉니다.\n`
       + `- 로직 그룹 가중치\n${weightChanges(v)}\n`
       + (v.hold ? `- 15-1 분배 보류: 톡이즈 유입일 ${clockOf(v.hold.cutoff, v.date)} 다음 분부터 지금까지(계획 ${v.hold.n}건)\n` : '')
+      + spillLine(v)
       + `저장한 뒤 분배수량 전체조회를 합니다. 순차 분배는 아직 실행하지 않습니다.\n진행하시겠습니까?`;
   }
   if (mode === 'run') {
     return `CMS 15-14 톡이즈 순차 분배를 실행합니다.\n저장한 계획대로 ${n}명에게 총 ${sum}건, 실제로 DB가 나갑니다.\n`
+      + spillLine(v)
       + (v.hold ? '실행이 성공하면 15-1 보류를 같은 조건으로 바로 풉니다.\n' : '')
       + '진행하시겠습니까?';
   }
