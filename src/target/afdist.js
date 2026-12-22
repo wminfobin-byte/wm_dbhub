@@ -492,24 +492,27 @@ async function afFindTzAdj(){
 //  지각 차감(1·2·3건)은 오전 수량에서 이미 뺀 개수라 오후에 다시 빼지 않는다
 const AF_TZ_DATA=['04_영업관리실 성과','09_WM_데일리 성과 RAW','데일리 성과 메일 발송 자료','tz_morning_data.json'];
 let afTzPrev=null;   // {date, prevDate, abs:Set(이름 키)} | null(못 읽음)
-// 틱톡 잔여(2026-12-21 사용자): 틱톡이 톡이즈4 평소 오후 수량(1인 몫 반올림 × 사람 수)을 넘으면, 같은 로직의 남을 때만 받는 사람(분배조정 50% 등)에게 나머지 몫까지.
-//  그래도 남으면 톡이즈4가 다. solo.t4를 다시 나누고 solo.spill = [{name, n, seq, logic}]. 대상자는 오후 명단(elig)에 있고 오늘 받을 수량이 있어야 함
+// 틱톡 잔여(2026-12-21 사용자): 틱톡이 톡이즈4 평소 오후 수량(1인 몫 반올림 × 사람 수)을 넘으면, 같은 로직의 남을 때만 받는 사람(분배조정 50% 등)에게.
+//  12-22 사용자: 톡이즈4도 1인 몫까지만, 남을 때만 받는 사람도 자기 오후 수량과 합해 1인 몫까지만. 그래도 남는 틱톡은 남김(solo.left, 오후에 안 나감)
+//  solo.t4를 다시 나누고 solo.spill = [{name, n, seq, logic}]. 대상자는 오후 명단(elig)에 있고 오늘 받을 수량이 있어야 함
 function afTzSpill(solo,elig,total,logics){
-  solo.spill=[];
-  if(!solo||!(solo.n>0)||!Array.isArray(logics)||!logics.length)return solo;
-  const sumOne=elig.reduce((a,p)=>a+(p.one||0),0),per=sumOne>0?total/sumOne:0;
-  const t4=solo.t4||[],t4room=t4.length*Math.round(per);
-  let left=Math.max(0,solo.n-t4room);
-  for(const l of logics){
-    for(const m of l.members){
+  if(!solo)return solo;
+  solo.spill=[];solo.left=0;
+  if(!(solo.n>0))return solo;
+  const sumOne=elig.reduce((a,p)=>a+(p.one||0),0),one=Math.round(sumOne>0?total/sumOne:0);
+  const t4=solo.t4||[];
+  let left=Math.max(0,solo.n-t4.length*one);
+  for(const l of Array.isArray(logics)?logics:[]){
+    for(const m of l.members||[]){
       if(!left)break;
       const k=afNameKey(m),p=elig.find(q=>afNameKey(q.raw||q.bare)===k||afNameKey(q.bare)===k);
-      if(!p||!(p.total>0)||!(p.adj>0&&p.adj<1))continue;
-      const room=Math.round(p.total*(1-p.adj)/p.adj),x=Math.min(left,room);
+      if(!p||!(p.total>0))continue;
+      const x=Math.min(left,Math.max(0,one-p.total));
       if(x>0){solo.spill.push({name:p.raw||p.bare,n:x,seq:l.seq,logic:l.name});left-=x;}
     }
   }
-  const x=solo.spill.reduce((a,q)=>a+q.n,0),m=solo.n-x;
+  const x=solo.spill.reduce((a,q)=>a+q.n,0),m=Math.min(solo.n-x,t4.length*one);
+  solo.left=solo.n-x-m;
   solo.t4=t4.map((q,i)=>({name:q.name,n:Math.floor(m/(t4.length||1))+(i<m%(t4.length||1)?1:0)}));
   return solo;
 }
@@ -905,7 +908,7 @@ async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실
   if(!people.length)return;
   const spill=TP.solo&&Array.isArray(TP.solo.spill)?TP.solo.spill.filter(x=>x.n>0):[];
   if(mode===2&&!confirm(`CMS 15-14 톡이즈: ${people.length}명에게 오후 ${people.reduce((x,p)=>x+p.n,0)}건을 더해 코디 관리를 저장하고(나머지 0), 순차 분배를 실행합니다.${TP.solo&&TP.solo.n?`
-이 중 ${TP.solo.n-spill.reduce((a,x)=>a+x.n,0)}건은 전량 로직(${TP.solo.names.join('·')}) 몫으로 톡이즈4 ${TP.solo.t4.filter(x=>x.n).length}명에게 더했습니다.`:''}${spill.length?`
+이 중 ${TP.solo.t4.reduce((a,x)=>a+x.n,0)}건은 전량 로직(${TP.solo.names.join('·')}) 몫으로 톡이즈4 ${TP.solo.t4.filter(x=>x.n).length}명에게 더했습니다.${TP.solo.left>0?` 틱톡 ${TP.solo.left}건은 1인 몫을 넘어 남깁니다.`:''}`:''}${spill.length?`
 남는 틱톡 ${spill.map(x=>afBare(x.name)+' '+x.n+'건').join(', ')}도 같은 「${spill[0].logic}」 로직에서 섞여 나가도록 순차 분배 전에 그 로직만 먼저 돌립니다.`:''}
 실제로 DB가 나갑니다. 진행하시겠습니까?`))return;
   try{
@@ -1469,7 +1472,7 @@ function afRenderResult(){
       h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'} · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'} · 근태 패널티: 전 영업일 결근은 1/n의 50%(신입·분배조정과 곱함)${afTzPrevOk()?` — 전 영업일 ${afFmtD(afTzPrev.prevDate)} 결근 ${(P.elig||[]).filter(p=>p.prevAbs).length}명`:' <b>— 오늘 톡이즈 오전 분배 데이터가 없어 전일 결근을 반영하지 못했습니다</b>'}</div>`;
       if(P.solo&&P.solo.n){const t4=P.solo.t4.filter(x=>x.n);
         const sp=(P.solo.spill||[]).filter(x=>x.n>0);
-        h+=t4.length?`<div class="af-sum">전량 로직(${afEsc(P.solo.names.join('·'))}) <b>${P.solo.n}건</b>은 계약자 나눌 수량에서 빼고 톡이즈4에게 보냅니다: ${t4.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}${sp.length?` · 남는 틱톡 ${sp.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}(같은 로직에서 섞여 나감)`:''}</div>`
+        h+=t4.length?`<div class="af-sum">전량 로직(${afEsc(P.solo.names.join('·'))}) <b>${P.solo.n}건</b>은 계약자 나눌 수량에서 빼고 톡이즈4에게 보냅니다: ${t4.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}${sp.length?` · 남는 틱톡 ${sp.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}(같은 로직에서 섞여 나감)`:''}</div>${P.solo.left>0?`<div class="af-warn">틱톡 ${P.solo.left}건은 받는 사람이 1인 몫까지 받아 남깁니다(오후에 나가지 않음).</div>`:''}`
           :P.solo.noPrev?`<div class="af-warn">⚠ 틱톡 ${P.solo.n}건은 계약자 나눌 수량에서 뺐습니다. 오늘 오전 분배 기록이 없어 톡이즈4에게 따로 더하지 못했습니다. 15-14 틱톡 로직 대상자의 한도를 확인해 주세요.</div>`
           :`<div class="af-warn">⚠ 전량 로직(${afEsc(P.solo.names.join('·'))}) ${P.solo.n}건은 계약자 몫에서 뺐지만 오늘 톡이즈4 출근자가 없어 나가지 않습니다. 15-14 그룹에 하위전담이 있는지 확인해 주세요.</div>`;}
       else if(afInflow&&afInflow.tz&&!afTzPrevOk())h+=`<div class="af-warn">⚠ 오늘 톡이즈 오전 분배 데이터가 없어 틱톡(전량 로직)을 나눌 수량에서 빼지 못했습니다.</div>`;

@@ -146,17 +146,28 @@ function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = 
   //   (그래야 톡이즈4 평소 수량이 다른 사람과 같음) 일반 인원은 아래 2차 계산에서 틱톡을 뺀 DB로 나눈다.
   //   받을 사람이 없는 날(대상자 없음·톡이즈4 모두 휴무)은 처음부터 틱톡을 빼고 1인 수량·상한일·커트라인을 잡는다.
   //   보류는 15-1에서 시각으로 걸려 커트라인 뒤 틱톡도 같이 보류되므로 보류 건수는 틱톡까지 센다
+  //   12-22 사용자: 김병준·조은혜·조수호도 하루 최대 = 다른 사람 기준 수량. 그 안에서만 틱톡을 받고 넘는 틱톡은 오전에 남긴다.
+  //   그래서 1인 기준 수량은 「틱톡을 뺀 DB + 실제로 나갈 틱톡」으로 잡는다(나갈 틱톡 = 톡이즈4 평소 수량 합 + 조수호 남은 칸, 기준 수량에 따라 바뀌어 몇 번 맞춤)
   const isTT = tzmSoloTest(pre);
   const regular = inflow.filter(r => !isTT(r)), tt = inflow.length - regular.length;
-  const pAll = planCore({ date, inflow, people, adjust, settings });
+  const ttRows = inflow.filter(isTT).sort((a, b) => String(a[0] || '').localeCompare(String(b[0] || '')));
   // 전량 로직(틱톡)에 톡이즈4가 있으면 톡이즈4가 아닌 대상자(조수호)는 「남을 때만」 받는 사람(12-21 사용자: 같은 로직 안에서 같이 나가게).
-  //   평소 몫 나누기·앞 로직 계산에서는 빼고, 남는 틱톡만 room 안에서 준다
-  const { logics, spill } = tzmSoloExtra(pre, pAll.people);
-  const sendOf = m => { const r = pAll.people.find(x => nameKey(x.name) === nameKey(m)); return r ? r.send : 0; };
-  const absorb = tt > 0 && logics.some(l => tzmIsSolo(l) && l.members.some(m => sendOf(m) > 0));
-  const p1 = absorb || !tt ? pAll : planCore({ date, inflow: regular, people, adjust, settings });
-  p1.tt = tt; p1.ttAbsorb = absorb;
-  if (p1 !== pAll && p1.cutoff) { const cm = p1.cutoff.slice(0, 16); p1.holdN = inflow.filter(r => r[0] && String(r[0]).slice(0, 16) > cm).length; }
+  //   평소 몫 나누기·앞 로직 계산에서는 빼고, 남는 틱톡만 room(기준 수량 − 자기 수량) 안에서 준다
+  const { logics, spill } = tzmSoloExtra(pre, people);
+  const soloMem = [...new Set(logics.filter(tzmIsSolo).flatMap(l => l.members.map(nameKey)))];
+  const spillMem = [...new Set(spill.flatMap(l => (l.members || []).map(nameKey)))];
+  const planWith = g => planCore({ date, inflow: g > 0 ? regular.concat(ttRows.slice(0, g)) : regular, people, adjust, settings });
+  const roomOf = (p, k) => { const r = p.people.find(x => nameKey(x.name) === k); return r && r.send > 0 ? Math.max(0, p.base - r.send) : 0; };
+  const takeOf = p => Math.min(tt, soloMem.reduce((a, k) => a + ((p.people.find(x => nameKey(x.name) === k) || {}).send || 0), 0) + spillMem.reduce((a, k) => a + roomOf(p, k), 0));
+  let g = tt, p1 = planWith(g);
+  for (let i = 0; i < 8 && tt > 0; i++) {   // 나갈 틱톡이 줄면 기준 수량도 줄어 다시 셈. 늘어나는 쪽(반올림 흔들림)으로는 안 감
+    const c = takeOf(p1);
+    if (c >= g) break;
+    g = c; p1 = planWith(g);
+  }
+  const absorb = tt > 0 && soloMem.some(k => ((p1.people.find(x => nameKey(x.name) === k) || {}).send || 0) > 0);
+  p1.tt = tt; p1.ttAbsorb = absorb; p1.ttLeft = tt;   // 전량 로직 계산이 돌면 아래에서 실제로 남는 수로 바꿈
+  if (g < tt && p1.cutoff) { const cm = p1.cutoff.slice(0, 16); p1.holdN = inflow.filter(r => r[0] && String(r[0]).slice(0, 16) > cm).length; }
   if (!logics.length) return { ...p1, pre: null };
   // 앞 로직(15-14에서 「톡이즈 상위」보다 위, 메타·G3 등)이 먼저 가져갈 DB를 뺀다(12-17 사용자).
   // 그 사람 수량(1차 계산)만큼 오래된 DB부터 채운다고 보고, 상한일이면 커트라인까지만 본다
@@ -164,12 +175,15 @@ function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = 
   const eligible = cutMin ? inflow.filter(r => !r[0] || String(r[0]).slice(0, 16) <= cutMin) : inflow;
   const cap = {};
   for (const r of p1.people) cap[nameKey(r.name)] = r.send;
-  // 틱톡 잔여(2026-12-21 사용자): 톡이즈4가 평소 수량까지 받고도 남으면, 남을 때만 받는 사람(분배조정으로 덜 받는 사람)의 나머지 몫까지
+  // 틱톡 잔여(2026-12-21 사용자): 톡이즈4가 평소 수량까지 받고도 남으면, 남을 때만 받는 사람(분배조정으로 덜 받는 사람)에게
+  //   자기 수량과 합해 기준 수량까지만(12-22 사용자). 그래도 남는 틱톡은 남긴다
   const room = {}, spillName = {};
   for (const l of spill) for (const m of l.members || []) {
     const k = nameKey(m), r = (roomFrom && roomFrom[k]) || p1.people.find(x => nameKey(x.name) === k);
-    if (!r || !(r.ratio > 0 && r.ratio < 1) || !(r.send > 0)) continue;
-    room[k] = Math.round(r.send * (1 - r.ratio) / r.ratio); spillName[k] = { name: r.name, logic: l.name, seq: l.seq };
+    if (!r || !(r.send > 0)) continue;
+    const x = Math.max(0, p1.base - r.send);
+    if (!x) continue;
+    room[k] = x; spillName[k] = { name: r.name, logic: l.name, seq: l.seq };
   }
   const so = tzmSolo({ inflow: eligible, logics, cap, room });
   for (const k of Object.keys(so.raised)) cap[k] = so.sum[k];
@@ -183,6 +197,7 @@ function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = 
     t.total = t.taken.size;
   }
   const spillOut = Object.entries(so.spill).filter(([, n]) => n > 0).map(([k, n]) => ({ ...spillName[k], n, room: room[k] }));
+  p1.ttLeft = so.list.reduce((a, x) => a + (x.left || 0), 0);
   if (!t.total) return { ...p1, pre: t, spill: spillOut };
   const scale = {};
   for (const [k, g] of Object.entries(t.got)) scale[k] = cap[k] > 0 ? Math.max(0, 1 - g / cap[k]) : 0;
@@ -205,7 +220,7 @@ function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = 
     const x = so.spill[nameKey(r.name)] || 0;
     return x ? { ...r, spill: x, reason: [r.reason, `틱톡 잔여 ${x}건 따로`].filter(Boolean).join(', ') } : r;
   });
-  return { ...p2, counts: p1.counts, headSum: p1.headSum, avg: p1.avg, capDay: p1.capDay, total: p1.total, cutoff: p1.cutoff, holdN: p1.holdN, base: p1.base, tt, ttAbsorb: p1.ttAbsorb, people: out, pre: t, spill: spillOut };
+  return { ...p2, counts: p1.counts, headSum: p1.headSum, avg: p1.avg, capDay: p1.capDay, total: p1.total, cutoff: p1.cutoff, holdN: p1.holdN, base: p1.base, tt, ttAbsorb: p1.ttAbsorb, ttLeft: p1.ttLeft, people: out, pre: t, spill: spillOut };
 }
 
 const ALL_AGE = ['10', '20', '30', '40', '50', '60', '00'];
@@ -261,9 +276,10 @@ export function tzmIsSolo(l) {
 
 /**
  * 전량 로직마다 그날 맞는 건수를 일하는 대상자(1차 수량 > 0)가 똑같이 나눈 몫(12-18 사용자 B안).
- * 홀수면 명단 앞사람이 1건 더, 한 사람이 쉬면 남은 사람이 다. 몫(여러 로직이면 합)이 평소 수량보다 크면 그 몫이 수량, 작으면 평소 수량 그대로.
+ * 홀수면 명단 앞사람이 1건 더, 한 사람이 쉬면 남은 사람이 다. 몫은 평소 수량까지만(12-22 사용자, 예전 B안 「몫이 크면 그 몫이 수량」은 없앰),
+ * 넘는 건 room 사람에게, 그래도 남으면 left(아무도 안 받음, 오전에 남김).
  * 앞선 앞 로직이 가져갈 건 빼고 센다.
- * → {list:[{name, n, share:{이름키:몫}}], sum:{이름키:몫 합}, raised:{이름키:평소 수량}(몫이 더 커서 올린 사람)}
+ * → {list:[{name, n, share:{이름키:몫}, spill, left}], sum:{이름키:몫 합}, raised:{이름키:평소 수량}(몫이 더 커서 올린 사람 — 이제 생기지 않음), spill}
  */
 export function tzmSolo({ inflow = [], logics = [], cap = {}, room = {} } = {}) {
   const idx = logics.map((l, i) => (tzmIsSolo(l) ? i : -1)).filter(i => i >= 0);
@@ -271,19 +287,26 @@ export function tzmSolo({ inflow = [], logics = [], cap = {}, room = {} } = {}) 
   const open = { ...cap };
   for (const m of mems) for (const k of m) open[k] = Infinity;
   const probe = idx.length ? tzmPreTake({ inflow, pre: logics, cap: open }) : null;
-  //   room = {이름키: 틱톡 잔여로 더 받을 수 있는 수}(2026-12-21): 대상자 평소 수량 합을 넘는 몫은 먼저 room 사람에게(고르게), 그래도 남으면 대상자가 다(B안 그대로)
-  const left = { ...room }, spill = {};
+  //   room = {이름키: 틱톡 잔여로 더 받을 수 있는 수}(2026-12-21): 대상자 평소 수량 합을 넘는 몫은 먼저 room 사람에게(고르게)
+  //   12-22 사용자: 대상자도 평소 수량(cap)까지만. 그래도 남는 건 아무도 안 받음(left, 오전에 남김)
+  const left = { ...room }, spill = {}, capLeft = { ...cap };
   const list = idx.map((i, j) => {
     const n = probe.byLogic[i].matched, mem = mems[j], share = {};
-    let over = Math.max(0, n - mem.reduce((a, k) => a + (cap[k] || 0), 0)), x = 0;
+    let over = Math.max(0, n - mem.reduce((a, k) => a + (capLeft[k] || 0), 0)), x = 0;
     while (over > 0) {
       const k = Object.keys(left).filter(k => left[k] > 0).sort((a, b) => (spill[a] || 0) - (spill[b] || 0) || a.localeCompare(b))[0];
       if (!k) break;
       left[k]--; spill[k] = (spill[k] || 0) + 1; over--; x++;
     }
-    const m = n - x;
-    mem.forEach((k, q) => { share[k] = Math.floor(m / mem.length) + (q < m % mem.length ? 1 : 0); });
-    return { name: logics[i].name, seq: logics[i].seq, n, share, spill: x };
+    // 명단 순서로 한 건씩 돌아가며(평소 수량이 찬 사람은 건너뜀) = 넉넉한 날은 예전처럼 고르게, 홀수면 앞사람이 1건 더
+    let m = n - x;
+    mem.forEach(k => { share[k] = 0; });
+    for (let moved = true; m > 0 && moved;) {
+      moved = false;
+      for (const k of mem) { if (m > 0 && share[k] < (capLeft[k] || 0)) { share[k]++; m--; moved = true; } }
+    }
+    mem.forEach(k => { capLeft[k] = (capLeft[k] || 0) - share[k]; });
+    return { name: logics[i].name, seq: logics[i].seq, n, share, spill: x, left: m };
   });
   const sum = {};
   for (const x of list) for (const [k, v] of Object.entries(x.share)) sum[k] = (sum[k] || 0) + v;

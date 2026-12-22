@@ -126,11 +126,14 @@ function todayHtml(v) {
 <p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}${s.tt && !s.ttAbsorb ? `, 틱톡 ${s.tt}건 빼고` : ''}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${ttHtml(s)}${logicDiffHtml(s.logicDiff)}${preHtml(s.pre)}${soloHtml(s.solo, v.spill)}</section>`;
 }
 
-/** 틱톡(전량 로직) 줄(12-21 사용자: 기존 그룹 인원은 틱톡을 뺀 수량으로). 받을 사람이 없으면 경고 */
+/** 틱톡(전량 로직) 줄(12-21 사용자: 기존 그룹 인원은 틱톡을 뺀 수량으로, 12-22: 받는 사람도 기준 수량까지만, 넘는 틱톡은 남김) */
 function ttHtml(s) {
   if (!s.tt) return '';
-  if (s.ttAbsorb) return `<p class="hub-muted">틱톡 ${s.tt}건은 톡이즈4 몫입니다. 톡이즈1~3 수량은 틱톡을 뺀 DB로 나눴습니다.</p>`;
-  return `<div class="tzm-logicdiff"><strong>틱톡 ${s.tt}건은 일반 그룹 수량에서 뺐습니다.</strong> 오늘 받을 사람(15-14 틱톡 로직 대상자 중 출근한 톡이즈4)이 없어 계획에 넣지 않았습니다. 15-14 틱톡 로직 대상자를 확인해 주세요.</div>`;
+  const left = Math.min(s.tt, s.ttLeft || 0), give = s.tt - left;
+  const leftLine = left > 0 && s.ttAbsorb
+    ? `<div class="tzm-logicdiff"><strong>틱톡 ${left}건은 오전에 나가지 않고 남깁니다.</strong> 틱톡을 받는 사람도 하루 기준 수량(${s.base}건)까지만 받습니다. 남은 틱톡은 오후 분배나 손분배에서 써 주세요.</div>` : '';
+  if (s.ttAbsorb) return `<p class="hub-muted">틱톡 ${s.tt}건 중 ${give}건은 틱톡 로직 대상자 몫입니다. 톡이즈1~3 수량은 틱톡을 뺀 DB로 나눴습니다.</p>${leftLine}`;
+  return `<div class="tzm-logicdiff"><strong>틱톡 ${s.tt}건은 일반 그룹 수량에서 뺐습니다.</strong> 오늘 받을 사람(15-14 틱톡 로직 대상자 중 출근한 톡이즈4)이 없어 ${give > 0 ? `${give}건만 남는 틱톡을 받는 사람에게 주고 ${left}건은 남깁니다` : '계획에 넣지 않았습니다'}. 15-14 틱톡 로직 대상자를 확인해 주세요.</div>`;
 }
 
 function logicDiffHtml(d) {
@@ -147,11 +150,11 @@ function preHtml(p) {
   return `<p>15-14에서 먼저 도는 로직이 <strong>${p.total}</strong>건을 ${p.people}명에게 먼저 줍니다(${by}). 이 몫을 빼고 ② 비중을 냈습니다. 그 사람들의 ③ 수량은 이 몫을 더한 값입니다.</p>`;
 }
 
-/** 틱톡(전량 로직) 나누기 한 줄. 대상자 몫이 평소 수량을 넘으면 틱톡 잔여 로직 대상자(조수호)가 나머지 몫까지 먼저 받음 */
+/** 틱톡(전량 로직) 나누기 한 줄. 대상자 몫이 평소 수량을 넘으면 틱톡 잔여 로직 대상자(조수호)가 기준 수량까지 받고, 그래도 넘는 건 남김 */
 function soloHtml(solo, spill) {
   if (!solo || !solo.length) return '';
   const sp = (spill || []).map(x => `${esc(x.name)} ${x.n}건(남는 틱톡)`).join(' · ');
-  const lines = solo.map(x => `${esc(x.name)} ${x.n}건 → ${x.share.map(q => `${esc(q.name)} ${q.n}건`).join(' · ')}${x.spill > 0 && sp ? ' · ' + sp : ''}`);
+  const lines = solo.map(x => `${esc(x.name)} ${x.n}건 → ${x.share.map(q => `${esc(q.name)} ${q.n}건`).join(' · ')}${x.spill > 0 && sp ? ' · ' + sp : ''}${x.left > 0 ? ` · 남김 ${x.left}건` : ''}`);
   return `<p>${lines.join('<br>')}<br><span class="hub-muted">순차 분배 전에 이 로직만 이 수량대로 먼저 돌립니다. 같은 로직이라 대상자에게 섞여서 나갑니다.</span></p>`;
 }
 

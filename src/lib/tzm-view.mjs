@@ -248,10 +248,10 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   out.slack = slack;
   const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack }, pre: data.pre || [] });
   out.plan = plan;
-  out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap, tt: plan.tt || 0, ttAbsorb: !!plan.ttAbsorb };
+  out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap, tt: plan.tt || 0, ttAbsorb: !!plan.ttAbsorb, ttLeft: plan.ttLeft || 0 };
   // 전량 로직(틱톡) 나누기: 대상자 몫 + 틱톡 잔여 몫(12-21)
   const solo = ((plan.pre && plan.pre.solo) || []).filter(x => x.n > 0);
-  if (solo.length) out.summary.solo = solo.map(x => ({ name: x.name, n: x.n, share: Object.entries(x.share).map(([k, n]) => ({ name: k, n })), spill: x.spill || 0 }));
+  if (solo.length) out.summary.solo = solo.map(x => ({ name: x.name, n: x.n, share: Object.entries(x.share).map(([k, n]) => ({ name: k, n })), spill: x.spill || 0, left: x.left || 0 }));
   // 전 영업일과 달라진 15-14 로직(감시 프로그램이 불러올 때 비교, 12-17 사용자: 로직이 바뀌면 알려 주기)
   const ld = data.logicDiff;
   if (ld && Array.isArray(ld.lines) && ld.lines.length) out.summary.logicDiff = { since: ld.since || null, lines: ld.lines.map(String) };
