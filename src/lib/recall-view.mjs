@@ -37,7 +37,7 @@ const kstClock = now => new Date(msOf(now) + KST_MS).toISOString().slice(0, 19).
 
 // 설정에 없는 상품(톡이즈)의 단계 이름
 const STAGE_DEFAULT = { recall: '재콜', rerecall: '재재콜', collect: '회수콜' };
-const productName = (id, settings) => String((settings && settings.products && settings.products[id] && settings.products[id].label) || ({ english: '영어', second: '제2외국어', talkis: '톡이즈' })[id] || id).replace(/^뇌새김\s*/, '');
+const productName = (id, settings) => String((settings && settings.products && settings.products[id] && settings.products[id].label) || ({ english: '영어', seongnam: '영어 성남', second: '제2외국어', talkis: '톡이즈' })[id] || id).replace(/^뇌새김\s*/, '');
 const stageName = (id, sid, settings) => {
   const st = settings && settings.products && settings.products[id] && settings.products[id].stages;
   return ((Array.isArray(st) ? st : []).find(x => x && x.id === sid) || {}).label || STAGE_DEFAULT[sid] || sid;

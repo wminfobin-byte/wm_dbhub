@@ -114,13 +114,15 @@ function afExcludes(){let s='';try{s=localStorage.getItem('af_exclude')||'';}cat
 //  0 그룹 = 무조건 0으로 쓰는 그룹(H). 대상도 0 그룹도 아닌 그룹(B·C·D 등)은 써놓은 값 그대로
 const AF_DEFAULT_GROUPS={eng:'A, W',tz:''}, AF_ZERO_GROUPS=new Set(['H']);
 // 영어 오후 분배 역할 (실제 유입 DB 파일이 있을 때): 현황표 I열 값 → W / N / H
-const AF_DEFAULT_ROLES={w:'A, W',n:'B',h:'C, H'}, AF_DEFAULT_OPTS={hPer:10,base:false,baseN:2,wCap:35,wCapMon:40,dCap:10};
-// 전담 센터(2026-12-21 사용자): 이 센터는 매체코드에 이 단어가 든 DB만 1인 하루 상한(dCap, 오전 포함)까지 먼저 받고, 넘는 몫은 W·H·N으로
+const AF_DEFAULT_ROLES={w:'A, W',n:'B',h:'C, H'}, AF_DEFAULT_OPTS={hPer:10,base:false,baseN:2,wCap:35,wCapMon:40};
+// 전담 센터(2026-12-21 사용자): 이 센터는 매체코드에 이 단어가 든 DB만 받는다. 그날 요청이 없는 코드는 수량과 상관없이 전부(재콜과 같은 규칙),
+//   요청(코드별 「1인 n개 · 총 n개」)을 넣은 코드는 그 수량만 받고 나머지는 영어 쪽(W·H·N)으로. 1인만 넣으면 총 = 1인 × 출근 인원
+//   (오후에 없는 사람은 빠지고, 오전 반차·오전 결근은 0.5명. 1인 개수도 그 사람은 절반)
 const AF_DEFAULT_DEDI={center:'성남',codes:'galaxyB, ultra'};
 function afDedi(){let g={};try{g=JSON.parse(localStorage.getItem('af_dedi')||'{}')||{};}catch(e){}const d=Object.assign({},AF_DEFAULT_DEDI,g);
   d.words=String(d.codes||'').split(/[,\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);d.center=String(d.center||'').trim();return d;}
 function afSetDedi(k,v){let g={};try{g=JSON.parse(localStorage.getItem('af_dedi')||'{}')||{};}catch(e){}g[k]=String(v||'').trim();try{localStorage.setItem('af_dedi',JSON.stringify(g));}catch(e){}afRenderResult();}
-// 전담 센터 그날 요청(2026-12-21 사용자: 「ultra 1인 몇 개씩 총 n개 · galaxyB 1인 몇 개씩 총 n개」로 요청이 옴) — 코드 단어별 {per, tot}, 그날만
+// 전담 센터 그날 요청 — 코드 단어별 {per, tot}, 그날만(날짜가 다르면 없음)
 function afDediReq(){let g=null;try{g=JSON.parse(localStorage.getItem('af_dedi_req')||'null');}catch(e){}return g&&g.date===afBase()&&g.codes?g.codes:{};}
 function afSetDediReq(w,k,v){const c=afDediReq();const n=String(v==null?'':v).trim()===''?null:Math.max(0,Math.round(+v)||0);
   c[w]=Object.assign({},c[w],{[k]:n});if(c[w].per==null&&c[w].tot==null)delete c[w];
@@ -1188,20 +1190,24 @@ function afAllocRoles(pk,cols,all,ex,out){
   else Object.assign(U,afInflow.units);   // 코드를 모르는 옛 저장본: 전담 몫 없음
   const give=(p,k)=>{const c=colOf(k.split('|')[1]);p.cat[c]=(p.cat[c]||0)+1;p.amt++;U[k]--;};
   const E=Object.values(U).reduce((a,b)=>a+b,0);
-  // ⓪ 전담 센터 = 코드 단어가 든 DB를 1인 하루 상한(오전 포함, 오전 반차는 절반)까지 고르게. 남은 몫은 아래 W·H·N으로
-  //   그날 요청(코드별 1인 per개 · 총 tot개)이 있으면 그 코드는 요청대로(상한 규칙 대신): 한 사람 per개까지, 모두 합쳐 tot개까지, 고르게
+  // ⓪ 전담 센터 = 코드 단어가 든 DB를 오전 포함 하루 받은 수가 고르게(오전 반차는 절반 비율). 출근자가 없으면 그 DB는 아래 W·H·N으로(화면에 경고)
+  //   그날 요청이 있는 코드: 1인 per개(오전 반차·오전 결근은 절반)까지, 총 tot개까지(비우면 per × 출근 인원, 오전 반차·오전 결근 0.5명). 넘는 몫은 W·H·N으로
+  //   요청이 없는 코드: 수량과 상관없이 전부
   const dwOf=k=>{const x=k.split('|')[2]||'';return x.startsWith('D:')?x.slice(2):'';};
   const dKeys=Object.keys(U).filter(dwOf).sort(),dWant=dKeys.reduce((x,k)=>x+U[k],0);
-  const RQ=afDediReq(),dReq=[];
-  Dp.forEach(p=>{p.cap=Math.max(0,Math.round(O.dCap*p.f)-(p.am||0));p.how=D.center+' 전담';p.dc={};});
-  const pick=(L,lim)=>L.filter(p=>lim(p)).sort((a,b)=>a.amt/a.f-b.amt/b.f||b.score-a.score||a.bare.localeCompare(b.bare,'ko'))[0];
+  const RQ=afDediReq(),dReq=[],dHead=Dp.reduce((x,p)=>x+p.f,0);
+  Dp.forEach(p=>{p.how=D.center+' 전담';p.dc={};});
+  const dLoad=p=>((p.am||0)+p.amt)/p.f;
+  const pickD=ok=>Dp.filter(ok).sort((a,b)=>dLoad(a)-dLoad(b)||b.score-a.score||a.bare.localeCompare(b.bare,'ko'))[0];
   const giveD=(p,k)=>{const w=dwOf(k);p.dc[w]=(p.dc[w]||0)+1;give(p,k);};
   for(const w of D.words){const q=RQ[w];if(!q||(q.per==null&&q.tot==null))continue;
-    const ks=dKeys.filter(k=>dwOf(k)===w),have=ks.reduce((x,k)=>x+U[k],0),per=q.per==null?Infinity:q.per,tot=q.tot==null?Infinity:q.tot;
-    let n=0;for(const k of ks)while(U[k]>0&&n<tot){const p=pick(Dp,p=>(p.dc[w]||0)<per);if(!p)break;giveD(p,k);n++;}
-    dReq.push({w,label:(String(D.codes||'').split(/[,\s]+/).find(x=>x.toLowerCase()===w)||w),per:q.per,tot:q.tot,have,n});}
+    const ks=dKeys.filter(k=>dwOf(k)===w),have=ks.reduce((x,k)=>x+U[k],0);
+    const auto=q.tot==null&&q.per!=null?Math.round(q.per*dHead):null,tot=q.tot!=null?q.tot:auto!=null?auto:Infinity;
+    const capOf=p=>q.per==null?Infinity:Math.round(q.per*p.f);
+    let n=0;if(Dp.length)for(const k of ks)while(U[k]>0&&n<tot){const p=pickD(p=>(p.dc[w]||0)<capOf(p));if(!p)break;giveD(p,k);n++;}
+    dReq.push({w,label:(String(D.codes||'').split(/[,\s]+/).find(x=>x.toLowerCase()===w)||w),per:q.per??null,tot:q.tot??null,auto,have,n});}
   const reqW=new Set(dReq.map(x=>x.w));
-  for(const k of dKeys){if(reqW.has(dwOf(k)))continue;while(U[k]>0){const p=pick(Dp,p=>p.amt<p.cap);if(!p)break;giveD(p,k);}}
+  if(Dp.length)for(const k of dKeys){if(reqW.has(dwOf(k)))continue;while(U[k]>0)giveD(pickD(()=>true),k);}
   const dTot=Dp.reduce((x,p)=>x+p.amt,0);
   // ① W그룹 = 홈페이지 → 브랜드검색 → 타임보드 더위크 → ML0 → ML1 → ML2 순으로, 하루 상한(오전 포함 35개·월요일 40개)까지 고르게
   const isMon=new Date(afBase()+'T00:00:00').getDay()===1,wCap=isMon?O.wCapMon:O.wCap;
@@ -1237,7 +1243,7 @@ function afAllocRoles(pk,cols,all,ex,out){
   const list=ppl.sort((a,b)=>ord[a.role]-ord[b.role]||b.score-a.score||a.bare.localeCompare(b.bare,'ko'));
   list.forEach(p=>{p.total=p.amt;p.by={[col.c]:p.amt};});
   return {roleMode:true,catMode:!!cats.length,cats,infCol:0,infN:E,cols:[col],colTot:[E],total:E,elig:list,rest:[],S:N2.reduce((s,p)=>s+p.score,0),zero:[],notFound:[],
-    parts:{D:Dp.length,dTot,dWant,dReq,dRest:E-dTot,dCap:O.dCap,dCenter:D.center,dCodes:D.codes,dInSheet:all.some(isD),W:W.length,wTot,wWant,wCap,isMon,H:H.length,hTot,hLack,low5:afInflow.low5,N0:N0.length,bTot,b,N2:N2.length,nTot,left,miss:0}};
+    parts:{D:Dp.length,dHead,dTot,dWant,dReq,dRest:E-dTot,dCenter:D.center,dCodes:D.codes,dInSheet:all.some(isD),W:W.length,wTot,wWant,wCap,isMon,H:H.length,hTot,hLack,low5:afInflow.low5,N0:N0.length,bTot,b,N2:N2.length,nTot,left,miss:0}};
 }
 // 사업부마다: ① 대상 열 수량을 모두 합쳐 사람별 총 개수를 점수 비례로 ② 열별로는 남은 몫에 비례해 채운다
 // 오후 분배에서 50%를 받는 사람 이름(CMS·G열 오전 반차, 톡이즈 신입·전일 결근, 분배조정 100%가 아닌 사람) — 분배 현황 보고가 정상 평균에서 뺀다(2026-12-12 사용자)
@@ -1280,12 +1286,18 @@ function afAllocate(){
     const touched=new Set(cand.map(p=>p.r).concat(zero.map(r=>r.r)));
     if(pk==='eng'&&afInflow&&afInflow.eng>0&&afInflow.units){out.pools[pk]=afAllocRoles(pk,cols,all,ex,out);continue;}
     let infN=afInflow?afInflow[pk]:0,solo=null;
-    if(pk==='tz'&&afInflow&&afInflow.tzcode&&afTzPrevOk()&&afTzPrev.solo&&afTzPrev.solo.length){
+    // 틱톡(전량 로직) 건수는 늘 계약자 나눌 수량에서 뺀다(12-21 사용자: 기존 그룹 인원은 틱톡 빼고 — 15-14 일반 로직은 모두 틱톡 제외라 넣고 짜면 덜 나감).
+    //   오늘 오전 계산 기록이 있으면 그 전량 로직 조건과 톡이즈4 출근자, 없으면 매체코드 tiktok만 빼고 톡이즈4에게 따로 붙이지는 않음(noPrev)
+    if(pk==='tz'&&afInflow&&afInflow.tzcode){
+      const prevOk=!!(afTzPrevOk()&&afTzPrev.solo&&afTzPrev.solo.length);
+      const rules=prevOk?afTzPrev.solo:[{name:'틱톡',inner:'tiktok',innerEx:''}];
       const L=s=>String(s||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
-      let n=0;for(const [code,c] of Object.entries(afInflow.tzcode))if(afTzPrev.solo.some(l=>L(l.inner).some(w=>code.includes(w))&&!L(l.innerEx).some(w=>code.includes(w))))n+=c;
-      const t4=afTzPrev.t4||[];
-      solo={n,seq:afTzPrev.soloSeq||0,names:afTzPrev.solo.map(l=>l.name),t4:t4.map((name,i)=>({name,n:Math.floor(n/(t4.length||1))+(i<n%(t4.length||1)?1:0)}))};
-      infN=Math.max(0,infN-n);
+      let n=0;for(const [code,c] of Object.entries(afInflow.tzcode))if(rules.some(l=>L(l.inner).some(w=>code.includes(w))&&!L(l.innerEx).some(w=>code.includes(w))))n+=c;
+      if(prevOk||n>0){
+        const t4=prevOk?(afTzPrev.t4||[]):[];
+        solo={n,seq:prevOk?(afTzPrev.soloSeq||0):0,names:rules.map(l=>l.name),noPrev:!prevOk,t4:t4.map((name,i)=>({name,n:Math.floor(n/(t4.length||1))+(i<n%(t4.length||1)?1:0)}))};
+        infN=Math.max(0,infN-n);
+      }
     }
     const infCol=infN>0?Math.max(0,cols.findIndex(c=>c.label.includes('오후'))):-1;   // 유입 DB는 구분 없이 「오후」 열(없으면 첫 대상 열)로
     let colTot=cols.map((c,ci)=>{const k=c.c+'|'+pk;return k in afTotOv?afTotOv[k]:ci===infCol?infN:all.filter(r=>touched.has(r.r)).reduce((s,r)=>s+r.vals[c.c],0);});
@@ -1458,6 +1470,7 @@ function afRenderResult(){
       if(P.solo&&P.solo.n){const t4=P.solo.t4.filter(x=>x.n);
         const sp=(P.solo.spill||[]).filter(x=>x.n>0);
         h+=t4.length?`<div class="af-sum">전량 로직(${afEsc(P.solo.names.join('·'))}) <b>${P.solo.n}건</b>은 계약자 나눌 수량에서 빼고 톡이즈4에게 보냅니다: ${t4.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}${sp.length?` · 남는 틱톡 ${sp.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}(같은 로직에서 섞여 나감)`:''}</div>`
+          :P.solo.noPrev?`<div class="af-warn">⚠ 틱톡 ${P.solo.n}건은 계약자 나눌 수량에서 뺐습니다. 오늘 오전 분배 기록이 없어 톡이즈4에게 따로 더하지 못했습니다. 15-14 틱톡 로직 대상자의 한도를 확인해 주세요.</div>`
           :`<div class="af-warn">⚠ 전량 로직(${afEsc(P.solo.names.join('·'))}) ${P.solo.n}건은 계약자 몫에서 뺐지만 오늘 톡이즈4 출근자가 없어 나가지 않습니다. 15-14 그룹에 하위전담이 있는지 확인해 주세요.</div>`;}
       else if(afInflow&&afInflow.tz&&!afTzPrevOk())h+=`<div class="af-warn">⚠ 오늘 톡이즈 오전 분배 데이터가 없어 틱톡(전량 로직)을 나눌 수량에서 빼지 못했습니다.</div>`;
       const M=afTzMan(),ovN=Object.keys(M.ov).length;
@@ -1469,16 +1482,18 @@ function afRenderResult(){
       const R=afRoles(),O=afOpts(),Q=P.parts,wi=afInflow.w,inp=(k,v,w)=>`<input class="pv-input tg-in" style="width:${w||60}px" value="${afEsc(v)}" onchange="afSetRole('${k}',this.value)">`;
       h+=`<div class="af-tots"><label class="af-tot"><span>W그룹(I열)</span>${inp('w',R.w)}</label><label class="af-tot"><span>N그룹</span>${inp('n',R.n)}</label><label class="af-tot"><span>H그룹</span>${inp('h',R.h)}</label>
         <label class="af-tot"><span>W 하루 최대</span><input class="pv-input tg-in" type="number" min="0" style="width:55px;text-align:right" value="${O.wCap}" onchange="afSetOpt('wCap',this.value)"> 개 <span class="tg-src">월요일</span><input class="pv-input tg-in" type="number" min="0" style="width:55px;text-align:right" value="${O.wCapMon}" onchange="afSetOpt('wCapMon',this.value)"> 개</label>
-        <label class="af-tot"><span>전담 센터</span><input class="pv-input tg-in" style="width:55px" value="${afEsc(afDedi().center)}" placeholder="없음" onchange="afSetDedi('center',this.value)"><span class="tg-src">코드</span><input class="pv-input tg-in" style="width:110px" value="${afEsc(afDedi().codes)}" onchange="afSetDedi('codes',this.value)"><span class="tg-src">1인 하루 최대</span><input class="pv-input tg-in" type="number" min="0" style="width:50px;text-align:right" value="${O.dCap}" onchange="afSetOpt('dCap',this.value)"> 개</label>
+        <label class="af-tot"><span>전담 센터</span><input class="pv-input tg-in" style="width:55px" value="${afEsc(afDedi().center)}" placeholder="없음" onchange="afSetDedi('center',this.value)"><span class="tg-src">코드</span><input class="pv-input tg-in" style="width:110px" value="${afEsc(afDedi().codes)}" onchange="afSetDedi('codes',this.value)"><span class="tg-src">요청 없으면 DB 전부</span></label>
         <label class="af-tot"><span>H 1인당</span><input class="pv-input tg-in" type="number" min="0" style="width:60px;text-align:right" value="${O.hPer}" onchange="afSetOpt('hPer',this.value)"> 개</label>
         <label class="af-tot"><input type="checkbox" ${O.base?'checked':''} onchange="afSetOpt('base',this.checked)"><span title="N그룹 모두(0점자 포함)에게 먼저 깔고, 남은 수량은 2점 이상자에게 점수 비례">N 모두 기본</span><input class="pv-input tg-in" type="number" min="0" style="width:50px;text-align:right" value="${O.baseN}" onchange="afSetOpt('baseN',this.value)"> 개씩</label></div>`;
       const dLbl=afEsc(Q.dCenter)+' 전담',dCd=afEsc(String(Q.dCodes||'').split(/[,\s]+/).filter(Boolean).join('·'));
       if(Q.dCenter){
-        const RQ=afDediReq(),DD=afDedi(),lab=w=>String(DD.codes||'').split(/[,\s]+/).find(x=>x.toLowerCase()===w)||w;
-        h+=`<div class="af-tots"><span class="af-tot" style="align-self:center"><b>${dLbl} 오늘 요청</b></span>${DD.words.map(w=>{const q=RQ[w]||{},num=(k,v)=>`<input class="pv-input tg-in" type="number" min="0" style="width:50px;text-align:right${v!=null?';border-color:#4361ee':''}" value="${v!=null?v:''}" onchange="afSetDediReq('${afEsc(w)}','${k}',this.value)">`;
-          return `<label class="af-tot"><span>${afEsc(lab(w))}</span>1인 ${num('per',q.per)} 개 · 총 ${num('tot',q.tot)} 개</label>`;}).join('')}<span class="tg-src" style="align-self:center">요청이 온 대로 넣으면 그 수량만 ${afEsc(Q.dCenter)}에 먼저 나눕니다(오늘만). 비우면 오전 포함 1인 하루 ${Q.dCap}개까지</span></div>`;
-        const reqTxt=(Q.dReq||[]).map(x=>`${afEsc(x.label)} ${x.n}건${x.per!=null?` (1인 ${x.per}개`:' ('}${x.tot!=null?`${x.per!=null?' · ':''}총 ${x.tot}개`:''} 요청)${x.tot!=null&&x.have<x.tot?` <b style="color:#dc2626">— 15-1에 ${x.have}건뿐</b>`:''}`).join(' · ');
-        h+=`<div class="af-sum">${dLbl} <b>${Q.D}명 · ${Q.dTot}건</b>${reqTxt?' — '+reqTxt:''} <span class="tg-src">(${dCd} ${Q.dWant}건 중${(Q.dReq||[]).length<String(Q.dCodes||'').split(/[,\s]+/).filter(Boolean).length?`, 요청 없는 코드는 오전 포함 1인 하루 ${Q.dCap}개까지`:''}${Q.dWant>Q.dTot?` · 남은 ${Q.dWant-Q.dTot}건은 W·H·N으로`:''})</span>
+        const RQ=afDediReq(),DD=afDedi(),lab=w=>String(DD.codes||'').split(/[,\s]+/).find(x=>x.toLowerCase()===w)||w,hd=Math.round(Q.dHead*10)/10;
+        h+=`<div class="af-tots"><span class="af-tot" style="align-self:center"><b>${dLbl} 오늘 요청</b></span>${DD.words.map(w=>{const q=RQ[w]||{},auto=q.tot==null&&q.per!=null?Math.round(q.per*Q.dHead):null,
+            num=(k,v,a)=>`<input class="pv-input tg-in" type="number" min="0" style="width:50px;text-align:right${v!=null?';border-color:#4361ee':a!=null?';color:#64748b':''}" value="${v!=null?v:a!=null?a:''}"${a!=null&&v==null?` title="자동: 1인 ${q.per}개 × 출근 ${hd}명"`:''} onchange="afSetDediReq('${afEsc(w)}','${k}',this.value)">`;
+          return `<label class="af-tot"><span>${afEsc(lab(w))}</span>1인 ${num('per',q.per)} 개 · 총 ${num('tot',q.tot,auto)} 개</label>`;}).join('')}<span class="tg-src" style="align-self:center">요청이 온 코드만 넣으면 그 수량만 ${afEsc(Q.dCenter)}에, 나머지는 영어 쪽으로 나눕니다(오늘만). 1인만 넣으면 총 = 1인 × 출근 ${hd}명(오전 반차·오전 결근 0.5명, 오후에 없는 사람 제외). 비운 코드는 ${afEsc(Q.dCenter)}이 전부 받습니다</span></div>`;
+        const reqTxt=(Q.dReq||[]).map(x=>{const t=x.tot!=null?x.tot:x.auto;return `${afEsc(x.label)} ${x.n}건${x.per!=null?` (1인 ${x.per}개`:' ('}${t!=null?`${x.per!=null?' · ':''}총 ${t}개${x.auto!=null&&x.tot==null?'(자동)':''}`:''} 요청)${t!=null&&x.have<t?` <b style="color:#dc2626">— 15-1에 ${x.have}건뿐</b>`:''}`;}).join(' · ');
+        const noReq=DD.words.filter(w=>!(Q.dReq||[]).some(x=>x.w===w)).map(lab);
+        h+=`<div class="af-sum">${dLbl} <b>${Q.D}명 · ${Q.dTot}건</b>${reqTxt?' — '+reqTxt:''} <span class="tg-src">(${dCd} ${Q.dWant}건 중${noReq.length?` · 요청 없는 ${afEsc(noReq.join('·'))}는 전부`:''}${Q.dWant>Q.dTot?` · 요청을 넘는 ${Q.dWant-Q.dTot}건은 영어 쪽(W·H·N)으로`:''})</span>
           · 나머지 인원(W·H·N)이 나눌 수량 <b>${Q.dRest}건</b> <span class="tg-src">= 유입 ${Q.dRest+Q.dTot} − ${afEsc(Q.dCenter)} ${Q.dTot}</span></div>`;
       }
       if(Q.dCenter&&!Q.dInSheet)h+=`<div class="af-warn">⚠ 현황표에 ${afEsc(Q.dCenter)} 사람이 없어 ${dCd} ${Q.dWant}건을 다른 상담원에게 나눴습니다. 기준표에 「(R_${afEsc(Q.dCenter)})이름」 줄을 넣어 주세요.</div>`;
@@ -1490,7 +1505,7 @@ function afRenderResult(){
       if(!Q.W&&Q.wWant)h+=`<div class="af-warn">⚠ W그룹 인원이 없어 W 몫 ${Q.wWant}건을 N그룹 점수 분배로 돌렸습니다.</div>`;
       if(Q.hLack>0)h+=`<div class="af-warn">⚠ ML5계열이 모자라 H그룹에 ${Q.hLack}건을 덜 주었습니다.</div>`;
       if(Q.left>0)h+=`<div class="af-warn">⚠ 2점 이상인 N그룹이 없어 ${Q.left}건이 나눠지지 않습니다.</div>`;
-      if(P.catMode)h+=`<div class="tg-help">현황표에는 영어 대상자의 「${afEsc(P.cols[0].label)}」 한 칸에 합계로 씁니다(항목별 수량은 아래 표에만 보입니다). 전담 센터 = 매체코드에 정한 단어가 든 DB를 1인 하루 상한까지 먼저(남으면 아래로), W = 홈페이지 → 브랜드검색 → 타임보드 더위크 → ML0 → ML1 → ML2 순으로 하루 상한까지, H = ML5계열, N = 남은 DB를 모두 섞어 무작위(같은 날·같은 파일이면 같은 결과).</div>`;
+      if(P.catMode)h+=`<div class="tg-help">현황표에는 영어 대상자의 「${afEsc(P.cols[0].label)}」 한 칸에 합계로 씁니다(항목별 수량은 아래 표에만 보입니다). 전담 센터 = 매체코드에 정한 단어가 든 DB를 전부(그날 요청을 넣은 코드는 그 수량만, 넘는 몫은 아래로), W = 홈페이지 → 브랜드검색 → 타임보드 더위크 → ML0 → ML1 → ML2 순으로 하루 상한까지, H = ML5계열, N = 남은 DB를 모두 섞어 무작위(같은 날·같은 파일이면 같은 결과).</div>`;
       if(Q.miss)h+=`<div class="af-warn">⚠ 항목 수량이 모자라 ${Q.miss}건을 항목 열에 못 썼습니다.</div>`;
     }else
     {const mi=P.manInfo,d=mi?P.total-mi.base:0;

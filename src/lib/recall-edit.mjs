@@ -13,7 +13,7 @@ const KST_MS = 9 * 3600e3;
 const kstDay = now => new Date((now instanceof Date ? now.getTime() : +now) + KST_MS).toISOString().slice(0, 10);
 
 /** 상품 id → '영어'(설정 이름에서 「뇌새김」을 뺌) */
-export const prodName = (settings, id) => String((settings && settings.products && settings.products[id] && settings.products[id].label) || ({ english: '영어', second: '제2외국어', talkis: '톡이즈' })[id] || id).replace(/^뇌새김\s*/, '');
+export const prodName = (settings, id) => String((settings && settings.products && settings.products[id] && settings.products[id].label) || ({ english: '영어', seongnam: '영어 성남', second: '제2외국어', talkis: '톡이즈' })[id] || id).replace(/^뇌새김\s*/, '');
 const stagesOf = (settings, p) => ((settings.products[p] && settings.products[p].stages) || []).map((s, i) => ({ id: s.id, label: s.label || s.id, key: `${p}.${s.id}`, i }));
 const valOf = (m, key) => (isObj(m) && (m[key] === 'in' || m[key] === 'ex') ? m[key] : '');
 

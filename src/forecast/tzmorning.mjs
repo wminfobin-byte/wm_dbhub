@@ -123,7 +123,14 @@ function todayHtml(v) {
   if (!s) return '';
   const per = s.capDay ? `${s.avg.toFixed(2)} → 상한 ${s.cap}개(상한을 넘는 날)` : `${s.avg.toFixed(2)} → ${s.base}개`;
   return `<section class="hub-card"><h3>① 오늘 현황</h3>
-<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${logicDiffHtml(s.logicDiff)}${preHtml(s.pre)}${soloHtml(s.solo, v.spill)}</section>`;
+<p>보유 <strong>${s.all}</strong>건(상위 ${s.hi}, 4계열 ${s.m4}, 5·6계열 ${s.m56}${s.tt && !s.ttAbsorb ? `, 틱톡 ${s.tt}건 빼고` : ''}) · 인원 ${heads(s.heads)} · 1인당 ${per}</p>${ttHtml(s)}${logicDiffHtml(s.logicDiff)}${preHtml(s.pre)}${soloHtml(s.solo, v.spill)}</section>`;
+}
+
+/** 틱톡(전량 로직) 줄(12-21 사용자: 기존 그룹 인원은 틱톡을 뺀 수량으로). 받을 사람이 없으면 경고 */
+function ttHtml(s) {
+  if (!s.tt) return '';
+  if (s.ttAbsorb) return `<p class="hub-muted">틱톡 ${s.tt}건은 톡이즈4 몫입니다. 톡이즈1~3 수량은 틱톡을 뺀 DB로 나눴습니다.</p>`;
+  return `<div class="tzm-logicdiff"><strong>틱톡 ${s.tt}건은 일반 그룹 수량에서 뺐습니다.</strong> 오늘 받을 사람(15-14 틱톡 로직 대상자 중 출근한 톡이즈4)이 없어 계획에 넣지 않았습니다. 15-14 틱톡 로직 대상자를 확인해 주세요.</div>`;
 }
 
 function logicDiffHtml(d) {

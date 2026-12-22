@@ -128,11 +128,35 @@ export function tzmPlan(args = {}) {
   return planPre(args, from);
 }
 
+/** 일반 그룹 몫에서 뺄 DB인지(12-21 사용자: 기존 그룹 인원은 틱톡을 뺀 수량으로). 15-14 일반 로직(상위·4계열·5계열·잔량)은 모두 틱톡 제외라
+ *  틱톡을 넣고 짜면 그만큼 덜 나간다. 전량 로직(대상자 유무 상관없이)의 내부코드 조건, 전량 로직이 없으면 매체코드에 tiktok */
+export function tzmSoloTest(pre = []) {
+  const solo = (pre || []).filter(tzmIsSolo);
+  const rules = solo.length ? solo : [{ inner: 'tiktok', innerEx: '' }];
+  const list = v => String(v == null ? '' : v).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const R = rules.map(l => ({ inc: list(l.inner), exc: list(l.innerEx) }));
+  return row => {
+    const code = String(row && row[2] != null ? row[2] : '').toLowerCase();
+    return !!code && R.some(r => r.inc.some(c => code.includes(c)) && !r.exc.some(c => code.includes(c)));
+  };
+}
+
 function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = [] } = {}, roomFrom = null) {
-  const p1 = planCore({ date, inflow, people, adjust, settings });
+  // 틱톡(전량 로직 DB)은 일반 그룹 몫에 넣지 않는다(12-21 사용자). 톡이즈4(전량 로직 대상자)가 받는 날은 평소 수량을 전체로 잡고
+  //   (그래야 톡이즈4 평소 수량이 다른 사람과 같음) 일반 인원은 아래 2차 계산에서 틱톡을 뺀 DB로 나눈다.
+  //   받을 사람이 없는 날(대상자 없음·톡이즈4 모두 휴무)은 처음부터 틱톡을 빼고 1인 수량·상한일·커트라인을 잡는다.
+  //   보류는 15-1에서 시각으로 걸려 커트라인 뒤 틱톡도 같이 보류되므로 보류 건수는 틱톡까지 센다
+  const isTT = tzmSoloTest(pre);
+  const regular = inflow.filter(r => !isTT(r)), tt = inflow.length - regular.length;
+  const pAll = planCore({ date, inflow, people, adjust, settings });
   // 전량 로직(틱톡)에 톡이즈4가 있으면 톡이즈4가 아닌 대상자(조수호)는 「남을 때만」 받는 사람(12-21 사용자: 같은 로직 안에서 같이 나가게).
   //   평소 몫 나누기·앞 로직 계산에서는 빼고, 남는 틱톡만 room 안에서 준다
-  const { logics, spill } = tzmSoloExtra(pre, p1.people);
+  const { logics, spill } = tzmSoloExtra(pre, pAll.people);
+  const sendOf = m => { const r = pAll.people.find(x => nameKey(x.name) === nameKey(m)); return r ? r.send : 0; };
+  const absorb = tt > 0 && logics.some(l => tzmIsSolo(l) && l.members.some(m => sendOf(m) > 0));
+  const p1 = absorb || !tt ? pAll : planCore({ date, inflow: regular, people, adjust, settings });
+  p1.tt = tt; p1.ttAbsorb = absorb;
+  if (p1 !== pAll && p1.cutoff) { const cm = p1.cutoff.slice(0, 16); p1.holdN = inflow.filter(r => r[0] && String(r[0]).slice(0, 16) > cm).length; }
   if (!logics.length) return { ...p1, pre: null };
   // 앞 로직(15-14에서 「톡이즈 상위」보다 위, 메타·G3 등)이 먼저 가져갈 DB를 뺀다(12-17 사용자).
   // 그 사람 수량(1차 계산)만큼 오래된 DB부터 채운다고 보고, 상한일이면 커트라인까지만 본다
@@ -162,7 +186,7 @@ function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = 
   if (!t.total) return { ...p1, pre: t, spill: spillOut };
   const scale = {};
   for (const [k, g] of Object.entries(t.got)) scale[k] = cap[k] > 0 ? Math.max(0, 1 - g / cap[k]) : 0;
-  const rest = eligible.filter((r, i) => !t.taken.has(i));
+  const rest = eligible.filter((r, i) => !t.taken.has(i) && !isTT(r));   // 톡이즈4가 못 받은 틱톡도 일반 몫에는 안 넣음(일반 로직은 틱톡 제외)
   // 2차: 남은 DB·남은 인원으로 비중. 상한일 판단·커트라인·보류는 1차 값(보류는 전체 DB에 거는 것이라)
   const p2 = planCore({ date, inflow: rest, people, adjust, settings: { ...settings, cap: Infinity }, scale, base: p1.capDay ? p1.base : null });
   const out = p2.people.map((r, i) => {
@@ -181,7 +205,7 @@ function planPre({ date, inflow = [], people = [], adjust = [], settings, pre = 
     const x = so.spill[nameKey(r.name)] || 0;
     return x ? { ...r, spill: x, reason: [r.reason, `틱톡 잔여 ${x}건 따로`].filter(Boolean).join(', ') } : r;
   });
-  return { ...p2, counts: p1.counts, headSum: p1.headSum, avg: p1.avg, capDay: p1.capDay, total: p1.total, cutoff: p1.cutoff, holdN: p1.holdN, base: p1.base, people: out, pre: t, spill: spillOut };
+  return { ...p2, counts: p1.counts, headSum: p1.headSum, avg: p1.avg, capDay: p1.capDay, total: p1.total, cutoff: p1.cutoff, holdN: p1.holdN, base: p1.base, tt, ttAbsorb: p1.ttAbsorb, people: out, pre: t, spill: spillOut };
 }
 
 const ALL_AGE = ['10', '20', '30', '40', '50', '60', '00'];

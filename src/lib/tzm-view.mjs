@@ -248,7 +248,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   out.slack = slack;
   const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack }, pre: data.pre || [] });
   out.plan = plan;
-  out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap };
+  out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap, tt: plan.tt || 0, ttAbsorb: !!plan.ttAbsorb };
   // 전량 로직(틱톡) 나누기: 대상자 몫 + 틱톡 잔여 몫(12-21)
   const solo = ((plan.pre && plan.pre.solo) || []).filter(x => x.n > 0);
   if (solo.length) out.summary.solo = solo.map(x => ({ name: x.name, n: x.n, share: Object.entries(x.share).map(([k, n]) => ({ name: k, n })), spill: x.spill || 0 }));
