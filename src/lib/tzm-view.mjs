@@ -302,10 +302,6 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   if ((data.notInCodi || []).length) out.warnings.push(`그룹에는 있는데 코디 관리에 없는 코디 ${data.notInCodi.length}명(user_key ${data.notInCodi.join(', ')})은 명단에 넣지 못했습니다`);
   if ((data.dupAtt || []).length) out.warnings.push(`2-8에 같은 이름이 두 줄인 사람 ${data.dupAtt.length}명: ${data.dupAtt.join(', ')} (첫 줄을 씁니다)`);
   const extra = tzmSoloExtra(data.pre, data.people).spill;
-  for (const l of extra) for (const m of l.members) {
-    const r = out.rows.find(q => nameKey(q.name) === nameKey(m));
-    if (r && !r.absent && !(r.ratio > 0 && r.ratio < 1)) out.warnings.push(`「${l.name}」 대상자 ${r.name}에게 오늘 분배조정(50% 등)이 없어 남는 틱톡을 주지 않습니다. 남는 틱톡은 톡이즈4가 받습니다`);
-  }
   const noKey = out.rows.filter(r => !r.key).map(r => r.name);
   if (noKey.length) out.warnings.push(`user_key가 없는 사람: ${noKey.join(', ')}`);
 
@@ -314,7 +310,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   for (const r of out.rows) if (r.key) send[r.key] = r.send;
   const hold = out.hold ? { cutoff: out.hold.cutoff, n: out.hold.n } : null;
   // 전량 로직(틱톡) 먼저 돌리기(12-21): 실행 때 순차 분배 전에 그 로직만, 대상자 한도 = 받은 수 + 몫으로 돌려 계획한 건수가 섞여 나가게.
-  //   give = 대상자 전원(몫 0인 사람 포함 = 이 단계에서 안 받게). extra = 남을 때만 받는 사람(조수호) → 끝나면 한도 = 계획 + 실제로 받은 수
+  //   give = 대상자 전원(몫 0인 사람 포함 = 이 단계에서 안 받게). extra = 평소 수량에 더해 틱톡을 받는 사람(조수호, 12-22) → 끝나면 한도 = 계획 + 실제로 받은 수
   const rowOf = m => out.rows.find(q => nameKey(q.name) === nameKey(m));
   const spill = [], first = [];
   for (const x of plan.spill || []) { const r = rowOf(x.name); if (r && r.key) spill.push({ name: r.name, key: r.key, seq: +x.seq, logic: x.logic, n: x.n }); }

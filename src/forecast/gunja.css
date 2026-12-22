@@ -16,3 +16,8 @@
 .gj-bad { color: var(--bad); }
 .gj-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .gj-png { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.gj-band.ok { background: var(--ok-soft); color: var(--ok); }
+.gj-nowrap { white-space: nowrap; }
+.gj-codes td { line-height: 1.9; }
+.gj-code { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--line2); color: var(--ink); font-size: var(--fs-small); margin: 0 2px 2px 0; }
+.gj-codes-in { width: 100%; min-width: 260px; box-sizing: border-box; font: inherit; font-size: var(--fs-table); padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }

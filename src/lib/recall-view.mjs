@@ -7,6 +7,7 @@
 //   cms_recall_request.json (허브가 씀, 읽으면 지워짐), 설정 재콜분배_설정.json (허브가 씀)
 // 부르는 쪽: 「재콜 분배」 화면(src/forecast/recall.mjs). 파일 모양은 cms_auto/recall_bridge.mjs·recall.mjs(planBody·unitsStatus·handleRequest)·recall_engine.mjs(runUnits) 참고.
 //   기본 설정(rclDefaults)도 cms_auto/recall_rules.mjs DEFAULT_SETTINGS를 옮겨 둔 것이다(테스트가 같은지 본다).
+import { weeklyErrors, weeklyPathText } from './gunja-edit.mjs';
 
 // 톡이즈 오전 분배(tzm-view.mjs TZM_BRIDGE)와 같은 통로. 그 모듈을 끌어오지 않게 글로 둔다(테스트가 같은지 본다)
 export const RCL_BRIDGE = '04_영업관리실 성과/09_WM_데일리 성과 RAW/데일리 성과 메일 발송 자료/';
@@ -194,6 +195,7 @@ export function editErrors(draft) {
       else if (v !== 'in' && v !== 'ex') errs.push(`코드 ${code} ${k}: 값은 in 또는 ex여야 합니다.`);
     }
   }
+  if (settings.weekly != null) errs.push(...weeklyErrors(settings.weekly));   // 군자 분배(헬프콜) 코드, 12-22
   return errs;
 }
 
@@ -312,6 +314,8 @@ const inEx = v => (v === 'in' ? '포함' : v === 'ex' ? '제외' : '빈칸');
 
 function pathText(p, settings) {
   const k = String(p).split('.');
+  const wk = weeklyPathText(p, settings);
+  if (wk) return wk;
   if (k[0] === 'codes') return k.length >= 4 ? `코드 ${k[1]} ${unitLabel(k.slice(2).join('.'), settings)}` : k.length === 2 ? `코드 ${k[1]}` : '코드표';
   if (k[0] === 'common') return k[1] ? FIELD_LABEL[k[1]] || k[1] : '공통 설정';
   if (k[0] === 'products' && k[1]) {
@@ -329,6 +333,7 @@ function pathText(p, settings) {
 function valueText(v, p, settings) {
   const k = String(p).split('.'), field = k[k.length - 1];
   if (k[0] === 'codes' && k.length >= 4) return inEx(v);
+  if (k[0] === 'weekly' && k.length === 1) return v == null ? '프로그램 고정값' : '허브에서 저장한 값';
   if (field === 'maxCount' && (v == null || v === 0)) return '제한 없음';
   if (v == null) return '없음';
   if (k[0] === 'codes' && k.length === 2 && isObj(v)) {

@@ -31,10 +31,10 @@ export const UP_ASSETS = [
 export const TZM_ASSETS = ['src/forecast/tzmorning.mjs', 'src/lib/tzm-view.mjs', 'src/lib/tzm-calc.mjs', 'src/lib/tzm-groups.mjs', 'src/forecast/tzmorning.css'];
 
 /** 재콜 분배 화면이 끌어오는 파일(예상 엔진·목표 도구·톡이즈 오전 분배 모델·차트 없음). index.html HUB_RCL 목록과 같아야 함 */
-export const RCL_ASSETS = ['src/forecast/recall.mjs', 'src/forecast/recall-settings.mjs', 'src/lib/recall-view.mjs', 'src/lib/recall-edit.mjs', 'src/forecast/recall.css'];
+export const RCL_ASSETS = ['src/forecast/recall.mjs', 'src/forecast/recall-settings.mjs', 'src/lib/recall-view.mjs', 'src/lib/recall-edit.mjs', 'src/lib/gunja-edit.mjs', 'src/forecast/recall.css'];
 
 /** 군자 분배 관리 화면이 끌어오는 파일(재콜 화면 파일은 recall-view만 가져옴). index.html HUB_GJA 목록과 같아야 함 */
-export const GJA_ASSETS = ['src/forecast/gunja.mjs', 'src/lib/gunja-view.mjs', 'src/lib/recall-view.mjs', 'src/forecast/gunja.css'];
+export const GJA_ASSETS = ['src/forecast/gunja.mjs', 'src/lib/gunja-view.mjs', 'src/lib/recall-view.mjs', 'src/lib/recall-edit.mjs', 'src/lib/gunja-edit.mjs', 'src/forecast/gunja.css'];
 
 /** importer(name) → 모듈. 같은 화면은 한 번만 받고, 못 받으면 다음에 다시 시도한다.
  *  open.prefetch(r): 메뉴에 마우스를 올리거나 초점이 가면 모듈을 받고 그 모듈의 prefetch(데이터·차트 받기)를 한 번 부른다. 실패는 조용히(클릭 때 다시). */

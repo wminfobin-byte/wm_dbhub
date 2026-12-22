@@ -1,11 +1,18 @@
-// 이 파일이 하는 일: 「재콜 › 군자 분배 관리」 메뉴 화면(보기만). 이번 주 헬프콜·헬프재콜 계획 → 지난 결과(표기일 고르기) → 공유 표 그림.
-//   글·표는 src/lib/gunja-view.mjs가 만들고, 여기서는 공용폴더 파일을 읽어 그린다. 쓰는 것 없음. 화면을 열면 읽고 15초마다 다시 읽는다.
+// 이 파일이 하는 일: 「재콜 › 군자 분배 관리」 메뉴 화면. 이번 주 헬프콜·헬프재콜 계획 → 포함·제외 코드(고치기, 12-22) → 지난 결과(표기일 고르기) → 공유 표 그림.
+//   글·표는 src/lib/gunja-view.mjs·gunja-edit.mjs가 만들고, 여기서는 공용폴더 파일을 읽어 그린다. 화면을 열면 읽고 15초마다 다시 읽는다(코드를 고치는 중에는 다시 그리지 않음).
+//   코드 저장은 「재콜 분배 관리」와 같은 설정 파일·같은 순서(저장 바로 앞에 다시 읽기 → planSave(rev 확인) → 쓰기 → 다시 읽어 내 저장인지 확인). 권한 「재콜 설정 바꾸기」.
 // 읽고 쓰는 저장소 키: 없음
 // 부르는 감시 프로그램 파일: 공용폴더 RAW\데일리 성과 메일 발송 자료\ recall_plan.json·recall_result.json(읽기),
 //   재콜 분배 이력\recall_YYYYMM.json·헬프콜_YYMMDD.png(읽기, 지난 표기일·공유 표 그림) — cms_auto 주 1회 헬프콜 분배가 씀.
-import { fs } from '../app/session.mjs';
-import { RCL_BRIDGE, RCL_FILES, historyFileOf, dayOf } from '../lib/recall-view.mjs';
+//   설정 재콜분배_설정.json(읽기·쓰기, settings.weekly) — cms_auto recall_weekly_rules.mjs가 그날 밤 읽음
+import { fs, auth, log } from '../app/session.mjs';
+import { can } from '../lib/accounts.mjs';
+import { RCL_BRIDGE, RCL_FILES, RCL_SETTINGS_PATH, historyFileOf, dayOf, settingsFileOf, editErrors, rclDefaults } from '../lib/recall-view.mjs';
+import { planSave, verifySaved, SAVE_RACE } from '../lib/recall-edit.mjs';
 import { weeklyPlanView, weeklyResultView, weeklyDays, sharePngOf, weekDayLabel, shouldReloadPng, pngStale } from '../lib/gunja-view.mjs';
+import { GJ_ROWS, weeklyFrom, codeRows, parseCodes, withCodes, codeChangeLines } from '../lib/gunja-edit.mjs';
+
+const MENU = '군자 분배 관리';
 
 const REFRESH_MS = 15000;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,6 +51,12 @@ async function reload(S) {
     S.plan = plan || S.plan; S.result = result || S.result;
     S.readErr = '';
   } catch (e) { S.readErr = '공용폴더 파일을 읽지 못했습니다: ' + errText(e); }
+  // 재콜 설정 파일(코드). 좋은 파일을 읽은 적이 있는데 지금 깨져 보이면 쓰는 중으로 보고 앞의 것을 둔다(재콜 분배 관리와 같음)
+  let sf;
+  try { sf = settingsFileOf(await fs.readText(r.handle, RCL_SETTINGS_PATH)); } catch (e) { sf = { kind: 'bad', why: '설정 파일을 읽지 못했습니다: ' + errText(e) }; }
+  if (sf.kind === 'file') { S.setFile = sf.file; S.setKind = 'file'; S.setWhy = ''; }
+  else if (sf.kind === 'missing') { S.setFile = null; S.setKind = 'missing'; S.setWhy = ''; }
+  else if (S.setKind !== 'file') { S.setKind = 'bad'; S.setWhy = sf.why; }
   // 고른 날(없으면 가장 최근 표기일)의 그림·지난 달 보관 파일
   const D = shownDay(S);
   if (D) {
@@ -86,15 +99,13 @@ export function planHtml(S) {
   if (v.none) body = `<p class="hub-muted">${esc(v.text)}</p>`;
   else {
     const rows = v.bundles.map(b => `<tr><td>${esc(b.label || b.product)}</td><td>${esc(b.helpDay)}</td><td>${esc(b.newDay)}</td><td>${esc(b.steps)}</td></tr>`).join('');
-    const codes = [['helpRecall', '헬프재콜'], ['brain', '뇌새김'], ['talkis', '톡이즈']].filter(([k]) => v.codes[k]).map(([k, n]) => `<tr><td>${n}</td><td>${esc(v.codes[k])}</td></tr>`).join('');
     body = `<p>표기일 <b>${esc(v.label)}</b> <span class="gj-tag${v.mode === '실제' ? ' ok' : ' warn'}">${esc(v.mode)}</span>
  · 헬프재콜 기간 <b>${esc(v.helpRecall)}</b></p>
-<table class="gj-t"><thead><tr><th>상품</th><th>헬프콜 날짜</th><th>신규 분배일</th><th>걷는 것</th></tr></thead><tbody>${rows}</tbody></table>
-${codes ? `<h3>코드</h3><table class="gj-t"><thead><tr><th>구분</th><th>코드</th></tr></thead><tbody>${codes}</tbody></table>` : ''}`;
+<table class="gj-t"><thead><tr><th>상품</th><th>헬프콜 날짜</th><th>신규 분배일</th><th>걷는 것</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   return `<section class="hub-card"><h2>재콜 › 군자 분배 관리</h2>${folderHtml(S)}
 <h3>이번 주 계획</h3>${body}
-<p class="hub-muted">프로그램이 표기일 전날 저녁에 분배하고, 표기일 오전 9시 30분에 공유 표를 카카오톡 「특가판매(군자센터)전용 요청방」에 올립니다. 이 화면은 보기만 합니다.</p>
+<p class="hub-muted">프로그램이 표기일 전날 저녁에 분배하고, 표기일 오전 9시 30분에 공유 표를 카카오톡 「특가판매(군자센터)전용 요청방」에 올립니다. 포함·제외 코드는 아래에서 고칩니다.</p>
 </section>`;
 }
 
@@ -130,10 +141,82 @@ export function pngHtml(S) {
   return `<section class="hub-card"><h3>공유 표 그림</h3>${inner}</section>`;
 }
 
+// ── 헬프콜·헬프재콜 코드(12-22) ──
+const lowSet = l => new Set((l || []).map(x => String(x).toLowerCase()));
+const sameSet = (a, b) => { const A = lowSet(a), B = lowSet(b); return A.size === B.size && [...A].every(x => B.has(x)); };
+/** 프로그램이 아직 이 코드를 읽지 않았는지(recall_plan.json weekly.codes와 다름). 계획이 없으면 false */
+function planBehind(S, rows) {
+  const c = S.plan && S.plan.weekly && S.plan.weekly.codes;
+  if (!c) return false;
+  return rows.some(r => c[r.key] && (!sameSet(c[r.key].in, r.codeIn) || !sameSet(c[r.key].ex, r.codeEx)));
+}
+const canEditCodes = S => !!S.canEdit && S.folder === 'ok' && (S.setKind === 'file' || S.setKind === 'missing');
+
+export function codesHtml(S) {
+  const { weekly, saved } = weeklyFrom(S.setKind === 'file' && S.setFile ? S.setFile.settings : null);
+  const rows = codeRows(weekly), ed = S.edit;
+  const src = S.setKind === 'bad' ? `<p class="gj-band bad">재콜 설정 파일을 읽을 수 없어 고칠 수 없습니다: ${esc(S.setWhy)}</p>`
+    : saved ? `<p class="hub-muted">허브에서 저장한 값입니다(설정 rev ${esc(S.setFile.rev)}).</p>`
+      : '<p class="hub-muted">아직 허브에서 저장하지 않아 프로그램 고정값을 씁니다. 고쳐서 저장하면 그 값을 씁니다.</p>';
+  const chips = (l, none) => (l.length ? l.map(c => `<span class="gj-code">${esc(c)}</span>`).join(' ') : `<span class="hub-muted">${none}</span>`);
+  const cell = (r, f) => (ed
+    ? `<textarea class="gj-codes-in" rows="2" data-gj-code="${r.key}.${f}" aria-label="${esc(r.name)} ${f === 'codeIn' ? '포함' : '제외'} 코드">${esc(ed.text && ed.text[`${r.key}.${f}`] != null ? ed.text[`${r.key}.${f}`] : r[f].join(', '))}</textarea>`
+    : chips(r[f], f === 'codeIn' ? '없음(코드 제한 없음)' : '없음'));
+  const body = rows.map(r => `<tr><td class="gj-nowrap">${esc(r.name)}</td><td>${cell(r, 'codeIn')}</td><td>${cell(r, 'codeEx')}</td></tr>`).join('');
+  const behind = !ed && saved && planBehind(S, rows) ? '<p class="gj-band">저장한 코드를 프로그램이 아직 읽지 않았습니다. 몇 분 안에 위 계획에 반영됩니다.</p>' : '';
+  const btn = ed
+    ? `<button type="button" class="hub-btn" data-gj="code-save"${S.sending ? ' disabled' : ''}>저장</button> <button type="button" class="hub-btn hub-btn-soft" data-gj="code-cancel">취소</button>`
+    : canEditCodes(S) ? '<button type="button" class="hub-btn hub-btn-soft" data-gj="code-edit">고치기</button>' : '';
+  const errs = (S.saveErrs || []).map(e => `<p class="gj-band bad">${esc(e)}</p>`).join('');
+  const msg = S.saveMsg ? `<p class="gj-band ok">${esc(S.saveMsg)}</p>` : '';
+  const help = ed ? '<p class="hub-muted">코드는 쉼표나 띄어쓰기로 나눠 넣어 주세요. 포함 코드가 비어 있으면 코드 제한 없이 걷습니다. 프로그램 고정값에 코드가 있던 칸은 비워 둘 수 없습니다(비우면 분배가 멈추므로 저장도 막습니다). 저장하면 다음 헬프콜 분배(표기일 전날 밤)부터 씁니다.</p>' : '';
+  return `<section class="hub-card"><h3>헬프콜·헬프재콜 코드</h3>${src}${behind}
+<table class="gj-t gj-codes"><thead><tr><th>구분</th><th>포함 코드</th><th>제외 코드</th></tr></thead><tbody>${body}</tbody></table>
+${help}${errs}${msg}${btn ? `<p>${btn}</p>` : ''}</section>`;
+}
+
+const readTexts = S => Object.fromEntries([...S.box.querySelectorAll('[data-gj-code]')].map(t => [t.dataset.gjCode, t.value]));
+
+/** 고친 코드를 저장한다. 저장 바로 앞에 파일을 다시 읽고(planSave가 rev·모양을 봄), 쓴 뒤 다시 읽어 내 저장인지 확인한다 */
+async function saveCodes(S) {
+  if (S.sending || !S.edit || !canEditCodes(S)) return;
+  S.edit.text = { ...S.edit.text, ...readTexts(S) };
+  S.sending = true; S.saveErrs = []; S.saveMsg = '';
+  try {
+    const base = S.setKind === 'file' && S.setFile ? S.setFile.settings : rclDefaults();
+    const edits = {};
+    for (const { key } of GJ_ROWS) edits[key] = { codeIn: parseCodes(S.edit.text[`${key}.codeIn`]), codeEx: parseCodes(S.edit.text[`${key}.codeEx`]) };
+    const next = withCodes(base, edits);
+    const errs = editErrors(next);
+    if (errs.length) { S.saveErrs = errs; return; }
+    const lines = codeChangeLines(weeklyFrom(base).weekly, next.weekly);
+    if (!lines.length) { S.saveErrs = ['바뀐 것이 없습니다']; return; }
+    if (!confirm(`헬프콜·헬프재콜 코드를 저장합니다.\n${lines.map(l => '- ' + l).join('\n')}\n다음 헬프콜 분배(표기일 전날 밤)부터 씁니다. 진행하시겠습니까?`)) return;
+    if (!S.root || !(await fs.askWrite(S.root.handle))) { S.saveErrs = ['공용폴더 쓰기 허용이 필요합니다. [공용폴더 허용]을 눌러 주세요']; return; }
+    let cur;
+    try { cur = await fs.readText(S.root.handle, RCL_SETTINGS_PATH); }
+    catch (e) { S.saveErrs = ['설정 파일을 다시 읽지 못했습니다: ' + errText(e) + '. 덮어쓰지 않았습니다']; return; }
+    const acc = auth.current(), by = acc ? acc.id : '';
+    const res = planSave(cur, { baseRev: S.edit.baseRev, settings: next }, by, Date.now());
+    if (!res.ok) { S.saveErrs = [res.error]; return; }
+    try { await fs.writeText(S.root.handle, RCL_SETTINGS_PATH, JSON.stringify(res.body, null, 1)); }
+    catch (e) { S.saveErrs = ['설정 파일을 쓰지 못했습니다: ' + errText(e)]; return; }
+    let back = null;
+    try { back = await fs.readText(S.root.handle, RCL_SETTINGS_PATH); } catch (e) { back = null; }
+    if (!verifySaved(back, res.body)) { S.saveErrs = [SAVE_RACE]; await reload(S); return; }
+    log(MENU, '코드 저장', `rev ${res.body.rev} · ${lines.slice(0, 3).join(' / ')}${lines.length > 3 ? ` 외 ${lines.length - 3}줄` : ''}`);
+    S.setFile = res.body; S.setKind = 'file'; S.setWhy = ''; S.edit = null;
+    S.saveMsg = `저장했습니다(설정 rev ${res.body.rev}). 다음 헬프콜 분배부터 씁니다.`;
+  } finally {
+    S.sending = false;
+    draw(S);
+  }
+}
+
 function draw(S) {
   const sel = S.box.querySelector('#gj-day');
   if (sel && document.activeElement === sel) return;   // 날짜를 고르는 중이면 다시 그리지 않음
-  S.box.innerHTML = `<div class="gj">${planHtml(S)}${resultHtml(S)}${pngHtml(S)}</div>`;
+  S.box.innerHTML = `<div class="gj">${planHtml(S)}${codesHtml(S)}${resultHtml(S)}${pngHtml(S)}</div>`;
 }
 
 function wire(S) {
@@ -150,6 +233,14 @@ function wire(S) {
     if (S.day === day) draw(S);
   });
   S.box.addEventListener('click', async e => {
+    const c = e.target.closest && e.target.closest('[data-gj^="code-"]');
+    if (c) {
+      const act = c.dataset.gj;
+      if (act === 'code-edit' && canEditCodes(S)) { S.edit = { baseRev: S.setKind === 'file' && S.setFile && Number.isFinite(S.setFile.rev) ? S.setFile.rev : 0, text: {} }; S.saveErrs = []; S.saveMsg = ''; draw(S); }
+      else if (act === 'code-cancel') { S.edit = null; S.saveErrs = []; draw(S); }
+      else if (act === 'code-save') await saveCodes(S);
+      return;
+    }
     const b = e.target.closest && e.target.closest('[data-gj="allow"]');
     if (!b) return;
     try {
@@ -164,7 +255,8 @@ function wire(S) {
 /** 셸이 메뉴를 열 때 부른다. box = 새 상자, m = 열기 시간 재기 */
 export async function render(box, { m } = {}) {
   await ensureCss();
-  const S = { box, root: null, folder: 'ok', plan: null, result: null, readErr: '', day: null, archives: {}, png: null, pngSeq: 0, timer: 0 };
+  const S = { box, root: null, folder: 'ok', plan: null, result: null, readErr: '', day: null, archives: {}, png: null, pngSeq: 0, timer: 0,
+    setKind: '', setFile: null, setWhy: '', canEdit: can(auth.current(), 'recall-edit'), edit: null, saveErrs: [], saveMsg: '', sending: false };
   box.innerHTML = '<div class="gj"><section class="hub-card"><h2>재콜 › 군자 분배 관리</h2><p class="hub-muted">불러오는 중입니다.</p></section></div>';
   wire(S);
   await reload(S);
@@ -173,6 +265,6 @@ export async function render(box, { m } = {}) {
   S.timer = setInterval(async () => {
     if (!box.isConnected) { clearInterval(S.timer); if (S.png && S.png.url) URL.revokeObjectURL(S.png.url); return; }
     await reload(S);
-    draw(S);
+    if (!S.edit) draw(S);   // 코드를 고치는 중에는 입력이 지워지지 않게 다시 그리지 않음
   }, REFRESH_MS);
 }

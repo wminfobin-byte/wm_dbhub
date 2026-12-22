@@ -492,28 +492,18 @@ async function afFindTzAdj(){
 //  지각 차감(1·2·3건)은 오전 수량에서 이미 뺀 개수라 오후에 다시 빼지 않는다
 const AF_TZ_DATA=['04_영업관리실 성과','09_WM_데일리 성과 RAW','데일리 성과 메일 발송 자료','tz_morning_data.json'];
 let afTzPrev=null;   // {date, prevDate, abs:Set(이름 키)} | null(못 읽음)
-// 틱톡 잔여(2026-12-21 사용자): 틱톡이 톡이즈4 평소 오후 수량(1인 몫 반올림 × 사람 수)을 넘으면, 같은 로직의 남을 때만 받는 사람(분배조정 50% 등)에게.
-//  12-22 사용자: 톡이즈4도 1인 몫까지만, 남을 때만 받는 사람도 자기 오후 수량과 합해 1인 몫까지만. 그래도 남는 틱톡은 남김(solo.left, 오후에 안 나감)
-//  solo.t4를 다시 나누고 solo.spill = [{name, n, seq, logic}]. 대상자는 오후 명단(elig)에 있고 오늘 받을 수량이 있어야 함
-function afTzSpill(solo,elig,total,logics){
+// 틱톡(전량 로직) 오후(12-22 사용자 정책 변경): 틱톡도 나눌 수량에 넣고, 대상자(김병준·조은혜·조수호) 중 계약이 있어 오늘 오후 수량이 있는 사람이
+//  자기 오후 수량까지 틱톡을 먼저(똑같이 돌아가며, 오전 데이터의 대상자 순서), 남는 틱톡(solo.rest)은 다른 사람에게(15-14 「잔량」 로직).
+//  solo.give = [{name, n}]
+function afTzSolo(solo,elig){
   if(!solo)return solo;
-  solo.spill=[];solo.left=0;
+  solo.give=[];solo.rest=solo.n||0;
   if(!(solo.n>0))return solo;
-  const sumOne=elig.reduce((a,p)=>a+(p.one||0),0),one=Math.round(sumOne>0?total/sumOne:0);
-  const t4=solo.t4||[];
-  let left=Math.max(0,solo.n-t4.length*one);
-  for(const l of Array.isArray(logics)?logics:[]){
-    for(const m of l.members||[]){
-      if(!left)break;
-      const k=afNameKey(m),p=elig.find(q=>afNameKey(q.raw||q.bare)===k||afNameKey(q.bare)===k);
-      if(!p||!(p.total>0))continue;
-      const x=Math.min(left,Math.max(0,one-p.total));
-      if(x>0){solo.spill.push({name:p.raw||p.bare,n:x,seq:l.seq,logic:l.name});left-=x;}
-    }
-  }
-  const x=solo.spill.reduce((a,q)=>a+q.n,0),m=Math.min(solo.n-x,t4.length*one);
-  solo.left=solo.n-x-m;
-  solo.t4=t4.map((q,i)=>({name:q.name,n:Math.floor(m/(t4.length||1))+(i<m%(t4.length||1)?1:0)}));
+  const ppl=[];
+  for(const m of solo.mem||[]){const k=afNameKey(m.name),p=elig.find(q=>afNameKey(q.raw||q.bare)===k||afNameKey(q.bare)===k);if(p&&p.total>0&&!ppl.includes(p))ppl.push(p);}
+  const g=ppl.map(()=>0);let n=solo.n;
+  for(let moved=true;n>0&&moved;){moved=false;ppl.forEach((p,i)=>{if(n>0&&g[i]<p.total){g[i]++;n--;moved=true;}});}
+  solo.give=ppl.map((p,i)=>({name:p.raw||p.bare,n:g[i]}));solo.rest=n;
   return solo;
 }
 async function afFindTzPrev(){
@@ -533,7 +523,17 @@ async function afFindTzPrev(){
       .map(l=>({seq:+l.seq||0,name:String(l.name||''),members:l.members.map(String).filter(m=>grp.has(afNameKey(m))&&grp.get(afNameKey(m))!=='톡이즈4')}))
       .filter(l=>l.members.length);
     const soloSeq=soloL.length===1&&+soloL[0].seq>0?+soloL[0].seq:0;   // 전량 로직이 하나일 때만 먼저 돌리기(둘 이상이면 예전처럼 순차 분배만)
-    return {date:String(j.date||''),prevDate:String(j.prevDate||''),abs,solo,t4,spill,soloSeq};
+    // 전량 로직 대상자 중 오늘 오후에 있는 사람(12-22): 톡이즈4 먼저, 그다음 다른 대상자(오전 계산과 같은 순서). f = 오전 반차 0.5
+    const pp=Array.isArray(j&&j.people)?j.people:[],mem=[];
+    for(const l of soloL){
+      const ms=(Array.isArray(l.members)?l.members:[]).map(String),t=m=>grp.get(afNameKey(m))==='톡이즈4'?0:1;
+      for(const m of ms.slice().sort((a,b)=>t(a)-t(b))){
+        const p=pp.find(q=>q&&afNameKey(q.name)===afNameKey(m));
+        if(!p||/결근|휴가|연차|공석|오후\s*반차/.test(String(p.attToday||''))||mem.some(x=>afNameKey(x.name)===afNameKey(m)))continue;
+        mem.push({name:String(p.name),group:String(p.group||''),f:/오전\s*반차/.test(String(p.attToday||''))?0.5:1});
+      }
+    }
+    return {date:String(j.date||''),prevDate:String(j.prevDate||''),abs,solo,t4,spill,soloSeq,mem};
   }catch(e){console.warn('톡이즈 전일 근태',e);return null;}
 }
 const afTzPrevOk=()=>!!(afTzPrev&&afTzPrev.date===afBase());
@@ -549,6 +549,9 @@ function afTzAdjOf(bare,iso){
   return null;
 }
 // 신입 = 입사일부터 1개월이 지나지 않은 사람(입사 11/13 → 12/13까지)
+// 오후 톡이즈를 계약이 있을 때만 받는 사람(12-22 사용자·센터 요청: 조수호는 계약 나올 때까지 오후 신규 DB 제외) — 신입 50%(계약 없어도) 예외를 쓰지 않음
+const AF_TZ_CONTRACT_ONLY=['조수호'];
+const afTzContractOnly=bare=>AF_TZ_CONTRACT_ONLY.some(n=>afNameKey(n)===afNameKey(afBare(bare)));
 function afIsNewbie(bare,baseISO){
   const d=afHire&&afHire.names[bare];if(!d)return false;
   const t=new Date(d+'T00:00:00');const end=new Date(t.getFullYear(),t.getMonth()+1,t.getDate());
@@ -903,22 +906,16 @@ let afTzPoll=0;
 async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실행
   const a=afAllocate();const TP=a&&a.pools.tz;if(!TP)return;
   const people=TP.elig.filter(p=>p.total>0).map(p=>({name:p.raw||p.bare,n:p.total}));
-  // 전량 로직(틱톡) 몫은 톡이즈4에게 — 계획에 없으면 감시 프로그램이 한도를 0으로 만들어 그 DB가 안 나갔다(2026-12-21)
-  if(TP.solo)for(const x of TP.solo.t4){if(!x.n)continue;const k=afNameKey(x.name),q=people.find(p=>afNameKey(p.name)===k);if(q)q.n+=x.n;else people.push({name:x.name,n:x.n});}
   if(!people.length)return;
-  const spill=TP.solo&&Array.isArray(TP.solo.spill)?TP.solo.spill.filter(x=>x.n>0):[];
-  if(mode===2&&!confirm(`CMS 15-14 톡이즈: ${people.length}명에게 오후 ${people.reduce((x,p)=>x+p.n,0)}건을 더해 코디 관리를 저장하고(나머지 0), 순차 분배를 실행합니다.${TP.solo&&TP.solo.n?`
-이 중 ${TP.solo.t4.reduce((a,x)=>a+x.n,0)}건은 전량 로직(${TP.solo.names.join('·')}) 몫으로 톡이즈4 ${TP.solo.t4.filter(x=>x.n).length}명에게 더했습니다.${TP.solo.left>0?` 틱톡 ${TP.solo.left}건은 1인 몫을 넘어 남깁니다.`:''}`:''}${spill.length?`
-남는 틱톡 ${spill.map(x=>afBare(x.name)+' '+x.n+'건').join(', ')}도 같은 「${spill[0].logic}」 로직에서 섞여 나가도록 순차 분배 전에 그 로직만 먼저 돌립니다.`:''}
+  const sg=TP.solo&&Array.isArray(TP.solo.give)?TP.solo.give.filter(x=>x.n>0):[];
+  if(mode===2&&!confirm(`CMS 15-14 톡이즈: ${people.length}명에게 오후 ${people.reduce((x,p)=>x+p.n,0)}건을 더해 코디 관리를 저장하고(나머지 0), 순차 분배를 실행합니다.${sg.length?`
+이 중 틱톡 ${sg.reduce((a,x)=>a+x.n,0)}건은 계약 있는 대상자(${sg.map(x=>afBare(x.name)+' '+x.n+'건').join(', ')})에게 순차 분배 전에 「${TP.solo.names[0]||'틱톡'}」 로직만 먼저 돌려 줍니다.${TP.solo.rest>0?` 남는 틱톡 ${TP.solo.rest}건은 다른 사람에게 갑니다.`:''}`:''}
 실제로 DB가 나갑니다. 진행하시겠습니까?`))return;
   try{
     const dir=await afBridgeDir();
     const req={date:afTodayISO(),save:mode>0,run:mode===2,by:(typeof authUser!=='undefined'&&authUser&&authUser.id)||'',at:Date.now(),people};
-    // 전량 로직(틱톡) 먼저(12-21): 순차 분배 전에 그 로직만, 톡이즈4 몫 + 남는 틱톡 받는 사람 몫대로(같은 로직이라 섞여 나감)
-    if(TP.solo&&TP.solo.n>0&&TP.solo.seq>0){
-      const give=TP.solo.t4.filter(x=>x.n>0).map(x=>({name:x.name,n:x.n,extra:false})).concat(spill.map(x=>({name:x.name,n:x.n,extra:true})));
-      if(give.length)req.solo=[{seq:TP.solo.seq,logic:TP.solo.names[0]||'',give}];
-    }
+    // 전량 로직(틱톡) 먼저(12-21): 순차 분배 전에 그 로직만, 계약 있는 대상자 몫대로(12-22). 틱톡 몫은 오후 수량 안이라 extra 아님 → 끝나면 한도 = 오후 계획
+    if(TP.solo&&TP.solo.seq>0&&sg.length)req.solo=[{seq:TP.solo.seq,logic:TP.solo.names[0]||'',give:sg.map(x=>({name:x.name,n:x.n,extra:false}))}];
     const w=await (await dir.getFileHandle('cms_tz_request.json',{create:true})).createWritable();await w.write(JSON.stringify(req));await w.close();
     afToast(mode?'15-14 실행 요청을 보냈습니다':'15-14 확인 요청을 보냈습니다');
     const el=afEl('afTzStatus');if(el)el.innerHTML='<span class="tg-src">⏳ 요청 보냄 — 10초 안에 시작합니다</span>';
@@ -1277,8 +1274,29 @@ function afAllocate(){
     zero.forEach(r=>cols.forEach(c=>out.changes.set(c.letter+r.r,{old:r.vals[c.c],nw:0})));
     const cand=all.filter(r=>!isD(r)&&!AF_ZERO_GROUPS.has(r.grp.toUpperCase())&&!r.off&&!ex.has(r.bare)&&(!gs.size||gs.has(r.grp.toUpperCase()))&&(r.att||cols.some(c=>r.vals[c.c]>0))).map(r=>Object.assign({},r,pk==='tz'?afScoreTz(r.bare):afScoreOf(r.bare)));
     const MS=afMinScore(pk);
+    // 틱톡(전량 로직) 건수: 오늘 오전 계산 기록이 있으면 그 전량 로직 조건과 대상자, 없으면 매체코드 tiktok만(12-21).
+    //   12-22 사용자 정책 변경: 틱톡도 나눌 수량에 넣는다(예전엔 뺐음). 대상자 중 계약이 있는 사람이 자기 오후 수량까지 틱톡을 먼저, 남는 틱톡은 다른 사람에게
+    let solo=null;
+    if(pk==='tz'&&afInflow&&afInflow.tzcode){
+      const prevOk=!!(afTzPrevOk()&&afTzPrev.solo&&afTzPrev.solo.length);
+      const rules=prevOk?afTzPrev.solo:[{name:'틱톡',inner:'tiktok',innerEx:''}];
+      const L=s=>String(s||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+      let n=0;for(const [code,c] of Object.entries(afInflow.tzcode))if(rules.some(l=>L(l.inner).some(w=>code.includes(w))&&!L(l.innerEx).some(w=>code.includes(w))))n+=c;
+      if(prevOk||n>0)solo={n,seq:prevOk?(afTzPrev.soloSeq||0):0,names:rules.map(l=>l.name),noPrev:!prevOk,mem:prevOk&&Array.isArray(afTzPrev.mem)?afTzPrev.mem:[],give:[],rest:n};
+    }
+    // 대상자가 톡이즈 후보에 없으면 넣는다(현황표 그룹 칸이 달라 빠졌거나 현황표 밖). 받을지는 다른 사람처럼 계약으로. H그룹·오후에 없는 사람·제외 명단은 그대로 뺌
+    if(solo)for(const m of solo.mem){
+      const k=afNameKey(m.name),same=r=>afNameKey(r.raw||r.bare)===k||afNameKey(r.bare)===k;
+      if(cand.some(same))continue;
+      const row=all.find(same);
+      if(row){if(!zero.includes(row)&&!ex.has(row.bare)&&!isD(row))cand.push(Object.assign({},row,afScoreTz(row.bare)));continue;}
+      const bare=afBare(m.name);
+      if(ex.has(bare))continue;
+      const vals={};cols.forEach(c=>{vals[c.c]=0;});
+      cand.push(Object.assign({r:null,bare,raw:m.name,center:(String(m.name).match(/\(R_([^)]+)\)/)||[])[1]||'',grp:m.group||'',vals,f:m.f||1,outside:true},afScoreTz(bare)));
+    }
     // 톡이즈 신입(입사 1개월 이내): 계약이 있어 대상이면 1/n 100%, 계약이 없어도 대상에 넣고 1/n의 50% (사용자 지정 2026-12-02)
-    if(pk==='tz')cand.forEach(p=>{p.newbie=afIsNewbie(p.bare);p.half=p.newbie&&p.score<MS;
+    if(pk==='tz')cand.forEach(p=>{p.newbie=afIsNewbie(p.bare);p.cOnly=afTzContractOnly(p.bare);p.half=p.newbie&&!p.cOnly&&p.score<MS;
       const a=afTzAdjOf(p.bare,afBase());if(a){p.adj=a.ratio;p.adjWhy=a.reason;}
       p.prevAbs=afTzPrevOk()&&afTzPrev.abs.has(afNameKey(p.bare));});   // 분배조정: 받을지는 점수·신입 규칙 그대로, 수량만 비율
     const elig=cand.filter(p=>p.score>=MS||p.half).sort((a,b)=>(a.half-b.half)||b.score-a.score||a.bare.localeCompare(b.bare,'ko'));
@@ -1288,20 +1306,7 @@ function afAllocate(){
     // 나눌 수량 = 이번에 다시 쓰는 사람(대상 후보 + H그룹)에게 써놓은 값의 합 — 그대로 두는 사람 몫은 건드리지 않는다
     const touched=new Set(cand.map(p=>p.r).concat(zero.map(r=>r.r)));
     if(pk==='eng'&&afInflow&&afInflow.eng>0&&afInflow.units){out.pools[pk]=afAllocRoles(pk,cols,all,ex,out);continue;}
-    let infN=afInflow?afInflow[pk]:0,solo=null;
-    // 틱톡(전량 로직) 건수는 늘 계약자 나눌 수량에서 뺀다(12-21 사용자: 기존 그룹 인원은 틱톡 빼고 — 15-14 일반 로직은 모두 틱톡 제외라 넣고 짜면 덜 나감).
-    //   오늘 오전 계산 기록이 있으면 그 전량 로직 조건과 톡이즈4 출근자, 없으면 매체코드 tiktok만 빼고 톡이즈4에게 따로 붙이지는 않음(noPrev)
-    if(pk==='tz'&&afInflow&&afInflow.tzcode){
-      const prevOk=!!(afTzPrevOk()&&afTzPrev.solo&&afTzPrev.solo.length);
-      const rules=prevOk?afTzPrev.solo:[{name:'틱톡',inner:'tiktok',innerEx:''}];
-      const L=s=>String(s||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
-      let n=0;for(const [code,c] of Object.entries(afInflow.tzcode))if(rules.some(l=>L(l.inner).some(w=>code.includes(w))&&!L(l.innerEx).some(w=>code.includes(w))))n+=c;
-      if(prevOk||n>0){
-        const t4=prevOk?(afTzPrev.t4||[]):[];
-        solo={n,seq:prevOk?(afTzPrev.soloSeq||0):0,names:rules.map(l=>l.name),noPrev:!prevOk,t4:t4.map((name,i)=>({name,n:Math.floor(n/(t4.length||1))+(i<n%(t4.length||1)?1:0)}))};
-        infN=Math.max(0,infN-n);
-      }
-    }
+    const infN=afInflow?afInflow[pk]:0;
     const infCol=infN>0?Math.max(0,cols.findIndex(c=>c.label.includes('오후'))):-1;   // 유입 DB는 구분 없이 「오후」 열(없으면 첫 대상 열)로
     let colTot=cols.map((c,ci)=>{const k=c.c+'|'+pk;return k in afTotOv?afTotOv[k]:ci===infCol?infN:all.filter(r=>touched.has(r.r)).reduce((s,r)=>s+r.vals[c.c],0);});
     let total=colTot.reduce((a,b)=>a+b,0);
@@ -1310,13 +1315,17 @@ function afAllocate(){
     const holMin=(L,T)=>L.forEach((p,i)=>{if(!p.hol||T[i]>0||p.adj===0)return;let m=-1;T.forEach((v,j)=>{if(v>1&&(m<0||v>T[m]))m=j;});
       if(m<0)for(let j=L.length-1;j>=0;j--)if(T[j]>0&&!L[j].hol){m=j;break;}   // 모두 1개뿐이면 휴일 근무가 아닌 사람 중 점수 낮은 사람에게서
       if(m>=0){T[m]--;T[i]=1;}});
-    let tot,manInfo=null;
+    // 톡이즈 1/n은 내림한 수량만(12-22 사용자: 1인 수량이 정해지면 그 수량만 나가고 남는 건 남김 — 예전엔 계약 많은 사람 순으로 1개씩 더 줬음).
+    //   휴일 근무자 최소 1개는 남는 수량에서 먼저, 모자라면 holMin(다른 사람에게서)
+    const tzFloor=(T,L)=>{const W=L.reduce((s,p)=>s+p.one,0);const out=L.map(p=>W>0&&T>0?Math.floor(T*p.one/W):0);
+      let lf=T-out.reduce((a,b)=>a+b,0);L.forEach((p,i)=>{if(lf>0&&p.hol&&out[i]===0&&p.adj!==0){out[i]=1;lf--;}});holMin(L,out);return out;};
+    let tot,manInfo=null,tzLeft=0;
     if(man&&(man.per!=null||elig.some(p=>p.ov!=null))){
-      // 손으로 정한 값: 1인 수량이면 받는 사람마다 그 수(반차·신입 50%는 반올림), 아니면 남은 수량을 나머지끼리 1/n
+      // 손으로 정한 값: 1인 수량이면 받는 사람마다 그 수(반차·신입 50%는 반올림), 아니면 남은 수량을 나머지끼리 1/n(내림)
       const auto=elig.filter(p=>p.ov==null),ovSum=elig.reduce((s,p)=>s+(p.ov!=null?p.ov:0),0);
       let at;
       if(man.per!=null)at=auto.map(p=>Math.round(man.per*p.one));
-      else{at=afLRM(Math.max(0,total-ovSum),auto,'one');holMin(auto,at);}
+      else at=tzFloor(Math.max(0,total-ovSum),auto);
       const am=new Map(auto.map((p,i)=>[p,at[i]]));
       tot=elig.map(p=>p.ov!=null?p.ov:am.get(p));
       const nt=tot.reduce((a,b)=>a+b,0);
@@ -1326,8 +1335,15 @@ function afAllocate(){
         colTot=afLRM(nt,ws.map((v,i)=>({w:v,score:0,bare:String(i)})),'w');total=nt;
       }
     }else{
-      tot=afLRM(total,elig,pk==='tz'?'one':'w');   // 톡이즈는 받을지만 점수로 정하고 수량은 1/n (사용자 지정 2026-12-02)
-      if(pk==='tz')holMin(elig,tot);
+      // 톡이즈는 받을지만 점수로 정하고 수량은 1/n (사용자 지정 2026-12-02), 내림한 수량만(12-22)
+      tot=pk==='tz'?tzFloor(total,elig):afLRM(total,elig,'w');
+      if(pk==='tz'){
+        tzLeft=Math.max(0,total-tot.reduce((a,b)=>a+b,0));
+        // 남는 수량은 실제 유입(오후) 열에서 먼저 뺀다 — 열 합계 = 나갈 수량
+        let lf=tzLeft;const ord=[infCol,...cols.map((c,i)=>i).filter(i=>i!==infCol).reverse()].filter(i=>i>=0);
+        colTot=colTot.slice();for(const i of ord){if(!lf)break;const d=Math.min(lf,colTot[i]);colTot[i]-=d;lf-=d;}
+        total-=tzLeft;
+      }
     }
     const rem=tot.slice();
     const by=elig.map(()=>({}));
@@ -1337,11 +1353,11 @@ function afAllocate(){
       a.forEach((v,i)=>{by[i][c.c]=v;rem[i]-=v;});
     });
     elig.forEach((p,i)=>{p.total=tot[i];p.by=by[i];});
-    if(solo&&solo.n>0)afTzSpill(solo,elig,total,afTzPrev&&afTzPrev.spill);
+    if(solo)afTzSolo(solo,elig);
     cand.filter(p=>!elig.includes(p)).forEach(p=>{p.total=0;p.by={};cols.forEach(c=>p.by[c.c]=0);});
-    cand.forEach(p=>cols.forEach(c=>out.changes.set(c.letter+p.r,{old:p.vals[c.c],nw:p.by[c.c]})));
+    cand.forEach(p=>{if(p.r==null)return;cols.forEach(c=>out.changes.set(c.letter+p.r,{old:p.vals[c.c],nw:p.by[c.c]}));});   // 현황표 밖 대상자는 쓸 칸 없음(CMS 요청에만)
     const notFound=cand.filter(p=>!p.found).map(p=>p.bare);
-    out.pools[pk]={solo,manInfo,infCol,infN,zero:zero.filter(r=>cols.some(c=>r.vals[c.c]>0)),cols,colTot,total,elig,MS,rest:cand.filter(p=>!elig.includes(p)).sort((a,b)=>b.score-a.score||a.bare.localeCompare(b.bare,'ko')),S:elig.reduce((s,p)=>s+p.score,0),notFound};
+    out.pools[pk]={solo,manInfo,tzLeft,infCol,infN,zero:zero.filter(r=>cols.some(c=>r.vals[c.c]>0)),cols,colTot,total,elig,MS,rest:cand.filter(p=>!elig.includes(p)).sort((a,b)=>b.score-a.score||a.bare.localeCompare(b.bare,'ko')),S:elig.reduce((s,p)=>s+p.score,0),notFound};
   }
   return out;
 }
@@ -1469,13 +1485,11 @@ function afRenderResult(){
     h+=`<div class="af-tots">${P.cols.map((c,i)=>{const k=c.c+'|'+pk;const ov=k in afTotOv;return `<label class="af-tot"><span>${c.letter} ${afEsc(c.label)}</span><input class="pv-input tg-in" type="number" min="0" style="width:80px;text-align:right${ov?';border-color:#4361ee':''}" value="${P.colTot[i]}" onchange="afSetTot('${k}',this.value)"> 건${!ov&&i===P.infCol?' <span class="tg-src">← 실제 유입 DB</span>':''}${ov?` <button class="pv-btn tg-x" title="현황표 합계로" onclick="afSetTot('${k}','')">↺</button>`:''}</label>`;}).join('')}</div>`;
     if(pk==='tz'){
       const hs=afHol?Object.keys(afHol.names):[];
-      h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'} · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'} · 근태 패널티: 전 영업일 결근은 1/n의 50%(신입·분배조정과 곱함)${afTzPrevOk()?` — 전 영업일 ${afFmtD(afTzPrev.prevDate)} 결근 ${(P.elig||[]).filter(p=>p.prevAbs).length}명`:' <b>— 오늘 톡이즈 오전 분배 데이터가 없어 전일 결근을 반영하지 못했습니다</b>'}</div>`;
-      if(P.solo&&P.solo.n){const t4=P.solo.t4.filter(x=>x.n);
-        const sp=(P.solo.spill||[]).filter(x=>x.n>0);
-        h+=t4.length?`<div class="af-sum">전량 로직(${afEsc(P.solo.names.join('·'))}) <b>${P.solo.n}건</b>은 계약자 나눌 수량에서 빼고 톡이즈4에게 보냅니다: ${t4.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}${sp.length?` · 남는 틱톡 ${sp.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}(같은 로직에서 섞여 나감)`:''}</div>${P.solo.left>0?`<div class="af-warn">틱톡 ${P.solo.left}건은 받는 사람이 1인 몫까지 받아 남깁니다(오후에 나가지 않음).</div>`:''}`
-          :P.solo.noPrev?`<div class="af-warn">⚠ 틱톡 ${P.solo.n}건은 계약자 나눌 수량에서 뺐습니다. 오늘 오전 분배 기록이 없어 톡이즈4에게 따로 더하지 못했습니다. 15-14 틱톡 로직 대상자의 한도를 확인해 주세요.</div>`
-          :`<div class="af-warn">⚠ 전량 로직(${afEsc(P.solo.names.join('·'))}) ${P.solo.n}건은 계약자 몫에서 뺐지만 오늘 톡이즈4 출근자가 없어 나가지 않습니다. 15-14 그룹에 하위전담이 있는지 확인해 주세요.</div>`;}
-      else if(afInflow&&afInflow.tz&&!afTzPrevOk())h+=`<div class="af-warn">⚠ 오늘 톡이즈 오전 분배 데이터가 없어 틱톡(전량 로직)을 나눌 수량에서 빼지 못했습니다.</div>`;
+      h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'} · ${AF_TZ_CONTRACT_ONLY.join('·')}은(는) 계약이 있을 때만 받습니다(센터 요청) · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'} · 근태 패널티: 전 영업일 결근은 1/n의 50%(신입·분배조정과 곱함)${afTzPrevOk()?` — 전 영업일 ${afFmtD(afTzPrev.prevDate)} 결근 ${(P.elig||[]).filter(p=>p.prevAbs).length}명`:' <b>— 오늘 톡이즈 오전 분배 데이터가 없어 전일 결근을 반영하지 못했습니다</b>'}</div>`;
+      if(P.solo&&P.solo.n){const gv=P.solo.give.filter(x=>x.n),gs=gv.reduce((a,x)=>a+x.n,0),nm=afEsc(P.solo.names.join('·'));
+        h+=P.solo.noPrev?`<div class="af-warn">⚠ 오늘 톡이즈 오전 분배 기록이 없어 틱톡 대상자를 모릅니다. 틱톡 ${P.solo.n}건은 다른 DB와 같이 나눕니다(15-14 「잔량」 로직으로 나감).</div>`
+          :gv.length?`<div class="af-sum">틱톡(${nm}) <b>${P.solo.n}건</b> 중 <b>${gs}건</b>은 계약 있는 대상자에게 오후 수량까지 먼저: ${gv.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}${P.solo.rest>0?` · 남는 ${P.solo.rest}건은 다른 사람에게(15-14 「잔량」 로직)`:''}</div>`
+          :`<div class="af-sum">틱톡(${nm}) ${P.solo.n}건은 대상자 중 오늘 계약이 있는 사람이 없어 다른 사람에게 갑니다(15-14 「잔량」 로직).</div>`;}
       const M=afTzMan(),ovN=Object.keys(M.ov).length;
       h+=`<div class="af-tots"><label class="af-tot"><span>1인 수량</span><input class="pv-input tg-in" type="number" min="0" style="width:60px;text-align:right${M.per!=null?';border-color:#4361ee':''}" value="${M.per!=null?M.per:''}" placeholder="1/n" onchange="afSetTzPer(this.value)"> 개${M.per!=null?' <button class="pv-btn tg-x" title="1/n으로" onclick="afSetTzPer(\'\')">↺</button>':' <span class="tg-src">비우면 나눌 수량을 1/n</span>'}</label>`
         +(ovN?`<span class="af-tot"><span class="tg-src">사람별로 고친 ${ovN}명</span><button class="pv-btn tg-mini" onclick="afClearTzOv()">모두 되돌리기</button></span>`:'')
@@ -1512,7 +1526,7 @@ function afRenderResult(){
       if(Q.miss)h+=`<div class="af-warn">⚠ 항목 수량이 모자라 ${Q.miss}건을 항목 열에 못 썼습니다.</div>`;
     }else
     {const mi=P.manInfo,d=mi?P.total-mi.base:0;
-    h+=`<div class="af-sum">대상 <b>${P.elig.length}명</b> · 총 <b>${P.S}점</b> · 나눌 수량 <b>${P.total.toLocaleString()}건</b>${mi?` <span class="tg-src">(${mi.per!=null?'1인 '+mi.per+'개':'1/n'}${mi.ovN?' · 사람별 '+mi.ovN+'명 고침':''}${d?` · ${P.infN>0&&mi.base===P.infN?'실제 유입':'원래 수량'} ${mi.base}건보다 ${Math.abs(d)}건 ${d<0?'적음':'많음'}`:''})</span>`:P.S&&P.total?` · 1점당 <b>${(P.total/P.S).toFixed(2)}건</b>`:''}</div>`;}
+    h+=`<div class="af-sum">대상 <b>${P.elig.length}명</b> · 총 <b>${P.S}점</b> · 나눌 수량 <b>${P.total.toLocaleString()}건</b>${P.tzLeft>0?` <span class="tg-src">(1/n 내림, 남김 ${P.tzLeft}건)</span>`:''}${mi?` <span class="tg-src">(${mi.per!=null?'1인 '+mi.per+'개':'1/n'}${mi.ovN?' · 사람별 '+mi.ovN+'명 고침':''}${d?` · ${P.infN>0&&mi.base===P.infN?'실제 유입':'원래 수량'} ${mi.base}건보다 ${Math.abs(d)}건 ${d<0?'적음':'많음'}`:''})</span>`:P.S&&P.total?` · 1점당 <b>${(P.total/P.S).toFixed(2)}건</b>`:''}</div>`;}
     if(P.total&&!P.elig.length)h+=`<div class="af-warn">⚠ 2점 이상인 사람이 없어 ${P.total}건이 나눠지지 않습니다.</div>`;
     const list=P.elig.concat(P.rest);
     if(list.length){
@@ -1523,7 +1537,7 @@ function afRenderResult(){
         const ovIn=pk==='tz'?`<input class="pv-input tg-in" type="number" min="0" style="width:52px;text-align:right${p.ov!=null?';border-color:#4361ee':''}" value="${p.total||0}" data-n="${afEsc(p.bare)}" title="이 사람 수량 고치기(오늘만, 비우면 계산대로)" onchange="afSetTzOv(this.dataset.n,this.value)">${p.ov!=null?`<button class="pv-btn tg-x" title="계산대로" data-n="${afEsc(p.bare)}" onclick="afSetTzOv(this.dataset.n,'')">↺</button>`:''}`:'';
         const dcTxt=p.role==='D'&&p.dc?Object.entries(p.dc).filter(([,n])=>n).map(([w,n])=>`${afEsc(String(afDedi().codes||'').split(/[,\s]+/).find(x=>x.toLowerCase()===w)||w)} ${n}`).join(' · '):'';
         const catTxt=dcTxt||P.catMode&&p.cat?dcTxt||P.cats.filter(x=>p.cat[x.key]).map(x=>`${x.label.replace('계열','')} ${p.cat[x.key]}`).join(' · '):'';
-        h+=`<tr class="${off?'tg-off':''}"><td><b>${afEsc(p.raw||p.bare)}</b>${p.hol?' <span class="tg-tag">휴일근무</span>':''}${p.newbie?` <span class="tg-tag">신입${p.half&&p.adj==null?' 50%':''}</span>`:''}${p.adj!=null?` <span class="tg-tag" title="${afEsc(p.adjWhy||'톡이즈 오전 분배 분배조정')}">분배조정 ${Math.round(p.adj*100)}%</span>`:''}${p.prevAbs?' <span class="tg-tag">전일 결근 50%</span>':''}${p.f<1?' <span class="tg-tag">오전 반차 50%</span>':''}</td><td>${afEsc(p.center)}</td><td style="text-align:center">${afEsc(p.grp)}${p.role==='W'||p.role==='D'?` <span class="tg-src">오전 ${p.am}</span>`:''}${p.role?` <span class="tg-src">${p.role}${p.how?'·'+p.how:''}</span>`:''}</td><td class="n">${p.yc}</td><td class="n">${p.td}</td><td class="n"><b>${p.score}</b></td>${P.cols.map(c=>{const o=p.vals[c.c],n=p.by[c.c];return `<td class="n${n?' af-db':''}"><span class="tg-src">${o}</span> → ${ovIn&&!multi?ovIn:`<b>${n}</b>`}${catTxt?`<div class="tg-src" style="white-space:nowrap">${catTxt}</div>`:''}</td>`;}).join('')}${multi?`<td class="n af-db">${ovIn||p.total}</td>`:''}</tr>`;
+        h+=`<tr class="${off?'tg-off':''}"><td><b>${afEsc(p.raw||p.bare)}</b>${p.hol?' <span class="tg-tag">휴일근무</span>':''}${p.newbie?` <span class="tg-tag">신입${p.half&&p.adj==null?' 50%':''}</span>`:''}${p.adj!=null?` <span class="tg-tag" title="${afEsc(p.adjWhy||'톡이즈 오전 분배 분배조정')}">분배조정 ${Math.round(p.adj*100)}%</span>`:''}${p.prevAbs?' <span class="tg-tag">전일 결근 50%</span>':''}${p.f<1?' <span class="tg-tag">오전 반차 50%</span>':''}${p.outside?' <span class="tg-tag" title="분배 현황표 톡이즈 명단에 없어 CMS 한도만 바꿉니다">현황표 밖</span>':''}</td><td>${afEsc(p.center)}</td><td style="text-align:center">${afEsc(p.grp)}${p.role==='W'||p.role==='D'?` <span class="tg-src">오전 ${p.am}</span>`:''}${p.role?` <span class="tg-src">${p.role}${p.how?'·'+p.how:''}</span>`:''}</td><td class="n">${p.yc}</td><td class="n">${p.td}</td><td class="n"><b>${p.score}</b></td>${P.cols.map(c=>{const o=p.vals[c.c],n=p.by[c.c];return `<td class="n${n?' af-db':''}"><span class="tg-src">${o}</span> → ${ovIn&&!multi?ovIn:`<b>${n}</b>`}${catTxt?`<div class="tg-src" style="white-space:nowrap">${catTxt}</div>`:''}</td>`;}).join('')}${multi?`<td class="n af-db">${ovIn||p.total}</td>`:''}</tr>`;
       }
       h+='</table></div>';
     }
