@@ -23,7 +23,7 @@ const ROWS = [
   { id: 'report-am', group: '아침', label: '오전 분배 보고 발송', href: '#/detail/report', action: '보고 발송', half: 'am' },
   { id: 'result', group: '아침', label: '결과 파일 만들기', href: '#/dist/today', action: '결과 파일' },
   { id: 'share', group: '아침', label: '목표 공유(메터모스트·현황판)', href: '#/dist/today', action: '목표 공유' },
-  { id: 'inflow', group: '오후', label: '15-1 불러오기 → 오후 수량 나누기', href: '#/dist/afternoon', action: '15-1 불러오기', half: 'pm' },
+  { id: 'inflow', group: '오후', label: '15-1 불러오기 → 오후 분배 수량', href: '#/dist/afternoon', action: '15-1 불러오기', half: 'pm' },
   { id: 'rooms-pm', group: '오후', label: '오후 분배방', href: '#/dist/rooms', action: '분배방 요청', half: 'pm' },
   { id: 'report-pm', group: '오후', label: '추가 분배 보고 발송', href: '#/detail/report', action: '보고 발송', half: 'pm' },
   { id: 'week', group: '이번 주', label: '차주 예상', href: '#/forecast/prediction' },

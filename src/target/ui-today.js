@@ -119,7 +119,7 @@ function renderTop() {
   };
   for (const el of $$('.using[data-for]')) {
     const n = using[el.dataset.for];
-    el.textContent = n ? '쓰는 파일: ' + n + ' · 바꾸려면 목표 산정 「1. 파일·입력 확인」에 새 파일을 놓아 주세요' : '아직 파일이 없습니다. 목표 산정 「1. 파일·입력 확인」에 놓아 주세요.';
+    el.textContent = n ? '쓰는 파일: ' + n + ' · 바꾸려면 목표 산정 및 보고 「1. 파일·입력 확인」에 새 파일을 놓아 주세요' : '아직 파일이 없습니다. 목표 산정 및 보고 「1. 파일·입력 확인」에 놓아 주세요.';
   }
 }
 function renderTodayLog() {
@@ -373,7 +373,7 @@ UI_INIT.push(() => {
     raw: 'RAW 행마다 단가를 매기는 곳입니다. 미매칭·유입 DB·수기 단가를 고칠 때 옵니다.',
     export: '상담원별 광고비와 이전계약을 계산하는 곳입니다. 근태·오후 예상·이전계약을 손볼 때 옵니다.',
     coeff: '등급별 계수로 센터 목표를 정하는 곳입니다. 합계가 요청과 다를 때 옵니다.',
-    report: '보고 문구를 만드는 곳입니다. 같은 문구가 목표 산정 4단계에도 나옵니다.',
+    report: '보고 문구를 만드는 곳입니다. 같은 문구가 목표 산정 및 보고 4단계에도 나옵니다.',
     settings: '온마 광고비 글·부킹·기본값을 두는 곳입니다. 대부분 저절로 들어옵니다.',
   };
   for (const [tab, text] of Object.entries(LEAD)) {
@@ -381,7 +381,7 @@ UI_INIT.push(() => {
     if (!h2) continue;
     const d = document.createElement('div');
     d.className = 'detail-lead';
-    d.innerHTML = '<span>' + esc(text) + '</span><button class="ghost small" data-back="1">← 목표 산정으로</button>';
+    d.innerHTML = '<span>' + esc(text) + '</span><button class="ghost small" data-back="1">← 목표 산정 및 보고로</button>';
     d.querySelector('button').onclick = () => { showTab('today'); window.scrollTo(0, 0); };
     h2.after(d);
   }

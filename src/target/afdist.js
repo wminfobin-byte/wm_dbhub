@@ -903,7 +903,20 @@ function afTzCheckHtml(c){
   return `<div class="af-warn">⚠ 1-2 확인: 계획 ${c.plan}건 중 ${c.actual}건 나감. 덜 받은 ${c.short.length}명 — ${c.short.map(x=>`${afEsc(afBare(x.name))} ${x.got}/${x.plan}`).join(' · ')} (중복 ${c.dup} · 불량 ${c.bad})</div>`;
 }
 let afTzPoll=0;
+// 보낸 요청이 끝나기 전에는 다시 보내지 않는다(12-23: 버튼이 두 번 눌려 7초 뒤 두 번째 실행 → 13건 더 나감). 값 = 보낸 시각, 0 = 없음
+let afTzBusy=0;
+const AF_TZ_REPEAT_MS=10*60*1000;   // 감시 프로그램 tzRepeatBlock과 같은 10분
+// 오늘 순차 분배가 10분 안에 끝났으면 그 상태(cms_tz_status.json), 아니면 null
+async function afTzRecentRun(){
+  try{
+    const st=JSON.parse(await (await (await (await afBridgeDir()).getFileHandle('cms_tz_status.json')).getFile()).text());
+    const at=st&&st.blocked?+st.lastAt:+(st&&st.updatedAt);   // 감시 프로그램이 막은 상태면 그 직전 실행 시각
+    if(st&&st.date===afTodayISO()&&((st.state==='done'&&st.ran)||st.blocked)&&at&&Date.now()-at<AF_TZ_REPEAT_MS)return {...st,at};
+  }catch(e){}
+  return null;
+}
 async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실행
+  if(afTzBusy&&Date.now()-afTzBusy<AF_TZ_REPEAT_MS){afToast('앞서 보낸 15-14 요청이 아직 끝나지 않았습니다. 끝난 뒤 다시 눌러 주세요');return;}
   const a=afAllocate();const TP=a&&a.pools.tz;if(!TP)return;
   const people=TP.elig.filter(p=>p.total>0).map(p=>({name:p.raw||p.bare,n:p.total}));
   if(!people.length)return;
@@ -911,9 +924,21 @@ async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실
   if(mode===2&&!confirm(`CMS 15-14 톡이즈: ${people.length}명에게 오후 ${people.reduce((x,p)=>x+p.n,0)}건을 더해 코디 관리를 저장하고(나머지 0), 순차 분배를 실행합니다.${sg.length?`
 이 중 틱톡 ${sg.reduce((a,x)=>a+x.n,0)}건은 계약 있는 대상자(${sg.map(x=>afBare(x.name)+' '+x.n+'건').join(', ')})에게 순차 분배 전에 「${TP.solo.names[0]||'틱톡'}」 로직만 먼저 돌려 줍니다.${TP.solo.rest>0?` 남는 틱톡 ${TP.solo.rest}건은 다른 사람에게 갑니다.`:''}`:''}
 실제로 DB가 나갑니다. 진행하시겠습니까?`))return;
+  afTzBusy=Date.now();   // 확인 창을 닫자마자(기다리기 전에) 표시해야 두 번째 클릭이 막힌다
+  let again=false;
+  if(mode===2){
+    const rr=await afTzRecentRun();
+    if(rr){
+      const min=Math.max(1,Math.floor((Date.now()-rr.at)/60000));
+      if(!confirm(`${min}분 전에 오늘 톡이즈 순차 분배를 이미 실행했습니다.
+한 번 더 실행하면 코디 관리 한도가 또 올라가고 남은 DB가 더 나갑니다.
+버튼을 두 번 누른 것이면 「취소」를 눌러 주세요. 정말 한 번 더 분배하시겠습니까?`)){afTzBusy=0;return;}
+      again=true;
+    }
+  }
   try{
     const dir=await afBridgeDir();
-    const req={date:afTodayISO(),save:mode>0,run:mode===2,by:(typeof authUser!=='undefined'&&authUser&&authUser.id)||'',at:Date.now(),people};
+    const req={date:afTodayISO(),save:mode>0,run:mode===2,again,by:(typeof authUser!=='undefined'&&authUser&&authUser.id)||'',at:Date.now(),people};
     // 전량 로직(틱톡) 먼저(12-21): 순차 분배 전에 그 로직만, 계약 있는 대상자 몫대로(12-22). 틱톡 몫은 오후 수량 안이라 extra 아님 → 끝나면 한도 = 오후 계획
     if(TP.solo&&TP.solo.seq>0&&sg.length)req.solo=[{seq:TP.solo.seq,logic:TP.solo.names[0]||'',give:sg.map(x=>({name:x.name,n:x.n,extra:false}))}];
     const w=await (await dir.getFileHandle('cms_tz_request.json',{create:true})).createWritable();await w.write(JSON.stringify(req));await w.close();
@@ -921,19 +946,19 @@ async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실
     const el=afEl('afTzStatus');if(el)el.innerHTML='<span class="tg-src">⏳ 요청 보냄 — 10초 안에 시작합니다</span>';
     clearInterval(afTzPoll);let n=0;
     afTzPoll=setInterval(async()=>{
-      if(++n>150){clearInterval(afTzPoll);return;}
+      if(++n>150){clearInterval(afTzPoll);afTzBusy=0;return;}
       try{
         const st=JSON.parse(await (await (await (await afBridgeDir()).getFileHandle('cms_tz_status.json')).getFile()).text());
         if(st.reqAt!==req.at)return;
         const el=afEl('afTzStatus');if(!el)return;
         if(st.state==='running'){el.innerHTML='<span class="tg-src">⏳ CMS 작업 중…</span>';return;}
-        clearInterval(afTzPoll);
+        clearInterval(afTzPoll);afTzBusy=0;
         const recv=(st.recv||[]).map(r=>`${afEsc(r.name)} ${r.before??'-'}${r.got!=null&&r.got>(r.before||0)?`(받음 ${r.got})`:''}→<b>${r.to}</b>`).join(' · ');   // 받음 = 재분배 등으로 오전 한도보다 많이 받아 그 수에 더한 사람
         el.innerHTML=(st.error?`<div class="af-warn">⚠ ${afEsc(st.error)}</div>`:'')+(st.warn?`<div class="af-warn">⚠ ${afEsc(st.warn)}</div>`:'')+
           `<div class="af-sum">${st.ran?'<b style="color:#16a34a">순차 분배 실행 완료</b>':st.saved?'<b>코디 관리 저장됨</b>':'확인 결과'} · 받는 사람 ${(st.recv||[]).length}명 · 0으로 바뀌는 사람 ${st.zeroed??'-'}명${st.cnt!=null?` · 분배수량 전체조회 ${st.cnt}`:''}${(st.solo||[]).map(l=>` · ${afEsc(l.logic)} 먼저 ${(l.give||[]).map(g=>`${afEsc(afBare(g.name))} ${g.got}건(계획 ${g.n})`).join(', ')}`).join('')}</div>${afTzCheckHtml(st.check)}<div class="tg-help">${recv}</div>`;
       }catch(e){}
     },4000);
-  }catch(e){alert('요청 실패: '+e.message);}
+  }catch(e){afTzBusy=0;alert('요청 실패: '+e.message);}
 }
 async function afRoomRequest(save,chain){
   const P=afRoomPlan;if(!P)return;

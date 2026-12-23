@@ -91,7 +91,7 @@ function fileBox(id, opt) {
     if (!ev.dataTransfer || !ev.dataTransfer.files.length) return;
     ev.preventDefault(); // 칸 밖에 놓아도 브라우저가 파일을 열지 않게
     const z = zoneOf(ev.target); mark(null);
-    if (!z) { toast('파일 칸 위에 놓아 주세요(목표 산정은 「1. 파일·입력 확인」 카드)'); return; }
+    if (!z) { toast('파일 칸 위에 놓아 주세요(목표 산정 및 보고는 「1. 파일·입력 확인」 카드)'); return; }
     const input = z.querySelector('input[type=file]');
     const files = input.multiple ? [...ev.dataTransfer.files] : [ev.dataTransfer.files[0]];
     const dt = new DataTransfer(); files.forEach(f => dt.items.add(f));
