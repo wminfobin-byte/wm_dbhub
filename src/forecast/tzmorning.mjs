@@ -168,7 +168,20 @@ function weightsHtml(v) {
     return `<tr><td>${esc(w.label)}</td>${cells}</tr>`;
   }).join('');
   return `<section class="hub-card"><h3>② CMS 비중<small>15-14 로직 그룹 가중치(%) 지금 → 바뀔 값</small></h3>
-<table class="tzm-t"><thead><tr><th>로직</th>${groups.map(g => `<th class="n">${g}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>`;
+<table class="tzm-t"><thead><tr><th>로직</th>${groups.map(g => `<th class="n">${g}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${lossHtml(v.lossSim)}</section>`;
+}
+
+/** 중복·불량 시뮬레이션 글(12-23). 순차 분배 때 중복(예전 담당자에게)·불량(버림)이 그룹 몫을 먹어 사람이 적은 그룹이 덜 받는 것을 막는다 */
+function lossHtml(L) {
+  if (!L) return '';
+  const r = L.rates || {};
+  const src = L.days ? `최근 순차 분배 ${L.days}번 기준 중복·불량으로 상위 ${f1(r[24])}% · 4계열 ${f1(r[25])}% · 5계열 ${f1(r[54])}%(약 ${L.lost}건)가 그룹 몫에서 빠진다고 보고 계산했습니다.`
+    : '아직 순차 분배 기록이 없어 빠지는 DB 없이 계산했습니다(반올림만 넉넉하게).';
+  const lines = (L.groups || []).filter(g => g.need > 0).map(g => {
+    const short = g.short > 0 ? ` · <span class="tzm-chg">${f1(g.short)}건 모자랄 수 있음(1인 ${f1(g.perHead)}건)</span>` : '';
+    return `${esc(g.group)} 계획 ${f1(g.need)}건 · 보정 전 비중이면 ${f1(g.before)}건 · 보정한 비중이면 ${f1(g.after)}건${short}`;
+  });
+  return `<p class="hub-muted">${src} 사람이 적은 그룹은 빠질 몫만큼 비중을 올리고, 나머지는 사람이 가장 많은 ${esc(L.absorb)} 몫으로 둡니다.</p><p class="tzm-loss">${lines.join('<br>')}</p>`;
 }
 
 function peopleHtml(v, busy) {

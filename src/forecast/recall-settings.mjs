@@ -7,6 +7,7 @@ import {
   codeLists, CODE_KINDS, taskPlan, describeChanges, dateTag, groupSentence, newbieSentence, stageSentence, callSentence, prodName,
 } from '../lib/recall-edit.mjs';
 import { editErrors } from '../lib/recall-view.mjs';
+import { NB_GROUPS, NB_PRODUCTS, nbKey, nbText, nbStatus } from '../lib/recall-newbie.mjs';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dots = a => (a || []).map(String).join(' · ');
@@ -203,4 +204,38 @@ ${env.editable ? taskBoxHtml(S) + taskPanelHtml(S, env) : ''}
 <div class="rcl-cards">${cards}</div>
 <p class="hub-muted">저장한 설정은 그날 밤 실행부터 씁니다. 설정이 바뀐 날은 18:00에 바뀐 것과 오늘 밤 계획을 DM으로 미리 알립니다.</p>
 </section>`;
+}
+
+/** 신입 재콜 예약 카드(12-23 사용자). env = settingsEnv + { nbState(감시 프로그램 기록), today('YYYY-MM-DD') }.
+ *  고칠 수 있으면 사람마다 날짜 칸·[날짜 저장]·[삭제], 아래에 넣기 칸. 입력 중인 값은 S.nbIn(새로)·S.nbEdit[열쇠](날짜)에 있다 */
+export function newbieSectionHtml(S, env) {
+  const list = Array.isArray(env.base && env.base.newbies) ? env.base.newbies : [];
+  const ed = env.editable && !S.draft;
+  const date = (attr, v) => `<input type="date" class="rcl-in rcl-in-d" ${attr} value="${esc(v || '')}">`;
+  const rows = list.map(e => {
+    const k = nbKey(e), g = NB_GROUPS[e.prod] || { label: e.prod, recall: '?', db: '?' }, x = (S.nbEdit || {})[k] || {};
+    const rf = x.recallFrom ?? e.recallFrom, df = x.dbFrom ?? e.dbFrom;
+    const cells = ed
+      ? `<td>${date(`data-rcl-nbdate="${esc(k)}" data-f="recallFrom"`, rf)}</td><td>${date(`data-rcl-nbdate="${esc(k)}" data-f="dbFrom"`, df)}</td>`
+      : `<td>${esc(e.recallFrom)}</td><td>${esc(e.dbFrom || '미정')}</td>`;
+    const btns = ed ? `<td class="rcl-nowrap"><button type="button" class="hub-btn hub-btn-soft" data-rcl="nb-upd" data-key="${esc(k)}"${S.sending ? ' disabled' : ''}>날짜 저장</button> <button type="button" class="hub-btn hub-btn-soft" data-rcl="nb-del" data-key="${esc(k)}"${S.sending ? ' disabled' : ''}>삭제</button></td>` : '';
+    return `<tr><td>${esc(e.name)}</td><td>${esc(g.label)}</td>${cells}<td>${esc(nbStatus(e, env.nbState, env.today))}</td>${btns}</tr>`;
+  }).join('');
+  const table = rows
+    ? `<table class="rcl-t"><thead><tr><th>이름</th><th>상품</th><th>재콜 시작일</th><th>신규 DB 분배일</th><th>상태</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="hub-muted">예약한 신입이 없습니다.</p>';
+  const n = S.nbIn || {};
+  const opts = NB_PRODUCTS.map(p => `<option value="${p}"${(n.prod || 'english') === p ? ' selected' : ''}>${esc(NB_GROUPS[p].label)}</option>`).join('');
+  const add = ed ? `<p class="rcl-label">신입 넣기</p><div class="rcl-daypick">
+<label class="rcl-lab">이름 <input type="text" class="rcl-in rcl-in-s" data-rcl-nbin="name" value="${esc(n.name || '')}" placeholder="최민선"></label>
+<label class="rcl-lab">상품 <select class="rcl-sel" data-rcl-nbin="prod">${opts}</select></label>
+<label class="rcl-lab">재콜 시작일 ${date('data-rcl-nbin="recallFrom"', n.recallFrom)}</label>
+<label class="rcl-lab">신규 DB 분배일 ${date('data-rcl-nbin="dbFrom"', n.dbFrom)}</label>
+<button type="button" class="hub-btn" data-rcl="nb-add"${S.sending ? ' disabled' : ''}>넣기</button></div>
+<p class="hub-muted">이름은 1-3 사용자 관리 이름입니다. 앞의 (R_센터)는 빼고 적어도 됩니다. 신규 DB 분배일은 모르면 비워 두고 나중에 적어 주세요.</p>`
+    : (env.editable && S.draft ? '<p class="hub-muted">위 설정 카드를 고치는 중에는 신입 예약을 바꿀 수 없습니다. 저장하거나 취소한 뒤 바꿔 주세요.</p>' : '');
+  const err = S.nbErr ? `<ul class="rcl-errs"><li>${esc(S.nbErr)}</li></ul>` : '';
+  return `<section class="hub-card"><h3>신입 재콜 예약<small>재콜 시작일부터 영어 4 · 제2외국어 8 · 톡이즈 9그룹, 신규 DB 분배일부터 영어 2 · 제2외국어 7 · 톡이즈 9그룹</small></h3>
+<p class="hub-muted">그날 밤 재콜 분배 직전에 감시 프로그램이 1-3 사용자 관리의 재콜그룹을 바꾸고 결과를 DM으로 알립니다. 신규 DB 분배일부터는 기존 인원과 같은 그룹이라 같은 수량으로 분배됩니다.</p>
+${table}${err}${add}</section>`;
 }

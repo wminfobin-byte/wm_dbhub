@@ -5,6 +5,7 @@
 //   브라우저 API·파일 접근 없음, 고객 이름·전화번호는 다루지 않는다.
 // 읽고 쓰는 저장소 키: 없음 / 부르는 감시 프로그램 파일: 없음(화면 src/forecast/recall-settings.mjs가 부른다)
 import { settingsFileOf, saveNew, saveBody, changeLine, addCodeError, diffSettings } from './recall-view.mjs';
+import { nbChangeLines } from './recall-newbie.mjs';
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -223,6 +224,9 @@ export function describeChanges(before, after, ctx = {}) {
     if (JSON.stringify(a.callStates || []) !== JSON.stringify(b.callStates || [])) out.push(`${name}: ${callSentence(a)}.`);
     for (const f of ['groups', 'newbieGroups', 'callStates']) done.add(`products.${p}.${f}`);
   }
+  // 신입 재콜 예약(12-23): 사람마다 한 줄
+  out.push(...nbChangeLines(B.newbies, A.newbies));
+  done.add('newbies');
   // 나머지는 기록 글 그대로
   for (const c of diffSettings(B, A)) {
     const k = c.path.split('.');

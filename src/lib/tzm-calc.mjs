@@ -118,9 +118,102 @@ function fitGrid(hiN, loN, targets, base, iter) {
  * adjust = [{name, start, end, ratio, reason}] (날짜 'YYYY-MM-DD'), date = 분배일 'YYYY-MM-DD'.
  * 엑셀 칸: counts = 9행, use = 10행, heads = 12행, avg = C13, total = C14, targets = C76:C78, t4Target = C79,
  * grid = C23:E24, perHead = C27:F27, weights = 17~19행(%), cutoff·holdN = 보류(설계 5-1장).
+ * loss = 지난 순차 분배 기록 [{date, logics:[{seq, name, dis, dup, bad}]}], logicSeq = {칸 열쇠: 진짜 seq}(없으면 칸 열쇠 그대로).
+ * weightsBase = 엑셀과 같은 비중, weights = 중복·불량 시뮬레이션으로 보정한 비중(CMS에 넣는 값), lossSim = 시뮬레이션 결과(tzmLossFit)
  */
 export function tzmPlan(args = {}) {
-  return planPre(args);
+  const p = planPre(args);
+  return tzmLossFit(p, tzmLossRates(args.loss, args.logicSeq));
+}
+
+// 12-23 사용자: 순차 분배에서 중복(예전 담당자에게 재분배, 한계 수량을 넘어도 감)·불량(버림)으로 그룹 몫이 줄어
+//   2명뿐인 톡이즈3이 2건씩 덜 받음 → 매번 지난 기록의 빠지는 비율로 그룹별 받을 수를 시뮬레이션하고 비중을 정한다.
+export const TZM_LOSS_DAYS = 5;   // 최근 몇 번의 순차 분배 기록을 합칠지
+/** 로직(칸 열쇠)별 빠지는 비율. 최근 TZM_LOSS_DAYS번을 합쳐 → {24:{days, pool, dup, bad, rate, dupRate}|null, …} | null(기록 없음) */
+export function tzmLossRates(hist, logicSeq = {}) {
+  const days = (Array.isArray(hist) ? hist : []).filter(d => d && Array.isArray(d.logics)).slice(-TZM_LOSS_DAYS);
+  const out = {};
+  for (const k of Object.values(TZM_LOGIC)) {
+    const real = Number(logicSeq && logicSeq[k] != null ? logicSeq[k] : k);
+    let pool = 0, dup = 0, bad = 0, n = 0;
+    for (const d of days) {
+      const l = d.logics.find(x => Number(x.seq) === real);
+      if (!l) continue;
+      const dis = +l.dis || 0, du = +l.dup || 0, b = +l.bad || 0;
+      if (dis + du + b <= 0) continue;
+      pool += dis + du + b; dup += du; bad += b; n++;
+    }
+    out[k] = pool > 0 ? { days: n, pool, dup, bad, rate: (dup + bad) / pool, dupRate: dup / pool } : null;
+  }
+  return Object.values(out).some(Boolean) ? out : null;
+}
+
+/**
+ * 비중 보정 + 시뮬레이션. CMS는 로직마다 그룹 몫 = 비중 × 그 로직 DB이고, 중복·불량도 그 몫을 먹으며, 다 찬 그룹 몫은 다른 그룹으로 안 간다(결과로 추정).
+ * 그래서 사람이 가장 많은 그룹(흡수 그룹, 보통 톡이즈2)을 뺀 그룹은 로직마다 「(계획 몫 − 돌아올 중복 몫)(올림) ÷ (1 − 빠지는 비율)」이 나오게 비중을 올리고(내리지는 않음),
+ * 흡수 그룹이 나머지를 받는다. 톡이즈4 몫(5계열)은 그대로. 모자라는 날 부족분이 흡수 그룹 여러 사람에게 흩어진다.
+ * 시뮬레이션: 그룹별 받을 수 = Σ 내림(비중 × 그 로직 DB × (1 − 빠지는 비율)) + 돌아올 중복(중복 수 × 그룹 인원 비율), 모자람 = 계획 − 받을 수
+ */
+export function tzmLossFit(plan, rates) {
+  if (!plan || !plan.weights || !plan.use) return plan;
+  const N = { [TZM_LOGIC.hi]: plan.use.hi, [TZM_LOGIC.m4]: plan.use.m4, [TZM_LOGIC.m56]: plan.use.m56 };
+  const heads = TZM_GROUPS.map(g => (plan.people || []).filter(r => r.group === g).reduce((t, r) => t + (r.factor || 0), 0));
+  const headAll = heads.reduce((a, b) => a + b, 0);
+  const G3 = [0, 1, 2];
+  const absorb = G3.reduce((b, j) => (heads[j] > heads[b] ? j : b), 1);
+  const r1 = x => Math.round(x * 10) / 10;
+  const weights = {}, sim = G3.map(j => ({ group: TZM_GROUPS[j], heads: heads[j], need: 0, before: 0, after: 0, back: 0 }));
+  // 돌아올 중복(예전 담당자에게 가는 재분배)은 그룹 인원 비율로 온다고 보고, 그만큼은 올릴 몫에서 뺀다(작은 그룹을 지나치게 올리지 않게)
+  let lost = 0, dupAll = 0;
+  const needAll = G3.map(j => Object.entries(N).reduce((a, [k, n]) => a + (+((plan.weights[k] || {})[TZM_GROUP_SEQ[j]]) || 0) / 100 * n, 0));
+  for (const [k, n] of Object.entries(N)) if (rates && rates[k]) dupAll += n * rates[k].dupRate;
+  const backOf = j => (headAll > 0 ? dupAll * heads[j] / headAll : 0);
+  for (const [k, n] of Object.entries(N)) {
+    const w0 = plan.weights[k] || {}, rt = rates && rates[k] ? rates[k] : null;
+    const L = rt ? rt.rate : 0, eff = n * (1 - L);
+    lost += n * L;
+    const w = { ...w0 };
+    const fixed = Object.entries(w0).filter(([g]) => !G3.some(j => TZM_GROUP_SEQ[j] === +g)).reduce((a, [, v]) => a + (+v || 0), 0);
+    let used = 0;
+    for (const j of G3) {
+      if (j === absorb) continue;
+      const g = TZM_GROUP_SEQ[j];
+      if (w0[g] == null) continue;
+      const v0 = +w0[g] || 0, need = v0 / 100 * n;
+      const want = needAll[j] > 0 ? Math.max(0, need - backOf(j) * need / needAll[j]) : need;   // 돌아올 중복 몫을 로직 비율대로 뺀 것
+      let v = v0;
+      // 몫이 1건이 안 되면(DB가 아주 적은 날) 올리지 않는다 — 0.1건을 1건으로 올리면 비중이 튄다
+      if (need >= 1 && eff > 0) v = Math.max(v0, Math.ceil(Math.ceil(want - 1e-9) / eff * 1000 - 1e-9) / 10);
+      w[TZM_GROUP_SEQ[j]] = v; used += v;
+    }
+    const room = 100 - fixed;
+    if (used > room) {   // 작은 그룹 몫만으로 넘치면(DB가 아주 적은 날) 그 비율대로 줄이고 흡수 그룹 0
+      for (const j of G3) if (j !== absorb && w[TZM_GROUP_SEQ[j]] != null) w[TZM_GROUP_SEQ[j]] = Math.floor(w[TZM_GROUP_SEQ[j]] * room / used * 10) / 10;
+      used = G3.filter(j => j !== absorb).reduce((a, j) => a + (+w[TZM_GROUP_SEQ[j]] || 0), 0);
+    }
+    if (w0[TZM_GROUP_SEQ[absorb]] != null) w[TZM_GROUP_SEQ[absorb]] = Math.max(0, r1(room - used));
+    weights[k] = w;
+    for (const j of G3) {
+      const g = TZM_GROUP_SEQ[j];
+      sim[j].need += (+w0[g] || 0) / 100 * n;
+      sim[j].before += floor((+w0[g] || 0) / 100 * eff);
+      sim[j].after += floor((+w[g] || 0) / 100 * eff);
+    }
+  }
+  for (const j of G3) {
+    const s = sim[j];
+    s.back = backOf(j);
+    s.need = r1(s.need); s.back = r1(s.back);
+    s.before = r1(s.before + s.back); s.after = r1(s.after + s.back);
+    s.short = r1(Math.max(0, s.need - s.after)); s.shortBefore = r1(Math.max(0, s.need - s.before));
+    s.perHead = s.heads > 0 ? r1(s.short / s.heads) : 0;
+  }
+  const lossSim = {
+    days: rates ? Math.max(...Object.values(rates).map(x => (x ? x.days : 0))) : 0,
+    rates: Object.fromEntries(Object.keys(N).map(k => [k, rates && rates[k] ? Math.round(rates[k].rate * 1000) / 10 : 0])),
+    lost: Math.round(lost), absorb: TZM_GROUPS[absorb], groups: sim,
+  };
+  return { ...plan, weightsBase: plan.weights, weights, lossSim };
 }
 
 /** 일반 그룹 몫에서 뺄 DB인지(12-21 사용자: 기존 그룹 인원은 틱톡을 뺀 수량으로). 15-14 일반 로직(상위·4계열·5계열·잔량)은 모두 틱톡 제외라

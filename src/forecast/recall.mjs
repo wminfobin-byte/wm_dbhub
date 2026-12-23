@@ -18,7 +18,8 @@ import {
   rclRequest, requestDone, unitLabel, historyTables, dayOf, resultDays, lastDistDay, historyFileOf, historyPngOf,
 } from '../lib/recall-view.mjs';
 import { addCode, removeCode, setStageCode, describeChanges, planSave, verifySaved, SAVE_RACE, taskPlan } from '../lib/recall-edit.mjs';
-import { settingsSectionHtml, taskPreviewHtml } from './recall-settings.mjs';
+import { settingsSectionHtml, taskPreviewHtml, newbieSectionHtml } from './recall-settings.mjs';
+import { nbAdd, nbDel, nbSet, nbErrors } from '../lib/recall-newbie.mjs';
 
 const MENU = '재콜 분배 관리';
 const POLL_MS = 4000, POLL_MAX = 150, REFRESH_MS = 15000;
@@ -26,6 +27,7 @@ const PENDING_SLOW_MS = 30000, PENDING_LONG_MS = POLL_MS * POLL_MAX;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shortDay = D => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(D || '')); return m ? `${+m[1]}/${+m[2]}` : String(D || ''); };
+const kstDay = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜 'YYYY-MM-DD'
 const errText = e => (e && e.message ? e.message : String(e));
 
 let cssReady = null;
@@ -60,12 +62,13 @@ async function reload(S) {
   if (r.permission !== 'granted') { S.folder = 'perm'; if (S.setKind !== 'file') S.setKind = 'unknown'; return; }
   S.folder = 'ok';
   try {
-    const [plan, status, result, setText] = await Promise.all([
+    const [plan, status, result, setText, newbie] = await Promise.all([
       readJson(r.handle, bridge(RCL_FILES.plan)), readJson(r.handle, bridge(RCL_FILES.status)), readJson(r.handle, bridge(RCL_FILES.result)),
       fs.readText(r.handle, RCL_SETTINGS_PATH).then(t => ({ t }), e => ({ e })),
+      readJson(r.handle, bridge(RCL_FILES.newbie)).catch(() => null),
     ]);
     // 반쯤 쓰인 파일(null)이면 앞에 읽은 것을 그대로 둔다
-    S.files = { ...S.files, plan: plan || S.files.plan || null, status: status || S.files.status || null, result: result || S.files.result || null };
+    S.files = { ...S.files, plan: plan || S.files.plan || null, status: status || S.files.status || null, result: result || S.files.result || null, newbie: newbie || S.files.newbie || null };
     const sf = setText.e ? { kind: 'bad', why: '설정 파일을 읽지 못했습니다: ' + errText(setText.e) } : settingsFileOf(setText.t);
     if (sf.kind === 'file') { S.files.settings = sf.file; S.setKind = 'file'; S.setWhy = ''; }
     else if (sf.kind === 'missing') { S.files.settings = null; S.setKind = 'missing'; S.setWhy = ''; }
@@ -231,7 +234,8 @@ function settingsHtml(S, now) {
   if (!shownSettings(S)) return '';
   const moved = S.draft && S.setKind === 'file' && S.draft.baseRev !== fileRev(S)
     ? `<p class="rcl-band bad">고치기 시작한 뒤 다른 사람이 설정을 저장했습니다(rev ${esc(S.draft.baseRev)} → ${esc(fileRev(S))}). [취소]를 누르고 다시 고쳐 주세요.</p>` : '';
-  return moved + settingsSectionHtml(S, settingsEnv(S, now));
+  const env = settingsEnv(S, now);
+  return moved + settingsSectionHtml(S, env) + newbieSectionHtml(S, { ...env, nbState: S.files.newbie, today: kstDay(now) });
 }
 
 function logHtml(S) {
@@ -380,7 +384,7 @@ async function commit(S, next, baseRev) {
     const logLines = res.body.log[0].changes.map(c => changeLine(c, res.body.settings));
     log(MENU, '설정 저장', `rev ${res.body.rev} · ${logLines.slice(0, 3).join(' / ')}${logLines.length > 3 ? ` 외 ${logLines.length - 3}칸` : ''}`);
     S.files.settings = res.body; S.setKind = 'file'; S.setWhy = '';
-    S.draft = null; S.task = null; S.editCard = null; S.chipIn = {};
+    S.draft = null; S.task = null; S.editCard = null; S.chipIn = {}; S.nbIn = {}; S.nbEdit = {}; S.nbErr = '';
     S.saveMsg = `설정을 저장했습니다(rev ${res.body.rev}). 그날 밤 실행부터 씁니다.`;
     return true;
   } finally {
@@ -447,6 +451,18 @@ async function onClick(S, b) {
     return commit(S, p.settings, S.task.baseRev);
   }
   if (act === 'create-file') return commit(S, rclDefaults(), 0);
+  // 신입 재콜 예약(12-23): 누르면 바로 저장(commit이 확인 창·rev 확인)
+  if ((act === 'nb-add' || act === 'nb-upd' || act === 'nb-del') && !S.draft) {
+    const base = baseSettings(S), key = b.dataset.key;
+    let next;
+    if (act === 'nb-add') next = nbAdd(base, { prod: 'english', ...(S.nbIn || {}) });
+    else if (act === 'nb-upd') next = nbSet(base, key, (S.nbEdit || {})[key] || {});
+    else next = nbDel(base, key);
+    const errs = nbErrors(next.newbies);
+    if (errs.length) { S.nbErr = errs[0]; draw(S); return; }
+    S.nbErr = '';
+    return commit(S, next, fileRev(S));
+  }
   if (act === 'card-edit') { S.task = null; S.editCard = b.dataset.card; S.draft = null; draftOf(S); S.saveMsg = ''; S.saveErrs = []; draw(S); return; }
   if (act === 'card-cancel') { S.draft = null; S.editCard = null; S.cardErr = ''; S.chipIn = {}; S.saveErrs = []; draw(S); return; }
   if (act === 'card-save' && S.draft) return commit(S, S.draft.settings, S.draft.baseRev);
@@ -510,12 +526,15 @@ function wire(S) {
     if (!t.matches) return;
     if (t.matches('[data-rcl-task]') && S.task) { S.task[t.dataset.rclTask] = t.value; refreshPreview(S); }
     else if (t.matches('[data-rcl-chipin]')) { S.chipIn[t.dataset.rclChipin] = t.value; S.cardErr = ''; }
+    else if (t.matches('[data-rcl-nbin]')) { S.nbIn = { ...(S.nbIn || {}), [t.dataset.rclNbin]: t.value }; S.nbErr = ''; }
+    else if (t.matches('[data-rcl-nbdate]')) { const k = t.dataset.rclNbdate; S.nbEdit = { ...(S.nbEdit || {}), [k]: { ...((S.nbEdit || {})[k] || {}), [t.dataset.f]: t.value } }; S.nbErr = ''; }
   });
   S.box.addEventListener('change', e => {
     const t = e.target;
     if (!t.matches) return;
     if (t.matches('[data-rcl-day]')) { loadDay(S, t.value).catch(err => console.error(err)); return; }
     if (t.matches('[data-rcl-oldday]')) { loadDay(S, t.value).catch(err => console.error(err)); return; }
+    if (t.matches('[data-rcl-nbin]')) { S.nbIn = { ...(S.nbIn || {}), [t.dataset.rclNbin]: t.value }; return; }
     if (!canEditNow(S) || !S.draft) return;
     if (t.matches('[data-rcl-cell]')) {
       const r = parseCell(t.dataset.rclCell, t.value);
@@ -555,7 +574,7 @@ export async function render(box, { m } = {}) {
   const S = {
     box, root: null, folder: 'ok', files: { plan: null, status: null, result: null, settings: null }, setKind: 'unknown', setWhy: '', readErr: '',
     draft: null, canEdit: false, pending: null, lastReq: null, detail: false, poll: 0, timer: 0, drawn: false, sending: false,
-    saveErrs: [], saveMsg: '', cardErr: '', task: null, editCard: null, expand: new Set(), stageOpen: new Set(), chipIn: {},
+    saveErrs: [], saveMsg: '', cardErr: '', task: null, editCard: null, expand: new Set(), stageOpen: new Set(), chipIn: {}, nbIn: {}, nbEdit: {}, nbErr: '',
     day: null, archives: {}, archErr: '', archLoading: false, png: null,
   };
   box.innerHTML = '<div class="rcl"><section class="hub-card"><h2>재콜 분배 관리</h2><p class="hub-muted">불러오는 중입니다.</p></section></div>';

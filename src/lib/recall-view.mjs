@@ -8,10 +8,11 @@
 // 부르는 쪽: 「재콜 분배」 화면(src/forecast/recall.mjs). 파일 모양은 cms_auto/recall_bridge.mjs·recall.mjs(planBody·unitsStatus·handleRequest)·recall_engine.mjs(runUnits) 참고.
 //   기본 설정(rclDefaults)도 cms_auto/recall_rules.mjs DEFAULT_SETTINGS를 옮겨 둔 것이다(테스트가 같은지 본다).
 import { weeklyErrors, weeklyPathText } from './gunja-edit.mjs';
+import { nbErrors, nbListText } from './recall-newbie.mjs';
 
 // 톡이즈 오전 분배(tzm-view.mjs TZM_BRIDGE)와 같은 통로. 그 모듈을 끌어오지 않게 글로 둔다(테스트가 같은지 본다)
 export const RCL_BRIDGE = '04_영업관리실 성과/09_WM_데일리 성과 RAW/데일리 성과 메일 발송 자료/';
-export const RCL_FILES = { plan: 'recall_plan.json', result: 'recall_result.json', status: 'cms_recall_status.json', req: 'cms_recall_request.json' };
+export const RCL_FILES = { plan: 'recall_plan.json', result: 'recall_result.json', status: 'cms_recall_status.json', req: 'cms_recall_request.json', newbie: 'recall_newbie_state.json' };
 export const RCL_SETTINGS_NAME = '재콜분배_설정.json';
 export const RCL_SETTINGS_PATH = '00_2023년 이전자료/10000_고객사업팀/00 DB_분배/_자동백업/' + RCL_SETTINGS_NAME;
 export const RCL_LOG_MAX = 200;
@@ -146,7 +147,8 @@ export function diffSettings(a, b) {
   const out = [];
   const walk = (x, y, path) => {
     const nest = v => isObj(v) || (Array.isArray(v) && v.length > 0 && v.every(isObj));
-    if (nest(x) && nest(y) && Array.isArray(x) === Array.isArray(y)) {
+    // 신입 재콜 예약(newbies)은 목록 통째로 한 칸(사람별 번호 칸으로 쪼개면 기록이 읽기 어려움)
+    if (path !== 'newbies' && nest(x) && nest(y) && Array.isArray(x) === Array.isArray(y)) {
       const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
       for (const k of keys) walk(x[k], y[k], path ? `${path}.${k}` : k);
       return;
@@ -196,6 +198,7 @@ export function editErrors(draft) {
     }
   }
   if (settings.weekly != null) errs.push(...weeklyErrors(settings.weekly));   // 군자 분배(헬프콜) 코드, 12-22
+  errs.push(...nbErrors(settings.newbies));   // 신입 재콜 예약(12-23). 감시 프로그램은 이 검사로 분배를 멈추지 않고 잘못된 줄만 건너뜀
   return errs;
 }
 
@@ -316,6 +319,7 @@ function pathText(p, settings) {
   const k = String(p).split('.');
   const wk = weeklyPathText(p, settings);
   if (wk) return wk;
+  if (k[0] === 'newbies') return '신입 재콜 예약';
   if (k[0] === 'codes') return k.length >= 4 ? `코드 ${k[1]} ${unitLabel(k.slice(2).join('.'), settings)}` : k.length === 2 ? `코드 ${k[1]}` : '코드표';
   if (k[0] === 'common') return k[1] ? FIELD_LABEL[k[1]] || k[1] : '공통 설정';
   if (k[0] === 'products' && k[1]) {
@@ -334,6 +338,7 @@ function valueText(v, p, settings) {
   const k = String(p).split('.'), field = k[k.length - 1];
   if (k[0] === 'codes' && k.length >= 4) return inEx(v);
   if (k[0] === 'weekly' && k.length === 1) return v == null ? '프로그램 고정값' : '허브에서 저장한 값';
+  if (k[0] === 'newbies') return nbListText(v);
   if (field === 'maxCount' && (v == null || v === 0)) return '제한 없음';
   if (v == null) return '없음';
   if (k[0] === 'codes' && k.length === 2 && isObj(v)) {

@@ -33,11 +33,11 @@ var Z=["src/forecast/tzmorning.mjs","src/lib/tzm-view.mjs","src/lib/tzm-calc.mjs
 for(var z=0;z<Z.length;z++){var y=document.createElement('link');y.href=Z[z];
 if(/\.mjs$/.test(Z[z]))y.rel='modulepreload';else{y.rel='preload';y.as='style';}document.head.appendChild(y);}return;}
 if(/^#\/(dist\/recall|recall\/manage)(\?|\/?$)/.test(h)){
-var R=["src/forecast/recall.mjs","src/forecast/recall-settings.mjs","src/lib/recall-view.mjs","src/lib/recall-edit.mjs","src/lib/gunja-edit.mjs","src/forecast/recall.css"];/*HUB_RCL*/
+var R=["src/forecast/recall.mjs","src/forecast/recall-settings.mjs","src/lib/recall-view.mjs","src/lib/recall-edit.mjs","src/lib/gunja-edit.mjs","src/lib/recall-newbie.mjs","src/forecast/recall.css"];/*HUB_RCL*/
 for(var x=0;x<R.length;x++){var c=document.createElement('link');c.href=R[x];
 if(/\.mjs$/.test(R[x]))c.rel='modulepreload';else{c.rel='preload';c.as='style';}document.head.appendChild(c);}return;}
 if(/^#\/recall\/gunja(\?|\/?$)/.test(h)){
-var G=["src/forecast/gunja.mjs","src/lib/gunja-view.mjs","src/lib/recall-view.mjs","src/lib/recall-edit.mjs","src/lib/gunja-edit.mjs","src/forecast/gunja.css"];/*HUB_GJA*/
+var G=["src/forecast/gunja.mjs","src/lib/gunja-view.mjs","src/lib/recall-view.mjs","src/lib/recall-edit.mjs","src/lib/gunja-edit.mjs","src/lib/recall-newbie.mjs","src/forecast/gunja.css"];/*HUB_GJA*/
 for(var g=0;g<G.length;g++){var gl=document.createElement('link');gl.href=G[g];
 if(/\.mjs$/.test(G[g]))gl.rel='modulepreload';else{gl.rel='preload';gl.as='style';}document.head.appendChild(gl);}return;}
 if(!/^#\/(dist|detail|settings)\//.test(h))return;

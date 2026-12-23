@@ -246,7 +246,7 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
   const m = manual && manual.date === today ? manual : { ov: {}, slack: null };
   const slack = m.slack != null ? m.slack : cfg.settings.holdSlack;
   out.slack = slack;
-  const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack }, pre: data.pre || [] });
+  const plan = tzmPlan({ date: data.date, inflow: data.inflow || [], people: data.people, adjust: cfg.adjust, settings: { ...cfg.settings, holdSlack: slack }, pre: data.pre || [], loss: data.loss, logicSeq: data.cms && data.cms.logicSeq });
   out.plan = plan;
   out.summary = { all: plan.counts.all, hi: plan.counts.hi, m4: plan.counts.m4, m56: plan.counts.m56, heads: plan.headSum, avg: plan.avg, base: plan.base, capDay: plan.capDay, cap: cfg.settings.cap, tt: plan.tt || 0, ttAbsorb: !!plan.ttAbsorb, ttLeft: plan.ttLeft || 0 };
   // 전량 로직(틱톡) 나누기: 대상자 몫 + 틱톡 잔여 몫(12-21)
@@ -277,6 +277,8 @@ export function tzmView({ data, settings, manual, status, saved, confirm, today 
 
   // ② CMS 비중(지금 → 바뀔 값)
   const nowW = (data.cms && data.cms.weights) || {};
+  // 중복·불량 시뮬레이션(12-23): 그룹별 계획·그대로 두면·바꾸면 받을 수
+  out.lossSim = plan.lossSim || null;
   out.weights = TZM_LOGIC_ROWS.map(l => ({
     seq: l.seq, label: l.label,
     groups: Object.keys(plan.weights[l.seq] || {}).map(g => {
