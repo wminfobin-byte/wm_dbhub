@@ -8,10 +8,10 @@
 import { loadForecast, onForecastChange, markForecastStale, refreshForecast, WRITE_BLOCKED_NOTE, OFFLINE_NOTE, FOLDER_OFFLINE_NOTE, isLockNote } from '../store/forecast-store.mjs';
 const isOffline = isLockNote; // 원격을 확인 못 함(인터넷·공용폴더 권한·파일 없음)·맞춘 적 없음 → 올리기 잠금(QA P7-7 M-5)
 import { writeForecast } from '../store/forecast-writer.mjs';
-import { log } from '../app/session.mjs';
+import { log, fs as hubFs } from '../app/session.mjs';
 import { getFsRoot, putFsRoot, getAutoDbSeen, putAutoDbSeen } from '../store/forecast-fsstore.mjs';
 import { syncNow, startAutoSync, autoSyncAllowed } from '../store/forecast-sync.mjs';
-import { sheetRowsOf, mergeDbUploads, actualRecordsOf, putActualUpload, removeDbFile, removeActual, purgeAll, summaryOf } from '../lib/forecast-upload.mjs';
+import { sheetRowsOf, mergeDbUploads, actualRecordsOf, actualRecordsOf151, putActualUpload, removeDbFile, removeActual, purgeAll, summaryOf } from '../lib/forecast-upload.mjs';
 import { FS_DB_DIR, FS_AT_DIR, fsDbFrom, planDbFiles, markSeen, pickAttendance, fileDateOf, attendanceNewer, statusText } from '../lib/forecast-fsplan.mjs';
 import { retentionCutoff } from '../lib/forecast-state.mjs';
 import { loadScriptOnce } from '../app/cdn.mjs';
@@ -22,6 +22,30 @@ import { band, showSync, clickSync, clickAdopt, SAVE_FAIL } from './sync-ui.mjs'
 export const FS_PICK_NOTE = `'09_WM_데일리 성과 RAW' 폴더를 골라 주세요(안에 '${FS_DB_DIR}', '${FS_AT_DIR}' 폴더가 있어야 합니다).`;
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const FS_EVERY_MS = 30 * 60 * 1000;
+
+// 15-1 DB 유입 현황 가져오기(2026-12-24 사용자: 월요일 08:30 센터장 회의 때 분배 전 유입 DB로 분배 계획 보고).
+//   허브가 공용폴더 _자동백업에 유입DB_요청.json을 두면 담당자 PC 감시 프로그램(cms_auto/inflow_fetch.mjs)이 15-1 랜딩DB 목록(뇌새김·톡이즈)을 읽어
+//   유입DB_결과.json에 둔다. 목록만 읽는다(transfer:false — [신규DB를 CMS로 가져오기]는 누르지 않음). 고객 이름·전화번호는 결과에 없다.
+export const IN151_DIR = '00_2023년 이전자료/10000_고객사업팀/00 DB_분배/_자동백업/';
+export const IN151_WAIT_NOTE = '150초 안에 감시 프로그램 답이 없어 15-1 목록을 못 가져왔습니다. 담당자 PC의 감시 프로그램이 켜져 있는지 확인해 주세요.';
+/** 요청을 두고 답을 기다린다 → { aoa, at, counts }. 실패는 Error(화면에 그대로 보일 글) */
+export async function fetch151({ fsApi = hubFs, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), tries = 100, today } = {}) {
+  const r = await fsApi.getRoot();
+  if (!r || !r.handle) throw new Error('공용폴더(700_영업관리실)가 연결돼 있지 않습니다. 홈 화면에서 [공용폴더 허용]을 눌러 주세요.');
+  if (!(await fsApi.askWrite(r.handle))) throw new Error('공용폴더에 쓸 권한이 없어 감시 프로그램에 요청하지 못했습니다. [공용폴더 허용]을 눌러 주세요.');
+  const id = now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const date = today || new Date(now()).toLocaleDateString('sv-SE');
+  await fsApi.writeText(r.handle, IN151_DIR + '유입DB_요청.json', JSON.stringify({ id, at: now(), date, transfer: false, sheet: false }));
+  for (let i = 0; i < tries; i++) {
+    await sleep(1500);
+    let o = null;
+    try { o = JSON.parse((await fsApi.readText(r.handle, IN151_DIR + '유입DB_결과.json')) || 'null'); } catch (e) { o = null; }
+    if (!o || o.id !== id) continue;
+    if (o.inflow && Array.isArray(o.inflow.aoa)) return { aoa: o.inflow.aoa, at: o.at || now(), counts: o.inflow.counts || {} };
+    throw new Error('15-1 목록을 읽지 못했습니다' + ((o.errors || []).length ? ': ' + o.errors.join(' / ') : '.'));
+  }
+  throw new Error(IN151_WAIT_NOTE);
+}
 
 /** 실제 유입 요약 줄(옛 actualSummary) */
 export function actualTextOf(rows) {
@@ -71,16 +95,16 @@ export function viewHtml(m) {
 ${lockNote ? `<p class="fc-band">${esc(lockNote)}</p>` : ''}
 <section class="fc-card up-fs">${fsHtml(m.fs || { kind: 'none' }, blocked)}</section>
 <section class="fc-card">
-  <div class="fc-row"><h3>DB 파일</h3><button type="button" class="fc-btn ghost small" data-up="purge"${dis}>오래된 데이터 정리</button></div>
-  <label class="up-drop up-drop-big${lock ? ' is-off' : ''}">고객관리 DB 파일(WM_고객관리_YYYY-MM-DD.xlsx)을 여기에 놓아 주세요<span class="fc-subtxt">클릭해서 여러 개를 한 번에 고를 수도 있습니다. 이미 올린 파일은 건너뛰고 빈 연령대만 채웁니다.</span><input type="file" hidden data-up="db" multiple accept=".xlsx,.xls"${dis}></label>
-  <p class="up-sum" data-upsum>${sum ? esc(sum.text || '') : waitText}</p>
-  ${list}
-</section>
-<section class="fc-card">
-  <div class="fc-row"><h3>실제 유입</h3><label class="up-drop${lock ? ' is-off' : ''}">실제 유입 파일 올리기<input type="file" hidden data-up="ac" accept=".xlsx,.xls"${dis}></label></div>
-  <p class="fc-subtxt">올리면 앞 파일을 바꿉니다(파일 하나만 둡니다). 고객 이름은 저장하지 않습니다.</p>
+  <div class="fc-row"><h3>실제 유입(센터장 회의)</h3><button type="button" class="fc-btn small" data-up="ac151"${dis}>${m.busy151 ? '15-1 가져오는 중…' : '15-1 DB 유입 현황 가져오기'}</button><label class="up-drop${lock ? ' is-off' : ''}">실제 유입 파일 올리기<input type="file" hidden data-up="ac" accept=".xlsx,.xls"${dis}></label></div>
+  <p class="fc-subtxt">[15-1 DB 유입 현황 가져오기]를 누르면 지금 CMS 15-1에 있는 분배 전 뇌새김·톡이즈 DB 목록을 실제 유입으로 넣습니다(목록만 읽고 CMS는 바꾸지 않습니다). 새로 넣으면 앞 자료를 바꿉니다(하나만 둡니다). 고객 이름은 저장하지 않습니다.</p>
   ${acList}
   <p class="up-sum">${m.actualText === null ? (m.loadError ? '' : '계산 중…') : esc(m.actualText || '')}</p>
+</section>
+<section class="fc-card">
+  <div class="fc-row"><h3>DB 파일</h3><label class="up-drop${lock ? ' is-off' : ''}">DB 파일 올리기<input type="file" hidden data-up="db" multiple accept=".xlsx,.xls"${dis}></label><button type="button" class="fc-btn ghost small" data-up="purge"${dis}>오래된 데이터 정리</button></div>
+  <p class="fc-subtxt">대부분 위 공용폴더에서 저절로 가져옵니다. 손으로 올릴 때만 [DB 파일 올리기]를 눌러 고객관리 DB 파일(WM_고객관리_YYYY-MM-DD.xlsx)을 고르거나 그 버튼 위에 끌어 놓아 주세요. 이미 올린 파일은 건너뛰고 빈 연령대만 채웁니다.</p>
+  <p class="up-sum" data-upsum>${sum ? esc(sum.text || '') : waitText}</p>
+  ${list}
 </section>
 <p class="fc-subtxt up-att">근태보고 파일은 <a href="#/forecast/workstatus">근무현황</a>에서 올립니다.${m.attend ? ' ' + esc(m.attend) : ''}</p>`;
 }
@@ -172,7 +196,7 @@ function modelOf(s) {
   const af = raw.attendFiles || [];
   return {
     fs: { kind: fsKind(), name: fsState.root ? fsState.root.name : '', busy: fsState.busy, res: fsState.res },
-    remote: d.source === 'remote', offline: isOffline(d.note), offlineNote: d.note, ready: !!s.full, busy: s.busy, open: s.open, loadError: !s.full && !!s.loadError,
+    remote: d.source === 'remote', offline: isOffline(d.note), offlineNote: d.note, ready: !!s.full, busy: s.busy, busy151: !!s.busy151, open: s.open, loadError: !s.full && !!s.loadError,
     dbFiles: raw.dbFiles || [], summary: s.full ? summaryMemo(raw) : null,
     actualFiles: raw.actualInflowFiles || [], actualText: s.full ? actualTextOf(raw.actualInflowData) : null,
     attend: raw.attendMonth ? `지금 근태: ${raw.attendMonth}${af[0] ? ' · ' + af[0] : ''}` : '',
@@ -251,6 +275,21 @@ function uploadActual(file) {
     await ensureXlsx();
     const r = putActualUpload(d.base.raw, file.name, actualRecordsOf(await readRows(file)), retOpt());
     if (await save(r.puts, d.base)) { log('데이터 올리기', '데이터 올리기', '실제 유입 ' + r.count + '건'); setBand(`실제 유입 ${r.count.toLocaleString()}건을 넣었습니다.`); }
+  });
+}
+function uploadActual151() {
+  return guarded(async d => {
+    screen.busy151 = true; paint();
+    setBand('감시 프로그램에 15-1 목록을 요청했습니다. 길면 2분쯤 걸립니다…');
+    try {
+      const r = await fetch151();
+      const recs = actualRecordsOf151(r.aoa);
+      if (!recs.length) { setBand('15-1에 분배 전 DB가 없습니다(0건). 실제 유입은 그대로 둡니다.'); return; }
+      const t = new Date(r.at), p2 = n => String(n).padStart(2, '0');
+      const name = `CMS 15-1 ${p2(t.getMonth() + 1)}/${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}`;
+      const p = putActualUpload(d.base.raw, name, recs, retOpt());
+      if (await save(p.puts, d.base)) { log('데이터 올리기', '데이터 올리기', '실제 유입 15-1 ' + p.count + '건'); setBand(`${name} 기준 ${actualTextOf(recs)}을 실제 유입으로 넣었습니다. 「예상 → DB 예상」의 실제 유입 분석에서 볼 수 있습니다.`); }
+    } finally { screen.busy151 = false; }
   });
 }
 function removeDb(name) {
@@ -383,6 +422,7 @@ function onClick(e) {
   else if (k === 'rmdb') removeDb(t.dataset.name);
   else if (k === 'rmac') removeAc(+t.dataset.idx);
   else if (k === 'purge') purge();
+  else if (k === 'ac151') uploadActual151();
 }
 function onChange(e) {
   const t = e.target;

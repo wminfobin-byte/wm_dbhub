@@ -273,6 +273,7 @@ function reportsHtml() {
 
 async function renderToday() {
   if (T.busy) return;
+  { const st5 = document.getElementById('tdStep5'); if (st5) st5.style.display = hubSuper() ? '' : 'none'; }   // 5. 공유는 슈퍼 관리자만(2026-12-24 사용자)
   renderTodayLog();
   autoPrev();
   renderExport();          // ② 집계(그날 합계·오후 예상 슬롯 기록도 여기서 저장)
@@ -309,7 +310,7 @@ function renderSteps() {
   const sh = $('#shareStatus');
   T.steps[5] = /ok/.test(sh.className) ? ['ok', '보냈습니다'] : /bad/.test(sh.className) ? ['bad', ''] : ['', ''];
   const TITLES = { 1: '파일 확인', 2: '광고비·이전계약', 3: '결과 파일', 4: '보고 문구', 5: '공유' };
-  $('#todaySteps').innerHTML = [1, 2, 3, 4, 5].map(n => '<a href="#tdStep' + n + '" class="' + T.steps[n][0] + '"><i>' + (T.steps[n][0] === 'ok' ? '✓' : n) + '</i>' + TITLES[n] + '</a>').join('');
+  $('#todaySteps').innerHTML = [1, 2, 3, 4, 5].filter(n => n !== 5 || hubSuper()).map(n => '<a href="#tdStep' + n + '" class="' + T.steps[n][0] + '"><i>' + (T.steps[n][0] === 'ok' ? '✓' : n) + '</i>' + TITLES[n] + '</a>').join('');
   for (const n of [1, 2, 3, 4, 5]) {
     const el = $('#tdStep' + n);
     el.classList.toggle('ok', T.steps[n][0] === 'ok'); el.classList.toggle('bad', T.steps[n][0] === 'bad');
@@ -444,6 +445,7 @@ function shareSender() {
   return box ? box.value.trim() : '';
 }
 async function onShare() {
+  if (!hubSuper()) { sayShare('bad', '공유는 슈퍼 관리자만 할 수 있습니다'); return; }
   const target = ($('#outTarget') || {}).value || '', boardText = ($('#outBoard') || {}).value || '';
   const message = shareMessage(target), board = shareBoard(boardText);
   const order = ['당산', '강동', '송내', '인천', '대전', '유성'];
@@ -526,6 +528,7 @@ async function readSendResults() {
 }
 const hmOf = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 async function sendReportNow(what, text) {
+  if (!hubSuper()) { saySend(what, 'bad', '발송은 슈퍼 관리자만 할 수 있습니다'); return; }
   const message = String(text || '').trim();
   if (!message) { saySend(what, 'bad', '보낼 문구가 없습니다'); return; }
   if (!S.fsRoot) { saySend(what, 'bad', '공용폴더를 먼저 연결해 주세요'); return; }

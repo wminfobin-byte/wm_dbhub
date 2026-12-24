@@ -119,6 +119,10 @@
 .fc .share-table .row-highlight td { background: var(--pri-soft); }
 .fc .share-table .row-sub td { color: var(--sub); }
 .fc .share-table .row-sub td:first-child { font-weight: 400; }
+/* 일별 종합 예상 오전·오후 합계(오후는 차주 예상 「오후 추가」와 같은 색) */
+.fc .share-table .row-ampm td { font-weight: 600; }
+.fc .share-table .row-am td { background: var(--bg); }
+.fc .share-table .row-pm td { background: var(--warn-soft); }
 .fc .fc-scroll { overflow-x: auto; }
 .fc .fc-mt { margin-top: 12px; }
 .fc tr.fc-sum td { background: var(--pri-soft); font-weight: 700; }

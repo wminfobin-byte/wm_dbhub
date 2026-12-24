@@ -300,8 +300,10 @@ function distHtml(v, prefix, issues) {
 // [발송](2026-12-09): 분배 현황 보고·재보고만 메터모스트 [WM]센터 영업 논의 채널로 보낸다(목표 보고는 5단계 [공유]가 보냄, 현황판 목표는 CMS 칸).
 // sendName = 확인 창·상태 글 이름(회차까지 붙여 회차마다 상태가 따로). 상태 글은 다시 그려도 남게 S.sendSt에
 const sendStHtml = key => { const st = (S.sendSt || {})[key]; return '<span class="help send-st' + (st && st.cls ? ' ' + st.cls : '') + '" data-sendst="' + esc(key) + '">' + (st ? esc(st.text) : '') + '</span>'; };
+// 분배 현황 보고·재보고 [발송]과 5. 공유는 슈퍼 관리자만(2026-12-24 사용자). 다른 계정은 복사만
+const hubSuper = () => typeof authUser !== 'undefined' && !!(authUser && authUser.super);
 const outBox = (id, text, what, sendName) => '<textarea class="out" readonly id="' + id + '">' + esc(text) + '</textarea><div class="row"><button data-copyout="' + id + '" data-what="' + esc(what) + '">' + esc(what) + ' 복사</button>' +
-  (sendName ? '<button class="send" data-sendout="' + id + '" data-what="' + esc(sendName) + '">발송</button>' + sendStHtml(sendName) : '') + '</div>';
+  (sendName && hubSuper() ? '<button class="send" data-sendout="' + id + '" data-what="' + esc(sendName) + '">발송</button>' + sendStHtml(sendName) : '') + '</div>';
 // 현황판 목표 칸: 복사 대신 [5-4 현황판 작성](2026-12-21 사용자) → CMS 5-4에 저장(ui-today.js boardSave)
 const boardOutBox = (id, text) => '<textarea class="out" readonly id="' + id + '">' + esc(text) + '</textarea><div class="row"><button class="send" data-boardsave="1">5-4 현황판 작성</button>' + sendStHtml('5-4 현황판') + '</div>';
 

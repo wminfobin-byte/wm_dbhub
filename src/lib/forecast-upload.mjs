@@ -101,6 +101,29 @@ export function actualRecordsOf(rows) {
   return out;
 }
 
+/**
+ * CMS 15-1 랜딩DB 목록(감시 프로그램 유입DB_결과.json의 inflow.aoa, 첫 줄 = 머리글) → 실제 유입 기록(2026-12-24 사용자: 센터장 회의 때 분배 전 유입 DB).
+ * 칸은 머리글 이름으로 찾는다. 15-1에는 이름·연령대·지역이 없어 빈 글. 유입일은 날짜(YYYY-MM-DD)만 둔다.
+ */
+export function actualRecordsOf151(aoa) {
+  const head = (aoa && aoa[0]) || [], at = n => head.indexOf(n);
+  const iD = at('유입일'), iT = at('계열'), iB = at('브랜드'), iY = at('DB타입'), iC = at('코드'), iP = at('제품(코드)타입');
+  if (iD < 0 || iC < 0) return [];
+  const s = (row, i) => (i >= 0 && row[i] != null ? String(row[i]).trim() : '');
+  const out = [];
+  for (let i = 1; i < aoa.length; i++) {
+    const row = aoa[i];
+    if (!Array.isArray(row)) continue;
+    const m = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(s(row, iD)), code = s(row, iC);
+    const inflowDate = m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : '';
+    if (!inflowDate && !code) continue;
+    const dt = classifyDBType(code);
+    out.push({ inflowDate, name: '', ageGroup: '', code, brand: s(row, iB), dbType: dt, dbTypeRaw: s(row, iY),
+      media: classifyMedia(code), dbGroup: classifyDBGroup(dt), prodType: s(row, iP), region: '', tier: s(row, iT) });
+  }
+  return out;
+}
+
 /** 옛 handleActualInflowFile(덮어쓰기). 정리 뒤 남은 행이 없으면 파일 목록도 비움 */
 export function putActualUpload(raw, fileName, records, opt = {}) {
   const { acCut } = cuts(opt);

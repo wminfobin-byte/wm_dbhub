@@ -26,7 +26,7 @@ export function makeAuth({ ls, fs, now = () => Date.now(), iter = ITER, win = (t
     const acc = s && s.id ? find(s.id) : null;
     return acc && s.h && acc.hash === s.h ? acc : null;
   }
-  const setUser = acc => { try { win.authUser = acc ? { id: acc.id, name: acc.name || '' } : null; } catch (e) { /* 읽기 전용 창 */ } };
+  const setUser = acc => { try { win.authUser = acc ? { id: acc.id, name: acc.name || '', super: !!acc.super } : null; } catch (e) { /* 읽기 전용 창 */ } };
   setUser(current());
 
   async function login(id, pw) {
