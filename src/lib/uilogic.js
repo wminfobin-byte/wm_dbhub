@@ -615,10 +615,23 @@
   }
   const formatHolidays = (dates, notes) => (dates || []).slice().sort().map(d => (notes && notes[d] ? d + ' | ' + notes[d] : d)).join('\n');
 
+  // 그날 고친 계수(2026-12-24 사용자): 합계 맞추기·계수 칸을 고친 값을 분배일마다 저장해 새로고침해도 유지(공유 전 상무님 컨펌 사이).
+  //   분배표 기본값(base)이 저장 때와 다르면(분배표가 바뀜) 쓰지 않는다. 기본값과 같으면 날짜 없는 기록 = 되돌림
+  const K_DAY_KEY = 'coeffDay';
+  const kJson = v => JSON.stringify(v === undefined ? null : v);
+  function kDayRecord(date, base, k, at) {
+    if (!date || kJson(k) === kJson(base)) return { key: K_DAY_KEY, date: null, at: at || Date.now() };
+    return { key: K_DAY_KEY, date, base: JSON.parse(kJson(base)), k: JSON.parse(kJson(k)), at: at || Date.now() };
+  }
+  function kDayRestore(rec, date, base) {
+    if (!rec || !rec.date || rec.date !== date || !rec.k || kJson(rec.base) !== kJson(base)) return null;
+    return JSON.parse(kJson(rec.k));
+  }
+
   const outputConfirmText = asks => '결과 파일을 만들기 전에 확인해 주세요.\n\n' + asks.map(a => '· ' + a).join('\n') + '\n\n그대로 만드시겠습니까?';
 
   return {
-    outputChecks, outputConfirmText,
+    outputChecks, outputConfirmText, kDayRecord, kDayRestore,
     coeffFresh, coeffStaleText, planDateFromName, planDateWarning,
     newHireBlock, NEW_HIRE_REASON, COEFF_PAIRS, sumLine, TALKIS_CLASSES, personalDefaults, personalLine, mergeTalkisClass, coeffAds, coeffView, fitBrand,
     outputPaths, pickDayFolder, backupName, backupsToPrune, reportCenters, DIST_DIR,

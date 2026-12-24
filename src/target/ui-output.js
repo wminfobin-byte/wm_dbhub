@@ -357,7 +357,13 @@ async function renderReport() {
   try {
     const rw = M.reports.roundCenters(pick.centers, req).warning;
     $('#targetBox').innerHTML = (rw ? '<div class="msg warn">' + esc(rw) + '</div>' : '') + outBox('outTarget', M.reports.targetReport({ centers: pick.centers, ads, slotLabel, requested: req }), '목표 보고');
-    $('#boardBox').innerHTML = boardOutBox('outBoard', M.reports.boardBlock(pick.centers, req));
+    // 현황판만 대전 −6 · 유성 +6(12-24 사용자). 휴일은 대전·유성 출근 비례, 합계는 그대로
+    const bs = M.reports.BOARD_SHIFT, bsh = coeffSheet(), hol = holidayNow();
+    const batt = bsh ? M.coeff.centerAttendance(bsh.persons, [bs.from, bs.to]) : null;
+    const bn = M.reports.boardShiftCount(bs.n, hol, batt, S.distDate);
+    const bnote = S.distDate && S.distDate < bs.since ? '현황판 ' + bs.from + ' −' + bs.n + ' · ' + bs.to + ' +' + bs.n + ' 옮기기는 ' + bs.since.slice(5).replace('-', '/') + ' 분배일부터 적용합니다' : '현황판만 ' + bs.from + ' −' + bn + ' · ' + bs.to + ' +' + bn + '건 옮겼습니다(목표 보고는 그대로, 합계 같음)' +
+      (hol ? (batt && batt.listed ? ' · 휴일이라 ' + bs.from + '·' + bs.to + ' 출근 ' + batt.working + '/' + batt.listed + '명 비례' : ' · 휴일인데 출근 인원을 몰라 ' + bs.n + '건 그대로') : '');
+    $('#boardBox').innerHTML = '<div class="msg ok">' + esc(bnote) + '</div>' + boardOutBox('outBoard', M.reports.boardBlock(pick.centers, req, Object.assign({}, bs, { n: bn })));
   } catch (e) { $('#targetBox').innerHTML = errBox(e); $('#boardBox').innerHTML = ''; }
   if (!persons) {
     S.distView = null;

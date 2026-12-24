@@ -558,6 +558,16 @@ export function dropPlan(target, files) {
   return null;
 }
 
+/** 차주 예상을 열 때 공용폴더 자동 불러오기 결과 → 띠 글('' = 알릴 것 없음). r = upload.mjs autoFsLoad 결과 */
+export function fsAutoNote(r) {
+  if (!r) return '';
+  if (!r.ran) return r.perm === 'prompt' || r.perm === 'denied' ? '공용폴더 읽기 권한이 없어 새 DB 파일을 가져오지 못했습니다. 「예상 → 데이터 올리기」에서 [권한 허용]을 눌러 주세요.' : '';
+  const res = r.res || {};
+  if (res.dbFiles > 0) return `공용폴더에서 새 DB 파일 ${res.dbFiles}개를 가져와 다시 계산했습니다.`;
+  if (res.err && res.err.length) return '공용폴더에서 읽지 못했습니다: ' + res.err.join(' / ');
+  return '';
+}
+
 /** 메뉴에 마우스를 잠깐 올리면 셸이 부른다: 데이터·차트 라이브러리·CSS만 미리 받는다(계산은 클릭 뒤) */
 export function prefetch() {
   return Promise.all([ensureCss(), loadForecast('prediction'), loadCharts().catch(() => null)]);
@@ -568,6 +578,13 @@ export async function render(view, { m } = {}) {
   view.innerHTML = '<div class="fc fc-pred" data-fc="pred"><p class="fc-loading">계산 중입니다…</p></div>';
   const [, data, lib] = await Promise.all([ensureCss(), loadForecast('prediction'), loadCharts().catch(e => { console.warn(e); return null; })]);
   paint(view, data, lib, '', { reuse: true });
+  // 새 DB수 파일을 공용폴더에서 가져온다(12-24). 쓰면 onForecastChange가 다시 그리고, 그 뒤 띠로 알린다
+  (globalThis.requestIdleCallback || (f => setTimeout(f, 300)))(() => {
+    import('./upload.mjs').then(u => u.autoFsLoad()).then(r => {
+      const t = fsAutoNote(r);
+      if (t && screen && screen.root && screen.root.isConnected) band(screen.root, t);
+    }).catch(e => console.warn('공용폴더 자동 불러오기 실패:', e));
+  });
   setRerender(() => paint(view, screen ? screen.data : data, lib));
   if (!hooked) {
     hooked = true;

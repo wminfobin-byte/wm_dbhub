@@ -42,8 +42,29 @@ function coeffSheet() {
     // div: 광고비 일계약 나누는 값(분배표 수식에서 읽은 값, 화면에서 고칠 수 있음. 2026-12-16 톡이즈 30만 → 60만)
     S.coeffK = { 뇌새김: d.뇌새김, 제2외국어: d.제2외국어, 톡이즈: d.톡이즈, personal, div: Object.assign({}, S.coeffSheet.divisors) };
     S.coeffKDefault = cloneK(S.coeffK);
+    kDayApply();
   }
   return S.coeffSheet;
+}
+// 그날 고친 계수(2026-12-24 사용자): 합계 맞추기·계수 칸 값을 분배일마다 저장(settings 'coeffDay')해 새로고침해도 유지.
+//   분배표 기본값이 저장 때와 같을 때만 다시 쓴다. 계수 칸을 고치지 않은 채면(기본값 그대로) 덮는다
+function kDayApply() {
+  S.coeffRestoredAt = 0;
+  if (!S.coeffKDefault || JSON.stringify(S.coeffK) !== JSON.stringify(S.coeffKDefault)) return false;
+  const back = U.kDayRestore(S.coeffDay, S.distDate, S.coeffKDefault);
+  if (!back) return false;
+  S.coeffK = back; S.coeffRestoredAt = S.coeffDay.at || Date.now();
+  return true;
+}
+function kDaySave() {
+  if (!S.coeffDayLoaded || !S.coeffKDefault || !S.distDate || !S.coeffK) return;
+  const rec = U.kDayRecord(S.distDate, S.coeffKDefault, S.coeffK);
+  const prev = S.coeffDay;
+  if (!rec.date && !(prev && prev.date === S.distDate)) return;   // 고친 것도, 지울 것도 없음
+  if (rec.date && prev && prev.date === rec.date && JSON.stringify(prev.k) === JSON.stringify(rec.k) && JSON.stringify(prev.base) === JSON.stringify(rec.base)) return;
+  S.coeffDay = rec;
+  if (!rec.date) S.coeffRestoredAt = 0;
+  M.store.put('settings', rec).catch(e => console.error(e));
 }
 
 // 휴일 근무(2026-12-01 사용자 규칙): 이전계약 = 브랜드마다 출근자 수 ÷ 2. 분배일이 토·일·⑤ 공휴일이면 저절로 켜지고,
@@ -155,6 +176,7 @@ function renderCoeffResults() {
   const v = coeffNow();
   if (!v) return;
   S.coeffLast = v;
+  kDaySave();
   const src = [];
   src.push('<span class="tag ok">' + esc(S.planName) + '</span>');
   src.push(v.hasRows ? '<span class="tag">광고비: ② 계산 값</span>' : '<span class="tag warn">광고비: 분배표에 붙어 있던 값(②에서 RAW·톡이즈를 올리면 그 값으로 바뀝니다)</span>');

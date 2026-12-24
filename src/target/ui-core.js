@@ -487,6 +487,9 @@ async function loadStored() {
   S.idMap = (await M.store.all('idMap')).sort((a, b) => (a.order || 0) - (b.order || 0));
   const hw = await M.store.get('settings', 'holidayWork'); // 휴일 근무를 손으로 바꾼 날 {날짜: true|false}
   S.holidayWork = (hw && hw.map) || {};
+  S.coeffDay = (await M.store.get('settings', 'coeffDay')) || null; // 그날 고친 계수(ui-coeff kDayApply)
+  S.coeffDayLoaded = true;
+  if (typeof kDayApply === 'function' && kDayApply()) rerender();   // 분배표를 먼저 읽었으면 지금 덮고 다시 그림
 }
 
 async function init() {

@@ -319,6 +319,21 @@ function fsDeps() {
     },
   };
 }
+/**
+ * 다른 메뉴(차주 예상)를 열 때 부른다(12-24 사용자: 「데이터 올리기」를 안 열어 12/18부터 DB수가 안 들어감).
+ * 공용폴더가 연결돼 있고 읽기 권한이 이미 있을 때만 이 메뉴의 자동 불러오기와 똑같이 한 번 돌린다. 권한은 묻지 않는다(클릭 없이는 못 물음).
+ * → { ran, perm: 'none'|'prompt'|'denied'|'granted'|'', res? }
+ */
+export async function autoFsLoad() {
+  await fsInit();
+  if (!fsState.root) return { ran: false, perm: 'none' };
+  if (fsState.perm !== 'granted') return { ran: false, perm: fsState.perm || '' };
+  if (fsState.busy || (screen && screen.busy)) return { ran: false, perm: 'granted', busy: true };
+  fsState.busy = true;
+  try { fsState.res = await runFsLoad(fsDeps()); } finally { fsState.busy = false; }
+  if (live()) paint();
+  return { ran: true, perm: 'granted', res: fsState.res };
+}
 async function fsRun(manual) {
   if (fsState.busy || !fsState.root || (screen && screen.busy)) return;
   fsState.busy = true; // 권한 확인을 기다리는 사이 두 번 돌지 않게(QA P51-3 M-3). 손 올리기는 막지 않음 — 겹치면 저장 직전 확인이 막음

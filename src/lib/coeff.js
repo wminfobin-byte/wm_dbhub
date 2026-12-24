@@ -308,5 +308,16 @@
     return { final, counts, total: (counts.뇌새김 + counts.제2외국어 + counts.톡이즈) / 2 };
   }
 
-  return { readSheet, groupDefaults, compute, fitScale, roundCenters, kOf, holidayPrev, divOfPerson, DEFAULTS, BRAND_CENTERS, DIV_DEFAULTS, DIV_SRC };
+  // 센터들의 출근자·명단 인원(현황판 휴일 옮기기 비례, 2026-12-24). 출근 = 휴일 근무와 같은 WORKING
+  function centerAttendance(persons, names) {
+    let working = 0, listed = 0;
+    for (const p of persons || []) {
+      if (!names.includes(p.center)) continue;
+      listed++;
+      if (WORKING.test(p.att || '')) working++;
+    }
+    return { working, listed };
+  }
+
+  return { readSheet, groupDefaults, compute, fitScale, roundCenters, kOf, holidayPrev, centerAttendance, divOfPerson, DEFAULTS, BRAND_CENTERS, DIV_DEFAULTS, DIV_SRC };
 });

@@ -457,8 +457,22 @@
     return L.join('\n');
   }
 
-  function boardBlock(centers, requested) {
+  // 현황판만 옮기기(2026-12-24 사용자): 대전 −6 · 유성 +6. 목표 보고 문구는 그대로, 현황판 합계도 그대로.
+  //   휴일은 출근 인원이 달라 6 × (그날 대전·유성 출근자 ÷ 분배표 대전·유성 인원)으로 줄인다(반올림). 인원을 모르면 6
+  //   since: 이 분배일부터(12/24 현황판은 이미 작성해서 다음 영업일부터, 사용자 12-24)
+  const BOARD_SHIFT = { from: '대전', to: '유성', n: 6, since: '2026-12-25' };
+  function boardShiftCount(base, holiday, att, date) {
+    if (date && date < BOARD_SHIFT.since) return 0;
+    if (!holiday || !att || !(att.listed > 0)) return base;
+    return Math.round(base * Math.max(0, att.working) / att.listed);
+  }
+  function boardBlock(centers, requested, shift) {
     const rc = roundCenters(centers, requested);
+    if (shift && shift.n > 0 && rc[shift.from] && rc[shift.to]) {
+      const n = Math.min(shift.n, rc[shift.from].tot);   // 대전보다 많이 옮기지 않음
+      rc[shift.from] = Object.assign({}, rc[shift.from], { tot: rc[shift.from].tot - n });
+      rc[shift.to] = Object.assign({}, rc[shift.to], { tot: rc[shift.to].tot + n });
+    }
     const L = ['[현황판 목표]'];
     let total = 0;
     for (const n of Object.keys(rc)) { L.push(n + '\t' + rc[n].tot); total += rc[n].tot; }
@@ -836,6 +850,6 @@
     return brandSum(brandTotals(roundView(persons, roundsOf(persons)[0], true), 'am'));
   }
 
-  return { readStatus, readBlock, roundCenters, formatManwon, targetReport, boardBlock, distributionReport, afternoonReports, morningTotal, groupSummary,
+  return { readStatus, readBlock, roundCenters, formatManwon, targetReport, boardBlock, BOARD_SHIFT, boardShiftCount, distributionReport, afternoonReports, morningTotal, groupSummary,
     reportIssues, setGroups, setHalf, centerBrands, realCenters, unknownCenterWarnings, prefixCenter, orderCenters, groupBrand, BASE_BRAND, parseGroups, formatGroups, BASE_GROUPS, baseGroupList, groupListOf, applyGroups, activeGroups, parseNames, formatNames, effectiveNames, savedNames, DEFAULT_NAMES };
 });

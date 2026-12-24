@@ -201,7 +201,7 @@ function prevRowHtml(v) {
   const auto = holidayAuto(), on = holidayNow();
   return '<div class="row">' +
     '<button id="btnTodayFit"' + (v ? '' : ' disabled') + '>세 브랜드 합계 한꺼번에 맞추기</button>' +
-    (T.fitMsg ? '<span class="help">' + esc(T.fitMsg) + '</span>' : '') +
+    (T.fitMsg ? '<span class="help">' + esc(T.fitMsg) + '</span>' : S.coeffRestoredAt ? '<span class="help">새로고침 전 ' + esc(new Date(S.coeffRestoredAt).toTimeString().slice(0, 5)) + '에 맞춘 계수를 다시 불러왔습니다</span>' : '') +
     '<label><input type="checkbox" id="chkHoliday"' + (on ? ' checked' : '') + '> 휴일 근무 (이전계약 = 브랜드별 출근자 ÷ 2)</label>' +
     '<span class="help">' + (auto ? '토·일·공휴일이라 저절로 켜집니다' : '평일이라 저절로 꺼집니다') + (on !== auto ? ' · 오늘은 직접 바꿨습니다' : '') + '</span>' +
     '</div>';
