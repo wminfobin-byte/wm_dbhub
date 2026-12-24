@@ -361,8 +361,10 @@ async function renderReport() {
     const bs = M.reports.BOARD_SHIFT, bsh = coeffSheet(), hol = holidayNow();
     const batt = bsh ? M.coeff.centerAttendance(bsh.persons, [bs.from, bs.to]) : null;
     const bn = M.reports.boardShiftCount(bs.n, hol, batt, S.distDate);
-    const bnote = S.distDate && S.distDate < bs.since ? '현황판 ' + bs.from + ' −' + bs.n + ' · ' + bs.to + ' +' + bs.n + ' 현황판 목표 임의 조정은 ' + bs.since.slice(5).replace('-', '/') + ' 분배일부터 적용합니다' : '현황판 목표 임의 조정: ' + bs.from + ' −' + bn + ' · ' + bs.to + ' +' + bn + '(목표 보고는 그대로, 합계 같음)' +
-      (hol ? (batt && batt.listed ? ' · 휴일이라 ' + bs.from + '·' + bs.to + ' 출근 ' + batt.working + '/' + batt.listed + '명 비례' : ' · 휴일인데 출근 인원을 몰라 ' + bs.n + ' 그대로') : '');
+    // 안내는 늘 보인다(12-24 사용자): 현황판 목표는 임의로 대전 −6, 유성 +6(휴일은 출근 인원에 비례)으로 수정해서 올림
+    const bnote = '현황판 목표는 임의로 ' + bs.from + ' −' + bs.n + ', ' + bs.to + ' +' + bs.n + ' (휴일은 출근 인원에 비례)으로 수정해서 올립니다.' +
+      (S.distDate && S.distDate < bs.since ? ' ' + bs.since.slice(5).replace('-', '/') + ' 분배일부터 적용합니다.'
+        : hol ? (batt && batt.listed ? ' 오늘은 휴일이라 ' + bs.from + ' −' + bn + ' · ' + bs.to + ' +' + bn + '입니다(출근 ' + batt.working + '/' + batt.listed + '명).' : ' 오늘은 휴일인데 출근 인원을 몰라 ' + bs.n + ' 그대로입니다.') : '');
     $('#boardBox').innerHTML = '<div class="msg ok">' + esc(bnote) + '</div>' + boardOutBox('outBoard', M.reports.boardBlock(pick.centers, req, Object.assign({}, bs, { n: bn })));
   } catch (e) { $('#targetBox').innerHTML = errBox(e); $('#boardBox').innerHTML = ''; }
   if (!persons) {
