@@ -45,6 +45,50 @@ export function loginHtml(m) {
     + '<button class="hub-btn" type="submit"' + dis + '>슈퍼 관리자 만들기</button></form></details></div>';
 }
 
+// 비밀번호 바꾸기 화면(2026-12-24 사용자): 관리자가 「다음 로그인 때 비밀번호 바꾸기」를 켠 계정은 로그인하면 이 화면부터 본다.
+// m = {name, id, err, busy}
+export function pwChangeHtml(m) {
+  const dis = m.busy ? ' disabled' : '';
+  const err = m.err ? '<p class="hub-err" role="alert">' + esc(m.err) + '</p>' : '';
+  return '<div class="hub-card hub-login">' + BRAND + '<h2>비밀번호 바꾸기</h2>' + err
+    + '<p>' + esc(m.name || m.id) + '님, 관리자가 정해 준 초기 비밀번호를 본인이 쓸 비밀번호로 바꿔 주세요. 바꾼 뒤에 허브를 쓸 수 있습니다.</p>'
+    + '<form data-pw="change" autocomplete="on">'
+    + '<input name="id" autocomplete="username" value="' + esc(m.id) + '" hidden>'
+    + '<label>지금 비밀번호(초기 비밀번호)<input name="old" type="password" autocomplete="current-password" required></label>'
+    + '<label>새 비밀번호(' + MIN_PW + '자 이상)<input name="pw" type="password" autocomplete="new-password" required></label>'
+    + '<label>새 비밀번호 한 번 더<input name="pw2" type="password" autocomplete="new-password" required></label>'
+    + '<button class="hub-btn" type="submit"' + dis + '>' + (m.busy ? '바꾸는 중…' : '비밀번호 바꾸기') + '</button></form>'
+    + '<p class="hub-muted">새 비밀번호는 공용폴더 계정 목록에 저장되어 다른 PC에서도 같은 비밀번호로 로그인합니다. 공용폴더 권한을 묻는 창이 뜨면 허용해 주세요.</p>'
+    + '<p class="hub-muted hub-login-sub"><button type="button" class="hub-linkbtn" data-pw="logout"' + dis + '>로그아웃</button></p></div>';
+}
+/** 새 비밀번호 확인(순수): 오류 글 또는 '' */
+export function pwChangeError(oldPw, pw, pw2) {
+  if (String(pw).length < MIN_PW) return '새 비밀번호는 ' + MIN_PW + '자 이상으로 정해 주세요.';
+  if (pw !== pw2) return '새 비밀번호 두 칸이 다릅니다.';
+  if (pw === oldPw) return '초기 비밀번호와 다른 비밀번호로 정해 주세요.';
+  return '';
+}
+// deps = {auth, log, onDone, onLogout}
+export function renderPwChange(el, deps) {
+  const me = deps.auth.current() || {};
+  const m = { id: me.id || '', name: me.name || '', err: '', busy: false };
+  const paint = () => { el.innerHTML = pwChangeHtml(m); const f = el.querySelector('input[name="old"]'); if (f && !m.busy) f.focus(); };
+  el.onsubmit = async e => {
+    e.preventDefault();
+    if (m.busy) return;
+    const f = e.target, v = n => (f.elements[n] ? f.elements[n].value : '');
+    const bad = pwChangeError(v('old'), v('pw'), v('pw2'));
+    if (bad) { m.err = bad; paint(); return; }
+    m.busy = true; m.err = ''; paint();
+    try { const acc = await deps.auth.changeOwn(v('old'), v('pw')); deps.log('로그인', '계정 바꿈', '본인 비밀번호 바꿈'); m.busy = false; deps.onDone(acc); return; }
+    catch (err) { m.err = (err && err.message) || String(err); }
+    m.busy = false;
+    if (el.isConnected !== false) paint();
+  };
+  el.onclick = e => { if (e.target.closest && e.target.closest('[data-pw="logout"]') && !m.busy) deps.onLogout(); };
+  paint();
+}
+
 // deps = {auth, fs, log, onDone, note(처음 보일 안내, 예: 다른 곳에서 바뀌어 로그아웃된 이유)}
 export function renderLogin(el, deps) {
   const { auth, fs } = deps;

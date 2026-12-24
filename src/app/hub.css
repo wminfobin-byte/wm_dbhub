@@ -78,6 +78,8 @@ a.hub-btn { text-decoration: none; }
 .acc-del { color: var(--bad); }
 .acc-fs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; }
 .acc-ok { color: var(--ok); }
+.acc-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 600; }
+.acc-check { display: flex; align-items: center; gap: 6px; }
 .acc-warn { color: var(--warn); }
 .acc-edit, .acc-new, .acc-filter { border-top: 1px solid var(--line2); padding-top: 12px; margin-top: 12px; display: grid; gap: 8px; }
 .acc-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; border-top: 0; margin-top: 0; padding-top: 0; }

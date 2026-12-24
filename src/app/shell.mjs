@@ -9,7 +9,7 @@ import { makeForecastOpener } from './forecast-open.mjs';
 import { sweepCharts } from './cdn.mjs';
 import { auth, fs as hubFs, log, flushSoon } from './session.mjs';
 import { guardRoute, visibleRoutes, userLine } from './access.mjs';
-import { renderLogin } from './login.mjs';
+import { renderLogin, renderPwChange } from './login.mjs';
 import { restartIfLoggedOut, restarting, takeLoginNote } from './relogin.mjs';
 import { startJump } from './jump.mjs';
 
@@ -84,6 +84,19 @@ function showLogin() {
   renderLogin(box, { auth, fs: hubFs, log, note: takeLoginNote(), onDone: () => { renderMenu(); route(); } });
 }
 
+// 관리자가 「다음 로그인 때 비밀번호 바꾸기」를 켠 계정: 바꿀 때까지 이 화면만(2026-12-24 사용자)
+function showPwChange() {
+  current = null;
+  document.body.dataset.hubGroup = 'login';
+  renderMenu();
+  const view = document.getElementById('hubView'), host = document.getElementById('targetHost');
+  host.hidden = true; view.hidden = false;
+  const box = document.createElement('div');
+  view.replaceChildren(box);
+  renderPwChange(box, { auth, log, onDone: () => { renderMenu(); route(); },
+    onLogout: () => { auth.logout(); location.replace(location.pathname + '#/home'); location.reload(); } });
+}
+
 // 공용폴더 계정 목록과 맞추기(쓰기 허용이 이미 있을 때만, 묻지 않음). 바뀌면 메뉴를 다시 그린다.
 function syncAccounts() {
   auth.syncFolder().then(r => {
@@ -116,6 +129,7 @@ function showOld(el, r) {
 function route() {
   const acc = auth.current();
   if (!acc) { showLogin(); return; }
+  if (acc.mustChange) { showPwChange(); return; }
   const r = parseHash(location.hash);
   // 옛 주소(#/dist/recall)로 들어오면 주소창만 새 주소로 바꾼다(hashchange 없이)
   if (oldHashOf(location.hash)) history.replaceState(null, '', location.pathname + location.search + r.hash);

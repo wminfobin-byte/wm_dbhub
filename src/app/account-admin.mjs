@@ -55,6 +55,7 @@ function permHtml(acc, dis, routes = ROUTES) {
 function resetHtml(acc, dis) {
   return '<form class="acc-edit" data-acc-form="reset" data-id="' + esc(acc.id) + '"><h3>' + esc(acc.id) + ' 비밀번호 초기화</h3>'
     + '<label>새 비밀번호(' + MIN_PW + '자 이상)<input name="pw" type="password" autocomplete="new-password" required></label>'
+    + '<label class="acc-check"><input name="must" type="checkbox" checked> 다음 로그인 때 본인이 비밀번호를 바꾸게 하기</label>'
     + '<p class="hub-muted">새 비밀번호를 그 사람에게 직접 알려 주세요.</p>'
     + '<p><button class="hub-btn" type="submit"' + dis + '>초기화</button> <button type="button" class="hub-linkbtn" data-acc="close">닫기</button></p></form>';
 }
@@ -67,8 +68,9 @@ export function accountsHtml(m) {
     const menus = isSuper ? '전체(슈퍼 관리자)' : (a.menus || []).filter(id => MENU_IDS.includes(id)).length + '개';   // 「재콜 설정 바꾸기」 같은 추가 권한은 메뉴가 아니라 세지 않는다
     const btns = (isSuper ? '' : '<button type="button" class="hub-linkbtn" data-acc="perm" data-id="' + esc(a.id) + '"' + dis + '>메뉴 권한</button>')
       + '<button type="button" class="hub-linkbtn" data-acc="reset" data-id="' + esc(a.id) + '"' + dis + '>비밀번호 초기화</button>'
+      + (isSuper ? '' : '<button type="button" class="hub-linkbtn" data-acc="must" data-id="' + esc(a.id) + '"' + dis + '>' + (a.mustChange ? '비밀번호 바꾸기 요청 취소' : '다음 로그인 때 비밀번호 바꾸게') + '</button>')
       + (isSuper ? '' : '<button type="button" class="hub-linkbtn acc-del" data-acc="del" data-id="' + esc(a.id) + '"' + dis + '>지우기</button>');
-    return '<tr><td>' + esc(a.id) + '</td><td>' + esc(a.name) + '</td><td>' + esc(menus) + '</td><td>' + esc(day(a.createdAt)) + '</td><td class="acc-btns">' + btns + '</td></tr>';
+    return '<tr><td>' + esc(a.id) + (a.mustChange ? ' <span class="acc-tag">비밀번호 바꾸기 대기</span>' : '') + '</td><td>' + esc(a.name) + '</td><td>' + esc(menus) + '</td><td>' + esc(day(a.createdAt)) + '</td><td class="acc-btns">' + btns + '</td></tr>';
   }).join('');
   const ed = m.editing && m.accounts.find(a => a.id === m.editing.id);
   const edit = ed ? (m.editing.mode === 'reset' ? resetHtml(ed, dis) : permHtml(ed, dis, m.routes || ROUTES)) : '';
@@ -82,7 +84,7 @@ export function accountsHtml(m) {
     + '<label>이름<input name="name" autocomplete="off" required></label>'
     + '<label>임시 비밀번호(' + MIN_PW + '자 이상)<input name="pw" type="password" autocomplete="new-password" required></label>'
     + '<button class="hub-btn" type="submit"' + dis + '>만들기</button>'
-    + '<p class="hub-muted">새 계정은 「대무자용」 메뉴로 만듭니다. 바꾸려면 [메뉴 권한]을 눌러 주세요.</p></form>'
+    + '<p class="hub-muted">새 계정은 「대무자용」 메뉴로 만듭니다. 바꾸려면 [메뉴 권한]을 눌러 주세요. 첫 로그인 때 본인이 비밀번호를 바꾸는 화면이 나옵니다.</p></form>'
     + '<p class="hub-muted acc-bypass">' + esc(BYPASS_NOTE) + '</p></div>';
 }
 
@@ -153,6 +155,11 @@ export async function render(view, { onChange } = {}) {
     const act = b.dataset.acc, id = b.dataset.id;
     if (act === 'perm' || act === 'reset') { st.editing = { id, mode: act }; st.note = ''; st.err = ''; paint(); return; }
     if (act === 'close') { st.editing = null; paint(); return; }
+    if (act === 'must') {
+      const on = !(auth.find(id) || {}).mustChange;
+      run(async () => { const r = await auth.change(list => { const a = list.find(x => x.id === id); if (a) { if (on) a.mustChange = true; else delete a.mustChange; } }); log(MENU, '계정 바꿈', id + (on ? ' 다음 로그인 때 비밀번호 바꾸기' : ' 비밀번호 바꾸기 요청 취소')); saved(r, on ? id + '은(는) 다음 로그인 때 비밀번호 바꾸기 화면이 나옵니다.' : id + '의 비밀번호 바꾸기 요청을 취소했습니다.'); });
+      return;
+    }
     if (act === 'del') {
       if (!confirm(id + ' 계정을 지우시겠습니까? 그 사람은 다음에 열 때 로그아웃됩니다.')) return;
       run(async () => { const r = await auth.change(list => { const i = list.findIndex(a => a.id === id); if (i >= 0) list.splice(i, 1); }); log(MENU, '계정 바꿈', id + ' 지움'); st.editing = null; saved(r, id + ' 계정을 지웠습니다.'); });
@@ -171,12 +178,12 @@ export async function render(view, { onChange } = {}) {
       run(async () => { const r = await auth.change(list => { const a = list.find(x => x.id === id); if (a) a.menus = menus; }); log(MENU, '계정 바꿈', id + ' 메뉴 ' + menus.length + '개'); st.editing = null; saved(r, id + ' 메뉴 권한을 저장했습니다.'); });
     }
     if (kind === 'reset') {
-      const id = f.dataset.id, pw = v('pw');
+      const id = f.dataset.id, pw = v('pw'), must = !!(f.elements.must && f.elements.must.checked);
       run(async () => {
         if (pw.length < MIN_PW) throw new Error('비밀번호는 ' + MIN_PW + '자 이상으로 정해 주세요.');
         const fresh = await makeAccount({ id, name: '', pw, now: 0 });
-        const r = await auth.change(list => { const a = list.find(x => x.id === id); if (a) { a.salt = fresh.salt; a.hash = fresh.hash; a.iter = fresh.iter; } });
-        log(MENU, '계정 바꿈', id + ' 비밀번호 초기화'); st.editing = null; saved(r, id + ' 비밀번호를 바꿨습니다.');
+        const r = await auth.change(list => { const a = list.find(x => x.id === id); if (a) { a.salt = fresh.salt; a.hash = fresh.hash; a.iter = fresh.iter; if (must && !a.super) a.mustChange = true; else delete a.mustChange; } });
+        log(MENU, '계정 바꿈', id + ' 비밀번호 초기화'); st.editing = null; saved(r, id + ' 비밀번호를 바꿨습니다.' + (must && id !== SUPER_ID ? ' 다음 로그인 때 본인이 바꾸게 했습니다.' : ''));
       });
     }
     if (kind === 'create') {
@@ -187,6 +194,7 @@ export async function render(view, { onChange } = {}) {
         if (!name) throw new Error('이름을 적어 주세요.');
         if (pw.length < MIN_PW) throw new Error('비밀번호는 ' + MIN_PW + '자 이상으로 정해 주세요.');
         const acc = await makeAccount({ id, name, pw, menus: BUNDLES.deputy, now: Date.now() });
+        acc.mustChange = true;   // 임시 비밀번호 → 첫 로그인 때 본인이 바꾼다(2026-12-24)
         const r = await auth.change(list => { list.push(acc); });
         log(MENU, '계정 바꿈', id + ' 만듦');
         saved(r, id + ' 계정을 만들었습니다.');

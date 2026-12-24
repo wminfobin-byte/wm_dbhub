@@ -9,6 +9,7 @@ export const WRONG_NOTE = '아이디 또는 비밀번호가 맞지 않습니다.
 export const NEED_SUPER_NOTE = '계정 목록은 슈퍼 관리자로 로그인한 뒤 고칠 수 있습니다.';
 export const LOGGED_OUT_NOTE = '다른 곳에서 비밀번호가 바뀌었거나 계정이 지워져 로그아웃했습니다. 다시 로그인해 주세요.';
 export const LOCAL_DROPPED_NOTE = '공용폴더에 이미 계정 목록이 있어서 이 PC에서 만든 계정 목록은 쓰지 않습니다. 공용폴더 목록의 아이디로 로그인해 주세요. 이 PC에서 만든 계정이 필요하면 다시 만들어 주세요.';
+export const OWN_FOLDER_NOTE = '공용폴더에 올리지 못해 새 비밀번호를 저장하지 않았습니다. 공용폴더 권한을 허용한 뒤 다시 눌러 주세요(다른 PC에서도 같은 비밀번호로 로그인하려면 공용폴더에 올라가야 합니다).';
 export const DROPPED_NOTE = '다른 곳에서 바뀐 계정 목록을 받았습니다. 이 PC에서 고친 내용은 다시 해 주세요.';
 const K_LIST = 'hub.accounts', K_SESSION = 'hub.session';
 
@@ -97,7 +98,34 @@ export function makeAuth({ ls, fs, now = () => Date.now(), iter = ITER, win = (t
     catch (e) { return { state: 'error', note: '공용폴더에 올리지 못했습니다(' + (e && e.message || e) + '). 이 PC에는 저장했습니다.' }; }
   }
 
+  // 본인 비밀번호 바꾸기(2026-12-24 사용자: 관리자가 정한 초기 비밀번호를 다음 로그인 때 본인이 바꾼다). 슈퍼 관리자가 아니어도 자기 줄만 고친다.
+  //   공용폴더 최신 목록을 먼저 받고(다른 PC 변경을 덮지 않게) 바꾼 뒤 바로 올린다. 올리지 못하면 저장하지 않는다(PC마다 비밀번호가 달라지지 않게).
+  async function changeOwn(oldPw, newPw) {
+    const me = current();
+    if (!me) throw new Error('로그인이 풀렸습니다. 다시 로그인해 주세요.');
+    if (!(await verifyPassword(me, oldPw))) throw new Error('지금 비밀번호가 맞지 않습니다.');
+    const r = fs && await fs.getRoot();
+    if (!r || !(await fs.askWrite(r.handle))) throw new Error(OWN_FOLDER_NOTE);
+    const pre = await syncFolder({ ask: true });
+    if (pre.state === 'prompt' || pre.state === 'none') throw new Error(OWN_FOLDER_NOTE);
+    if (pre.loggedOut) throw new Error(pre.note || LOGGED_OUT_NOTE);
+    const before = state();
+    const fresh = await makeAccount({ id: me.id, name: '', pw: newPw, now: 0 }, iter);
+    const file = withChange(before && before.file, l => { const a = l.find(x => x.id === me.id); if (a) { a.salt = fresh.salt; a.hash = fresh.hash; a.iter = fresh.iter; delete a.mustChange; a.pwChangedAt = now(); } }, { by: me.id, now: now() });
+    writeJson(K_LIST, { file, baseRev: before ? before.baseRev : null, dirty: true });
+    const ss = readJson(K_SESSION) || {}; const mine = file.accounts.find(x => x.id === me.id);
+    writeJson(K_SESSION, { ...ss, h: mine.hash });
+    let out;
+    try { out = await syncFolder({ prevH: me.hash }); } catch (e) { out = { state: 'error' }; }
+    if (out.state !== 'pushed') {   // 올리지 못함 → 되돌린다
+      writeJson(K_LIST, before); writeJson(K_SESSION, { ...ss, h: me.hash }); setUser(current());
+      throw new Error(OWN_FOLDER_NOTE);
+    }
+    setUser(current());
+    return current();
+  }
+
   const pending = () => !!(state() || {}).dirty;
   const hasList = () => list().length > 0;
-  return { current, login, logout, createSuper, syncFolder, change, list, find, pending, hasList };
+  return { current, login, logout, createSuper, syncFolder, change, changeOwn, list, find, pending, hasList };
 }
