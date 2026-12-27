@@ -72,12 +72,13 @@ export function tzgRows({ people = [], codi = [], parsed = { named: {}, rest: nu
 
 /** 표 → 요청 본문 {to:{seq:[key]}, from:{seq:[key]}} */
 export function tzgRequest(rows) {
-  const to = {}, from = {};
+  const to = {}, from = {}, names = {};
   TZM_GROUP_SEQ.forEach((s, i) => {
     to[s] = rows.filter(r => r.to === TZM_GROUPS[i]).map(r => r.key);
     from[s] = rows.filter(r => r.from === TZM_GROUPS[i]).map(r => r.key);
   });
-  return { to, from };
+  for (const r of rows) if (r.key != null && r.name) names[r.key] = r.name;   // 감시 프로그램 오류 글에 번호 대신 이름(12-27 사용자)
+  return { to, from, names };
 }
 
 /** 지금 그룹: 오전 데이터(불러온 시각 data.at)와 감시 프로그램이 새로 읽은 것(status.current, status.at) 중 새것 → [{name,key,group}] */
