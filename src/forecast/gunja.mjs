@@ -1,4 +1,4 @@
-// 이 파일이 하는 일: 「재콜 › 군자 분배 관리」 메뉴 화면. 이번 주 헬프콜·헬프재콜 계획 → 포함·제외 코드(고치기, 12-22) → 지난 결과(표기일 고르기) → 공유 표 그림.
+// 이 파일이 하는 일: 「재콜 › 군자 분배 관리」 메뉴 화면. 이번 주 헬프콜·헬프재콜 계획 → 헬프재콜 회수 기준(⑦ n회 고치기, 12-28) → 포함·제외 코드(고치기, 12-22) → 지난 결과(표기일 고르기) → 공유 표 그림.
 //   글·표는 src/lib/gunja-view.mjs·gunja-edit.mjs가 만들고, 여기서는 공용폴더 파일을 읽어 그린다. 화면을 열면 읽고 15초마다 다시 읽는다(코드를 고치는 중에는 다시 그리지 않음).
 //   코드 저장은 「재콜 분배 관리」와 같은 설정 파일·같은 순서(저장 바로 앞에 다시 읽기 → planSave(rev 확인) → 쓰기 → 다시 읽어 내 저장인지 확인). 권한 「재콜 설정 바꾸기」.
 // 읽고 쓰는 저장소 키: 없음
@@ -10,7 +10,7 @@ import { can } from '../lib/accounts.mjs';
 import { RCL_BRIDGE, RCL_FILES, RCL_SETTINGS_PATH, historyFileOf, dayOf, settingsFileOf, editErrors, rclDefaults } from '../lib/recall-view.mjs';
 import { planSave, verifySaved, SAVE_RACE } from '../lib/recall-edit.mjs';
 import { weeklyPlanView, weeklyResultView, weeklyDays, sharePngOf, weekDayLabel, shouldReloadPng, pngStale } from '../lib/gunja-view.mjs';
-import { GJ_ROWS, weeklyFrom, codeRows, parseCodes, withCodes, codeChangeLines } from '../lib/gunja-edit.mjs';
+import { GJ_ROWS, weeklyFrom, codeRows, parseCodes, withCodes, codeChangeLines, hrCriteriaRows, parseTimes, withHrTimes, timesText } from '../lib/gunja-edit.mjs';
 
 const MENU = '군자 분배 관리';
 
@@ -152,6 +152,33 @@ function planBehind(S, rows) {
 }
 const canEditCodes = S => !!S.canEdit && S.folder === 'ok' && (S.setKind === 'file' || S.setKind === 'missing');
 
+const msgsFor = (S, at) => ((S.msgAt || 'codes') === at
+  ? { errs: (S.saveErrs || []).map(e => `<p class="gj-band bad">${esc(e)}</p>`).join(''), msg: S.saveMsg ? `<p class="gj-band ok">${esc(S.saveMsg)}</p>` : '' }
+  : { errs: '', msg: '' });
+
+/** 헬프재콜 회수 기준(12-28 사용자). ⑦ n회만 고칠 수 있고 나머지는 보여 주기만 한다 */
+export function criteriaHtml(S) {
+  const settings = S.setKind === 'file' && S.setFile ? S.setFile.settings : null;
+  const { weekly } = weeklyFrom(settings);
+  const common = (settings && settings.common) || rclDefaults().common;
+  const ed = S.hrEdit, hr = weekly.helpRecall || {};
+  const cur = hr.times == null ? '' : String(hr.times);
+  const rows = hrCriteriaRows(weekly, common).map(r => {
+    const v = r.key === 'times' && ed
+      ? `<input id="gj-hr-times" class="gj-hr-in" inputmode="numeric" placeholder="빈칸" value="${esc(ed.text != null ? ed.text : cur)}" aria-label="헬프재콜 ⑦ 재콜 n회"> 회 <span class="hub-muted">비우면 횟수 조건 없이 걷습니다</span>`
+      : esc(r.value);
+    return `<tr><th class="gj-nowrap">${esc(r.name)}</th><td>${v}</td></tr>`;
+  }).join('');
+  const btn = ed
+    ? `<button type="button" class="hub-btn" data-gj="hr-save"${S.sending ? ' disabled' : ''}>저장</button> <button type="button" class="hub-btn hub-btn-soft" data-gj="hr-cancel">취소</button>`
+    : canEditCodes(S) ? '<button type="button" class="hub-btn hub-btn-soft" data-gj="hr-edit">⑦ n회 고치기</button>' : '';
+  const { errs, msg } = msgsFor(S, 'hr');
+  return `<section class="hub-card"><h3>헬프재콜 회수 기준</h3>
+<p class="hub-muted">헬프재콜이 CMS 15-2-2에 넣는 조건입니다. 계열·매체그룹 해제는 「재콜 분배 관리」 공통 설정을 따르고, 코드는 아래 표에서 고칩니다.</p>
+<table class="gj-t gj-crit"><tbody>${rows}</tbody></table>
+${errs}${msg}${btn ? `<p>${btn}</p>` : ''}</section>`;
+}
+
 export function codesHtml(S) {
   const { weekly, saved } = weeklyFrom(S.setKind === 'file' && S.setFile ? S.setFile.settings : null);
   const rows = codeRows(weekly), ed = S.edit;
@@ -167,8 +194,7 @@ export function codesHtml(S) {
   const btn = ed
     ? `<button type="button" class="hub-btn" data-gj="code-save"${S.sending ? ' disabled' : ''}>저장</button> <button type="button" class="hub-btn hub-btn-soft" data-gj="code-cancel">취소</button>`
     : canEditCodes(S) ? '<button type="button" class="hub-btn hub-btn-soft" data-gj="code-edit">고치기</button>' : '';
-  const errs = (S.saveErrs || []).map(e => `<p class="gj-band bad">${esc(e)}</p>`).join('');
-  const msg = S.saveMsg ? `<p class="gj-band ok">${esc(S.saveMsg)}</p>` : '';
+  const { errs, msg } = msgsFor(S, 'codes');
   const help = ed ? '<p class="hub-muted">코드는 쉼표나 띄어쓰기로 나눠 넣어 주세요. 포함 코드가 비어 있으면 코드 제한 없이 걷습니다. 프로그램 고정값에 코드가 있던 칸은 비워 둘 수 없습니다(비우면 분배가 멈추므로 저장도 막습니다). 저장하면 다음 헬프콜 분배(표기일 전날 밤)부터 씁니다.</p>' : '';
   return `<section class="hub-card"><h3>헬프콜·헬프재콜 코드</h3>${src}${behind}
 <table class="gj-t gj-codes"><thead><tr><th>구분</th><th>포함 코드</th><th>제외 코드</th></tr></thead><tbody>${body}</tbody></table>
@@ -177,36 +203,65 @@ ${help}${errs}${msg}${btn ? `<p>${btn}</p>` : ''}</section>`;
 
 const readTexts = S => Object.fromEntries([...S.box.querySelectorAll('[data-gj-code]')].map(t => [t.dataset.gjCode, t.value]));
 
-/** 고친 코드를 저장한다. 저장 바로 앞에 파일을 다시 읽고(planSave가 rev·모양을 봄), 쓴 뒤 다시 읽어 내 저장인지 확인한다 */
+/** 설정을 저장한다(코드·회수 기준 공용). 저장 바로 앞에 파일을 다시 읽고(planSave가 rev·모양을 봄), 쓴 뒤 다시 읽어 내 저장인지 확인한다.
+ *  at = 'codes' | 'hr'(글을 띄울 칸). 저장했으면 true */
+async function commitSettings(S, { at, next, baseRev, lines, title, logWhat }) {
+  S.msgAt = at;
+  const errs = editErrors(next);
+  if (errs.length) { S.saveErrs = errs; return false; }
+  if (!lines.length) { S.saveErrs = ['바뀐 것이 없습니다']; return false; }
+  if (!confirm(`${title}\n${lines.map(l => '- ' + l).join('\n')}\n다음 헬프콜 분배(표기일 전날 밤)부터 씁니다. 진행하시겠습니까?`)) return false;
+  if (!S.root || !(await fs.askWrite(S.root.handle))) { S.saveErrs = ['공용폴더 쓰기 허용이 필요합니다. [공용폴더 허용]을 눌러 주세요']; return false; }
+  let cur;
+  try { cur = await fs.readText(S.root.handle, RCL_SETTINGS_PATH); }
+  catch (e) { S.saveErrs = ['설정 파일을 다시 읽지 못했습니다: ' + errText(e) + '. 덮어쓰지 않았습니다']; return false; }
+  const acc = auth.current(), by = acc ? acc.id : '';
+  const res = planSave(cur, { baseRev, settings: next }, by, Date.now());
+  if (!res.ok) { S.saveErrs = [res.error]; return false; }
+  try { await fs.writeText(S.root.handle, RCL_SETTINGS_PATH, JSON.stringify(res.body, null, 1)); }
+  catch (e) { S.saveErrs = ['설정 파일을 쓰지 못했습니다: ' + errText(e)]; return false; }
+  let back = null;
+  try { back = await fs.readText(S.root.handle, RCL_SETTINGS_PATH); } catch (e) { back = null; }
+  if (!verifySaved(back, res.body)) { S.saveErrs = [SAVE_RACE]; await reload(S); return false; }
+  log(MENU, logWhat, `rev ${res.body.rev} · ${lines.slice(0, 3).join(' / ')}${lines.length > 3 ? ` 외 ${lines.length - 3}줄` : ''}`);
+  S.setFile = res.body; S.setKind = 'file'; S.setWhy = '';
+  S.saveMsg = `저장했습니다(설정 rev ${res.body.rev}). 다음 헬프콜 분배부터 씁니다.`;
+  return true;
+}
+const baseSettings = S => (S.setKind === 'file' && S.setFile ? S.setFile.settings : rclDefaults());
+
+/** 고친 코드를 저장한다 */
 async function saveCodes(S) {
   if (S.sending || !S.edit || !canEditCodes(S)) return;
   S.edit.text = { ...S.edit.text, ...readTexts(S) };
   S.sending = true; S.saveErrs = []; S.saveMsg = '';
   try {
-    const base = S.setKind === 'file' && S.setFile ? S.setFile.settings : rclDefaults();
+    const base = baseSettings(S);
     const edits = {};
     for (const { key } of GJ_ROWS) edits[key] = { codeIn: parseCodes(S.edit.text[`${key}.codeIn`]), codeEx: parseCodes(S.edit.text[`${key}.codeEx`]) };
     const next = withCodes(base, edits);
-    const errs = editErrors(next);
-    if (errs.length) { S.saveErrs = errs; return; }
     const lines = codeChangeLines(weeklyFrom(base).weekly, next.weekly);
-    if (!lines.length) { S.saveErrs = ['바뀐 것이 없습니다']; return; }
-    if (!confirm(`헬프콜·헬프재콜 코드를 저장합니다.\n${lines.map(l => '- ' + l).join('\n')}\n다음 헬프콜 분배(표기일 전날 밤)부터 씁니다. 진행하시겠습니까?`)) return;
-    if (!S.root || !(await fs.askWrite(S.root.handle))) { S.saveErrs = ['공용폴더 쓰기 허용이 필요합니다. [공용폴더 허용]을 눌러 주세요']; return; }
-    let cur;
-    try { cur = await fs.readText(S.root.handle, RCL_SETTINGS_PATH); }
-    catch (e) { S.saveErrs = ['설정 파일을 다시 읽지 못했습니다: ' + errText(e) + '. 덮어쓰지 않았습니다']; return; }
-    const acc = auth.current(), by = acc ? acc.id : '';
-    const res = planSave(cur, { baseRev: S.edit.baseRev, settings: next }, by, Date.now());
-    if (!res.ok) { S.saveErrs = [res.error]; return; }
-    try { await fs.writeText(S.root.handle, RCL_SETTINGS_PATH, JSON.stringify(res.body, null, 1)); }
-    catch (e) { S.saveErrs = ['설정 파일을 쓰지 못했습니다: ' + errText(e)]; return; }
-    let back = null;
-    try { back = await fs.readText(S.root.handle, RCL_SETTINGS_PATH); } catch (e) { back = null; }
-    if (!verifySaved(back, res.body)) { S.saveErrs = [SAVE_RACE]; await reload(S); return; }
-    log(MENU, '코드 저장', `rev ${res.body.rev} · ${lines.slice(0, 3).join(' / ')}${lines.length > 3 ? ` 외 ${lines.length - 3}줄` : ''}`);
-    S.setFile = res.body; S.setKind = 'file'; S.setWhy = ''; S.edit = null;
-    S.saveMsg = `저장했습니다(설정 rev ${res.body.rev}). 다음 헬프콜 분배부터 씁니다.`;
+    if (await commitSettings(S, { at: 'codes', next, baseRev: S.edit.baseRev, lines, title: '헬프콜·헬프재콜 코드를 저장합니다.', logWhat: '코드 저장' })) S.edit = null;
+  } finally {
+    S.sending = false;
+    draw(S);
+  }
+}
+
+/** 고친 헬프재콜 ⑦ n회를 저장한다(12-28) */
+async function saveHr(S) {
+  if (S.sending || !S.hrEdit || !canEditCodes(S)) return;
+  const inp = S.box.querySelector('#gj-hr-times');
+  if (inp) S.hrEdit.text = inp.value;
+  S.sending = true; S.saveErrs = []; S.saveMsg = ''; S.msgAt = 'hr';
+  try {
+    const p = parseTimes(S.hrEdit.text);
+    if (!p.ok) { S.saveErrs = [p.error]; return; }
+    const base = baseSettings(S), before = weeklyFrom(base).weekly.helpRecall || {};
+    const next = withHrTimes(base, p.value);
+    const same = (before.times == null ? null : before.times) === p.value;
+    const lines = same ? [] : [`헬프재콜 ⑦ n회: ${timesText(before.times)} → ${timesText(p.value)}`];
+    if (await commitSettings(S, { at: 'hr', next, baseRev: S.hrEdit.baseRev, lines, title: '헬프재콜 회수 기준을 저장합니다.', logWhat: '헬프재콜 회수 기준 저장' })) S.hrEdit = null;
   } finally {
     S.sending = false;
     draw(S);
@@ -216,7 +271,7 @@ async function saveCodes(S) {
 function draw(S) {
   const sel = S.box.querySelector('#gj-day');
   if (sel && document.activeElement === sel) return;   // 날짜를 고르는 중이면 다시 그리지 않음
-  S.box.innerHTML = `<div class="gj">${planHtml(S)}${codesHtml(S)}${resultHtml(S)}${pngHtml(S)}</div>`;
+  S.box.innerHTML = `<div class="gj">${planHtml(S)}${criteriaHtml(S)}${codesHtml(S)}${resultHtml(S)}${pngHtml(S)}</div>`;
 }
 
 function wire(S) {
@@ -233,10 +288,18 @@ function wire(S) {
     if (S.day === day) draw(S);
   });
   S.box.addEventListener('click', async e => {
+    const h = e.target.closest && e.target.closest('[data-gj^="hr-"]');
+    if (h) {
+      const act = h.dataset.gj;
+      if (act === 'hr-edit' && canEditCodes(S)) { S.hrEdit = { baseRev: S.setKind === 'file' && S.setFile && Number.isFinite(S.setFile.rev) ? S.setFile.rev : 0, text: null }; S.saveErrs = []; S.saveMsg = ''; S.msgAt = 'hr'; draw(S); }
+      else if (act === 'hr-cancel') { S.hrEdit = null; S.saveErrs = []; draw(S); }
+      else if (act === 'hr-save') await saveHr(S);
+      return;
+    }
     const c = e.target.closest && e.target.closest('[data-gj^="code-"]');
     if (c) {
       const act = c.dataset.gj;
-      if (act === 'code-edit' && canEditCodes(S)) { S.edit = { baseRev: S.setKind === 'file' && S.setFile && Number.isFinite(S.setFile.rev) ? S.setFile.rev : 0, text: {} }; S.saveErrs = []; S.saveMsg = ''; draw(S); }
+      if (act === 'code-edit' && canEditCodes(S)) { S.edit = { baseRev: S.setKind === 'file' && S.setFile && Number.isFinite(S.setFile.rev) ? S.setFile.rev : 0, text: {} }; S.saveErrs = []; S.saveMsg = ''; S.msgAt = 'codes'; draw(S); }
       else if (act === 'code-cancel') { S.edit = null; S.saveErrs = []; draw(S); }
       else if (act === 'code-save') await saveCodes(S);
       return;
@@ -256,7 +319,7 @@ function wire(S) {
 export async function render(box, { m } = {}) {
   await ensureCss();
   const S = { box, root: null, folder: 'ok', plan: null, result: null, readErr: '', day: null, archives: {}, png: null, pngSeq: 0, timer: 0,
-    setKind: '', setFile: null, setWhy: '', canEdit: can(auth.current(), 'recall-edit'), edit: null, saveErrs: [], saveMsg: '', sending: false };
+    setKind: '', setFile: null, setWhy: '', canEdit: can(auth.current(), 'recall-edit'), edit: null, hrEdit: null, msgAt: 'codes', saveErrs: [], saveMsg: '', sending: false };
   box.innerHTML = '<div class="gj"><section class="hub-card"><h2>재콜 › 군자 분배 관리</h2><p class="hub-muted">불러오는 중입니다.</p></section></div>';
   wire(S);
   await reload(S);
@@ -265,6 +328,6 @@ export async function render(box, { m } = {}) {
   S.timer = setInterval(async () => {
     if (!box.isConnected) { clearInterval(S.timer); if (S.png && S.png.url) URL.revokeObjectURL(S.png.url); return; }
     await reload(S);
-    if (!S.edit) draw(S);   // 코드를 고치는 중에는 입력이 지워지지 않게 다시 그리지 않음
+    if (!S.edit && !S.hrEdit) draw(S);   // 코드·회수 기준을 고치는 중에는 입력이 지워지지 않게 다시 그리지 않음
   }, REFRESH_MS);
 }

@@ -7,7 +7,7 @@
 //   cms_recall_request.json (허브가 씀, 읽으면 지워짐), 설정 재콜분배_설정.json (허브가 씀)
 // 부르는 쪽: 「재콜 분배」 화면(src/forecast/recall.mjs). 파일 모양은 cms_auto/recall_bridge.mjs·recall.mjs(planBody·unitsStatus·handleRequest)·recall_engine.mjs(runUnits) 참고.
 //   기본 설정(rclDefaults)도 cms_auto/recall_rules.mjs DEFAULT_SETTINGS를 옮겨 둔 것이다(테스트가 같은지 본다).
-import { weeklyErrors, weeklyPathText } from './gunja-edit.mjs';
+import { weeklyErrors, weeklyPathText, timesText } from './gunja-edit.mjs';
 import { nbErrors, nbListText } from './recall-newbie.mjs';
 
 // 톡이즈 오전 분배(tzm-view.mjs TZM_BRIDGE)와 같은 통로. 그 모듈을 끌어오지 않게 글로 둔다(테스트가 같은지 본다)
@@ -339,6 +339,7 @@ function valueText(v, p, settings) {
   if (k[0] === 'codes' && k.length >= 4) return inEx(v);
   if (k[0] === 'weekly' && k.length === 1) return v == null ? '프로그램 고정값' : '허브에서 저장한 값';
   if (k[0] === 'newbies') return nbListText(v);
+  if (k[0] === 'weekly' && k[1] === 'helpRecall' && field === 'times') return timesText(v);   // 12-28
   if (field === 'maxCount' && (v == null || v === 0)) return '제한 없음';
   if (v == null) return '없음';
   if (k[0] === 'codes' && k.length === 2 && isObj(v)) {

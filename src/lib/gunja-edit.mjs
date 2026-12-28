@@ -8,7 +8,7 @@ const ALL_OTHER = ['대전', '강동', '당산', '유성', '성남', '송내', '
 
 export const GUNJA_DEFAULT_WEEKLY = {
   helpRecall: {
-    label: '헬프재콜', recoverCenters: ['군자'], otherCenters: ALL_OTHER, callStatesExcept: ['통화예약'], times: 0, codeIn: [],
+    label: '헬프재콜', recoverCenters: ['군자'], otherCenters: ALL_OTHER, callStatesExcept: ['통화예약'], times: null, codeIn: [],   // times null = ⑦ n회 빈칸(횟수 조건 없음, 12-28 사용자)
     codeEx: ['tj24', 'trans23', 'hp_in', 'hp2_in', 'callback', 'tv_b', 'jhp_in', 'chp', 'Aircon25', 'Rew_galaxyB', 'shp_in', 'fhp_in'],
   },
   helpCall: [
@@ -73,6 +73,42 @@ export function withCodes(settings, edits) {
   return next;
 }
 
+// ── 헬프재콜 회수 기준(12-28 사용자: 「군자 분배 관리」에서 보고 ⑦ n회를 고친다) ──
+/** ⑦ n회 값 → 글. null·undefined·'' = 빈칸(횟수 조건 없음) */
+export const timesText = t => (t == null || t === '' ? '빈칸(횟수 조건 없음)' : `${t}회`);
+
+/** 입력 글 → { ok, value(null 또는 0 이상 정수), error } */
+export function parseTimes(text) {
+  const t = String(text == null ? '' : text).trim().replace(/회$/, '').trim();
+  if (t === '') return { ok: true, value: null };
+  if (/^\d+$/.test(t)) return { ok: true, value: Number(t) };
+  return { ok: false, error: '⑦ n회는 비우거나 0 이상 정수로 넣어 주세요' };
+}
+
+/** settings + times → 새 settings(사본). weekly가 없으면 고정값 사본에 넣는다 */
+export function withHrTimes(settings, times) {
+  const next = clone(isObj(settings) ? settings : {});
+  next.weekly = weeklyFrom(settings).weekly;
+  if (isObj(next.weekly.helpRecall)) next.weekly.helpRecall.times = times;
+  return next;
+}
+
+/** weekly + 공통 설정 → 회수 기준 줄 [{ name, value }]. 프로그램(recall_weekly_rules.mjs weeklyUnitsFor)이 15-2-2에 넣는 값과 같은 순서 */
+export function hrCriteriaRows(weekly, common) {
+  const hr = (weekly && weekly.helpRecall) || {}, c = isObj(common) ? common : {};
+  const list = (a, none) => (Array.isArray(a) && a.length ? a.join(', ') : none);
+  return [
+    { name: '회수 대상', value: `${list(hr.recoverCenters, '없음')}센터 상담원(이름 앞 「(R_센터)」로 구분)` },
+    { name: '① 분배일', value: '지난번 헬프재콜 끝 날짜 다음 날 ~ 표기일 5영업일 전(공휴일은 영업일에서 뺌)' },
+    { name: '⑤ 상담상태', value: Array.isArray(hr.callStatesExcept) && hr.callStatesExcept.length ? `${hr.callStatesExcept.join(', ')}만 빼고 전부` : '전부' },
+    { name: '⑦ 재콜 n회', value: timesText(hr.times), key: 'times' },
+    { name: '④ 계열', value: Array.isArray(c.series) && c.series.length ? c.series.map(x => x + '계열').join(', ') + ' (재콜 분배 관리 공통 설정)' : '전체 (재콜 분배 관리 공통 설정)' },
+    { name: '③ 매체그룹 해제', value: `${list(c.mediaOff, '없음')} (재콜 분배 관리 공통 설정)` },
+    { name: '③ 코드', value: '아래 「헬프콜·헬프재콜 코드」의 헬프재콜 줄' },
+    { name: '받는 곳', value: '0그룹(헬프콜 계정) · 근태 미반영 · ⑫ 출력 조건 특가판매' },
+  ];
+}
+
 const strList = a => Array.isArray(a) && a.every(s => typeof s === 'string' && s.trim() !== '');
 
 /** 주간 설정 검사 글(빈 배열이면 통과). cms_auto/recall_weekly_rules.mjs validateWeekly와 같은 규칙·같은 글 */
@@ -97,6 +133,7 @@ export function weeklyErrors(weekly) {
   if (!hr || typeof hr !== 'object') errs.push('헬프재콜 설정이 없습니다.');
   else {
     if (!hr.recoverCenters?.length) errs.push('헬프재콜: 회수 센터가 비어 있습니다.');
+    if (!(hr.times == null || (Number.isInteger(hr.times) && hr.times >= 0))) errs.push('헬프재콜: ⑦ n회는 비우거나 0 이상 정수여야 합니다.');
     centers('헬프재콜', hr);
     codes('헬프재콜', hr);
     notEmpty('헬프재콜', hr, D.helpRecall);
@@ -141,7 +178,7 @@ export function weeklyPathText(path, settings) {
   const k = String(path).split('.');
   if (k[0] !== 'weekly') return null;
   if (k.length === 1) return '군자 분배 코드';
-  const word = { codeIn: '포함 코드', codeEx: '제외 코드' };
+  const word = { codeIn: '포함 코드', codeEx: '제외 코드', times: '⑦ n회' };
   if (k[1] === 'helpRecall') return `헬프재콜${k[2] ? ' ' + (word[k[2]] || k[2]) : ''}`;
   if (k[1] === 'helpCall' && k[2] != null) {
     const w = isObj(settings) && isObj(settings.weekly) && Array.isArray(settings.weekly.helpCall) ? settings.weekly.helpCall[+k[2]] : null;
