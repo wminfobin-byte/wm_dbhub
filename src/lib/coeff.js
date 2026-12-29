@@ -15,7 +15,8 @@
   // 이름이 없는 합성 행은 A열 그대로, 이름이 있으면 A열이 C열 접두와 같은 행만(QA I-1)
   const brandsOf = persons => reports.centerBrands((persons || []).filter(p => !p.name || reports.prefixCenter(p.name) === p.center));
   const DEFAULTS = {
-    뇌새김: { A: 1.35, B: 1, C: 0.65, D: 0.4, H: 0.4 },
+    // D는 등급이 아니라 성남 전담 그룹(2026-12-28 사용자: 성남 3명을 D로 바꿈) — 표에 없는 묶음이라 시트 계수 그대로 고정 몫
+    뇌새김: { A: 1.35, B: 1, C: 0.65, H: 0.4 },
     제2외국어: { 제2외국어1: 1.3, 제2외국어2: 1.05, 제2외국어3: 0.7, 제2외국어4: 0.35 },
     톡이즈: { fixed: 0.4, group: 1.1, rest: 1.06 },
   };

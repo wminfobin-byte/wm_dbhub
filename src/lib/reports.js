@@ -466,6 +466,12 @@
     if (!holiday || !att || !(att.listed > 0)) return base;
     return Math.round(base * Math.max(0, att.working) / att.listed);
   }
+  // 현황판 목표 줄 순서 = CMS 5-4 화면 칸 순서(2026-12-28 사용자, 화면에서 읽음). 목록에 없는 새 센터는 원래 순서대로 맨 뒤
+  const BOARD_ORDER = ['당산', '강동', '송내', '인천', '평촌', '성남', '대전', '유성'];
+  function boardOrder(names) {
+    const at = n => { const i = BOARD_ORDER.indexOf(n); return i < 0 ? BOARD_ORDER.length : i; };
+    return names.map((n, i) => [n, i]).sort((a, b) => (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(x => x[0]);
+  }
   function boardBlock(centers, requested, shift) {
     const rc = roundCenters(centers, requested);
     if (shift && shift.n > 0 && rc[shift.from] && rc[shift.to]) {
@@ -475,7 +481,7 @@
     }
     const L = ['[현황판 목표]'];
     let total = 0;
-    for (const n of Object.keys(rc)) { L.push(n + '\t' + rc[n].tot); total += rc[n].tot; }
+    for (const n of boardOrder(Object.keys(rc))) { L.push(n + '\t' + rc[n].tot); total += rc[n].tot; }
     L.push('합계\t' + total);
     return L.join('\n');
   }

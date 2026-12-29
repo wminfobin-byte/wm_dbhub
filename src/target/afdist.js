@@ -1393,6 +1393,7 @@ function afRender(){afRenderSrc();afRenderResult();afRenderEx();afRenderMedia();
 // ── 갤럭시북·애플워치 계열 수량(2026-12-21 사용자): 지금 15-1 목록에서 매체코드 단어별 계열 건수 → 공유용 글 ──
 //  [지금 15-1에서 세기] = 감시 프로그램(cms_auto/inflow_fetch.mjs runMediaSeries)이 15-1 목록만 읽는다(신규DB 가져오기 안 누름, 오후 계산 자료 안 바꿈)
 const AF_MEDIA=[{w:'galaxyb',label:'갤럭시북'},{w:'ultra',label:'애플워치'}];
+const AF_MEDIA_EXCLUDE=['brand'];   // 매체코드에 brand가 든 줄은 세지 않는다(2026-12-29 사용자)
 const AF_MEDIA_COL='s';   // 계열 칸: 's' = 15-1 「계열」, 'ml' = 「ML계열」
 let afMedia={res:null,busy:false,msg:''};
 // 글: 합계 → 매체별. 0~5계열은 늘 적고, 그 밖(6계열·계열 없음)은 있을 때만
@@ -1405,13 +1406,19 @@ function afMediaText(res,col){
   const sum={};const parts=AF_MEDIA.map(x=>{const m=(res.counts[x.w]||{})[col]||{};for(const k in m)sum[k]=(sum[k]||0)+m[k];return block(x.label,m);});
   return [block('합계',sum)].concat(parts).join('\n\n');
 }
+// 뺀 brand 코드 수 안내(예전 결과처럼 cut이 없으면 빈 글)
+function afMediaCutText(res){
+  if(!res||!res.counts)return '';
+  const p=AF_MEDIA.map(x=>{const c=(res.counts[x.w]||{}).cut;return c?x.label+' '+c+'개':'';}).filter(Boolean);
+  return p.length?' · brand 코드 뺌: '+p.join(', '):'';
+}
 function afRenderMedia(){
   const el=afEl('afMedia');if(!el)return;
   const r=afMedia.res,txt=afMediaText(r),hm=r?new Date(r.at).toTimeString().slice(0,5):'';
-  el.innerHTML=`<div class="pv-head"><div class="tg-h2">갤럭시북·애플워치 계열 수량 <span class="tg-src">(15-1 매체코드 galaxyB·ultra)</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pv-btn pv-dark" onclick="afMediaFetch()"${afMedia.busy?' disabled':''}>${afMedia.busy?'세는 중…':'지금 15-1에서 세기'}</button>${txt?'<button class="pv-btn" onclick="afMediaCopy()">복사</button>':''}</div></div>`
+  el.innerHTML=`<div class="pv-head"><div class="tg-h2">갤럭시북·애플워치 계열 수량 <span class="tg-src">(15-1 매체코드 galaxyB·ultra, brand 코드 뺌)</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pv-btn pv-dark" onclick="afMediaFetch()"${afMedia.busy?' disabled':''}>${afMedia.busy?'세는 중…':'지금 15-1에서 세기'}</button>${txt?'<button class="pv-btn" onclick="afMediaCopy()">복사</button>':''}</div></div>`
     +(afMedia.msg?`<div class="${/^⚠/.test(afMedia.msg)?'af-warn':'tg-help'}">${afEsc(afMedia.msg)}</div>`:'')
-    +(txt?`<div class="tg-help">${hm} 15-1 기준(목록 ${r.total}줄)</div><textarea class="pv-input" readonly style="width:100%;height:220px;padding:8px 10px;box-sizing:border-box;font-family:inherit">${afEsc(txt)}</textarea>`
-      :'<div class="tg-help">버튼을 누르면 지금 15-1 목록에서 galaxyB(갤럭시북)·ultra(애플워치)를 계열별로 세어 붙여 넣을 글을 만듭니다. 신규DB 가져오기는 누르지 않고, 위 오후 수량 계산에도 영향이 없습니다.</div>');
+    +(txt?`<div class="tg-help">${hm} 15-1 기준(목록 ${r.total}줄)${afMediaCutText(r)}</div><textarea class="pv-input" readonly style="width:100%;height:220px;padding:8px 10px;box-sizing:border-box;font-family:inherit">${afEsc(txt)}</textarea>`
+      :'<div class="tg-help">버튼을 누르면 지금 15-1 목록에서 galaxyB(갤럭시북)·ultra(애플워치)를 계열별로 세어(매체코드에 brand가 든 줄은 뺌) 붙여 넣을 글을 만듭니다. 신규DB 가져오기는 누르지 않고, 위 오후 수량 계산에도 영향이 없습니다.</div>');
 }
 async function afMediaFetch(){
   if(afMedia.busy)return;
@@ -1421,7 +1428,7 @@ async function afMediaFetch(){
   const dir=U.DIST_DIR+'/_자동백업/',id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   afMedia.busy=true;afMedia.msg='감시 프로그램이 15-1 목록을 읽는 중…';afRenderMedia();
   try{
-    await M.fsaccess.writeFile(root,dir+'매체계열_요청.json',new TextEncoder().encode(JSON.stringify({id,at:Date.now(),words:AF_MEDIA.map(x=>x.w)})),{overwrite:true});
+    await M.fsaccess.writeFile(root,dir+'매체계열_요청.json',new TextEncoder().encode(JSON.stringify({id,at:Date.now(),words:AF_MEDIA.map(x=>x.w),exclude:AF_MEDIA_EXCLUDE})),{overwrite:true});
     let res=null;
     for(let i=0;i<60&&!res;i++){   // 최대 90초
       await new Promise(r=>setTimeout(r,1500));
