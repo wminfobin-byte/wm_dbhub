@@ -1,19 +1,19 @@
 // 이 파일이 하는 일: 「톡이즈 오전 분배」 메뉴 화면(설계 docs/superpowers/specs/2026-12-15-talkis-morning-dist-design.md 5장).
 //   위에서부터 근태 확정 팀별 O/X·Y/N → ① 오늘 현황 → ② CMS 비중(지금 → 바뀔 값) → ③ 사람별 수량(고치기) → CMS에 넣기 버튼과 진행 상태
-//   → ④ 분배 결과(1-2 기준, 계획 대비) → ⚙ 기준값·분배조정(접힌 칸, 설정 파일만 씀).
+//   → ④ 분배 결과(1-2 기준, 계획 대비) → ⑤ 보충 실행(덜 받은 사람 보기·보충·되돌리기) → ⚙ 기준값·분배조정(접힌 칸, 설정 파일만 씀).
 //   계산과 버튼을 켤지는 화면 모델(src/lib/tzm-view.mjs)이 정하고, 여기서는 공용폴더 파일을 읽고 그리고 요청 파일을 쓴다.
 //   CMS에는 이 화면이 직접 가지 않는다. 요청 파일을 두면 이 PC 감시 프로그램(cms-rooms)이 받아 처리하고 상태 파일을 쓴다.
 //   화면을 열면 파일을 읽고 15초마다 다시 읽는다(근태 확정 표 갱신). 요청 뒤에는 상태 파일을 4초마다 최대 10분 읽는다.
 // 읽고 쓰는 저장소 키: localStorage tzm_manual·tzm_last_save(tzm-view.mjs)
 // 부르는 감시 프로그램 파일: 공용폴더 RAW\데일리 성과 메일 발송 자료\ tz_morning_data.json·tz_morning_confirm.json·cms_tzam_status.json(읽기),
-//   tz_morning_result.json(읽기), cms_tzam_request.json(쓰기) — cms_auto/rooms.mjs → tz_morning.mjs handleMorning.
+//   tz_morning_result.json·tz_morning_topup.json·tz_afternoon_saved.json(읽기), cms_tzam_request.json(쓰기) — cms_auto/rooms.mjs → tz_morning.mjs handleMorning.
 //   00 DB_분배\_자동백업\톡이즈_오전분배_설정.json(읽기, ⚙ 저장 때만 쓰기. 다른 동기화는 쓰지 않음)
 import { fs, auth, log } from '../app/session.mjs';
 import {
   tzmView, tzmStatusView, tzmRequest, tzmManual, tzmSetSend, tzmClearSend, tzmSetSlack, tzmRememberSave, tzmLastSave,
   tzmResultView, tzmSettingsSave, tzmSettingsOf, tzmSortRows,
   TZM_BRIDGE, TZM_DIR12, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
-  tzmAdjustView, tzmRatioText, tzmNameMatches,
+  tzmAdjustView, tzmRatioText, tzmNameMatches, tzmTopupView,
 } from '../lib/tzm-view.mjs';
 import { tzgParse, tzgRows, tzgRequest, tzgCurrent, TZG_FILES } from '../lib/tzm-groups.mjs';
 
@@ -57,13 +57,14 @@ async function reload(S) {
   if (r.permission !== 'granted') { S.folder = 'perm'; return; }
   S.folder = 'ok';
   try {
-    const [data, confirm, status, result, settings, grp] = await Promise.all([
+    const [data, confirm, status, result, settings, grp, topup, afternoon] = await Promise.all([
       readJson(r.handle, bridge(TZM_FILES.data)), readJson(r.handle, bridge(TZM_FILES.confirm)),
       readJson(r.handle, bridge(TZM_FILES.status)), readJson(r.handle, bridge(TZM_FILES.result)),
       readJson(r.handle, TZM_SETTINGS_PATH), readJson(r.handle, bridge(TZG_FILES.status)),
+      readJson(r.handle, bridge(TZM_FILES.topup)), readJson(r.handle, bridge(TZM_FILES.afternoon)),
     ]);
     // 반쯤 쓰인 파일(null)이면 앞에 읽은 것을 그대로 둔다
-    S.files = { data: data || S.files.data || null, confirm: confirm || S.files.confirm || null, status: status || S.files.status || null, result: result || S.files.result || null, settings: settings || S.files.settings || null, grp: grp || S.files.grp || null };
+    S.files = { data: data || S.files.data || null, confirm: confirm || S.files.confirm || null, status: status || S.files.status || null, result: result || S.files.result || null, settings: settings || S.files.settings || null, grp: grp || S.files.grp || null, topup: topup || S.files.topup || null, afternoon: afternoon || S.files.afternoon || null };
     if (status && status.mode === 'save' && status.state !== 'running') tzmRememberSave(status);
     S.readErr = '';
   } catch (e) {
@@ -223,7 +224,7 @@ function statusHtml(S, v) {
   const nowMs = S.now || Date.now();
   const sv = tzmStatusView(st, { today: v.today, planHoldN: v.hold ? v.hold.n : null });
   let pend = '';
-  if (S.pending && (!st || st.reqAt !== S.pending.at)) {
+  if (S.pending && !isTopup(S.pending.mode) && (!st || st.reqAt !== S.pending.at)) {   // 보충·되돌리기 대기는 ⑤ 카드에
     const slow = nowMs - S.pending.at > PENDING_SLOW_MS;
     pend = `<div class="tzm-status run"><p class="tzm-st-title">${esc(MODE_TEXT[S.pending.mode] || '')} 요청을 보냈습니다. 감시 프로그램이 받기를 기다립니다</p>`
       + (slow ? '<p class="tzm-warn">30초가 넘었습니다. 감시 프로그램이 다른 일을 하는 중이거나 꺼져 있을 수 있습니다. 이 PC의 cms-rooms를 확인해 주세요.</p>' : '') + '</div>';
@@ -287,6 +288,70 @@ ${rv.notToday ? `<p class="tzm-band bad">${esc(rv.note)}(${esc(rv.date || '날�
 <p>1-2 오늘 분배 <strong>${rv.total}</strong>건, 계획(지금 화면의 보낼 수량) ${rv.plan}건</p>
 <p class="hub-muted">그날 실행 전에 나간 분배도 1-2에는 함께 들어 있습니다. 계열 DB가 모자라 계획보다 적게 나간 것은 실패가 아닙니다.</p>
 ${series}${other}<p><strong>계획과 다른 사람 ${rv.diff.length}명</strong>(차이가 큰 순)</p>${diff}</section>`;
+}
+
+// ── ⑤ 보충 실행 ──
+const isTopup = m => m === 'topup' || m === 'restore';
+const TOPUP_STEPS = [['read', '읽기'], ['write', '바꾸기'], ['run', '실행'], ['restore', '되돌리기'], ['result', '결과']];
+const topupView = (S, today, now) => tzmTopupView({ status: S.files.status, topup: S.files.topup, afternoon: S.files.afternoon, today, now, pending: S.pending });
+
+const topupTitle = (mode, check) => (check ? '덜 받은 사람 보기' : MODE_TEXT[mode]);
+
+/** 보충·되돌리기가 진행 중일 때의 칸. 다른 작업이 도는 중이면 빈 글 */
+function topupProgressHtml(S, now) {
+  const st = S.files.status;
+  if (S.pending && isTopup(S.pending.mode) && (!st || st.reqAt !== S.pending.at)) {
+    const slow = now - S.pending.at > PENDING_SLOW_MS;
+    return `<div class="tzm-status run"><p class="tzm-st-title">${esc(topupTitle(S.pending.mode, S.pending.check))} 요청을 보냈습니다. 감시 프로그램이 받기를 기다립니다</p>`
+      + (slow ? '<p class="tzm-warn">30초가 넘었습니다. 감시 프로그램이 다른 일을 하는 중이거나 꺼져 있을 수 있습니다. 이 PC의 cms-rooms를 확인해 주세요.</p>' : '') + '</div>';
+  }
+  if (!st || !isTopup(st.mode) || st.state !== 'running') return '';
+  // 확인만은 읽기에서 끝나므로 단계 줄을 보이지 않는다
+  const check = !!(st.check || (S.pending && S.pending.at === st.reqAt && S.pending.check));
+  if (check) return `<div class="tzm-status run"><p class="tzm-st-title">${topupTitle(st.mode, true)} 중입니다</p></div>`;
+  const steps = TOPUP_STEPS.map(([k, t]) => (k === st.step ? `<strong>${t}</strong>` : t)).join(' → ');
+  return `<div class="tzm-status run"><p class="tzm-st-title">${esc(topupTitle(st.mode))} 중입니다</p><p>${steps}</p></div>`;
+}
+
+function topupPreviewHtml(p) {
+  if (!p) return '';
+  const rows = p.short.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.got}/${x.target}</td><td class="n">${x.miss}</td></tr>`).join('');
+  const table = rows ? `<table class="tzm-t"><thead><tr><th>이름</th><th class="n">받은 수/목표</th><th class="n">모자람</th></tr></thead><tbody>${rows}</tbody></table>` : '';
+  const none = p.none.length ? `<p class="tzm-warn">로직 그룹에 없어 보충 못 함: ${p.none.map(esc).join(', ')}</p>` : '';
+  return `<p><strong>덜 받은 사람 ${p.short.length}명 · 모자란 합 ${p.totalMiss}개 · 15-1 남은 톡이즈 ${p.left ?? '-'}건</strong></p>${table}${none}`;
+}
+
+/** 실행 결과. 1-2를 다시 못 읽어 after가 비면 「모두 받음」으로 보이지 않게 따로 알린다 */
+function topupDoneHtml(r) {
+  if (!r) return '';
+  if (!r.after.length) return r.outcome === 'ok' || r.outcome === 'unknown' ? '<p class="tzm-warn">보충 뒤 받은 수를 확인하지 못했습니다. 1-2에서 확인해 주세요.</p>' : '';
+  const lines = r.after.map(a => `${esc(a.name)} ${a.add < 0 ? '' : '+'}${a.add} (${a.now}/${a.target})`).join('<br>');
+  const still = r.still.length ? `<p class="tzm-warn">아직 모자란 사람: ${r.still.map(a => `${esc(a.name)} ${a.miss}개`).join(', ')}</p>`
+    : '<p class="tzm-y">보충한 사람은 모두 목표만큼 받았습니다.</p>';
+  return `<p><strong>보충 결과</strong></p><p>${lines}</p>${still}`;
+}
+
+function topupHtml(S, tv, busy, now) {
+  const off = on => (on && !busy && S.folder === 'ok' ? '' : ' disabled');
+  const failed = tv.restoreFailed
+    ? `<p class="tzm-band bad">15-14를 아침 값으로 되돌리지 못했습니다. [되돌리기 다시]를 눌러 주세요. 오후 분배 전에 꼭 확인해 주세요</p>
+<div class="tzm-btns"><button type="button" class="hub-btn tzm-btn-run" data-tzm="restore"${off(tv.canRestore)}>되돌리기 다시</button></div>`
+    : '';
+  let body = '';
+  if (tv.blocked) body = `<p class="tzm-band">${esc(tv.blocked)}</p>`;
+  else {
+    body = `<div class="tzm-btns"><button type="button" class="hub-btn hub-btn-soft" data-tzm="topup-check"${off(tv.canCheck)}>덜 받은 사람 보기</button>
+<button type="button" class="hub-btn tzm-btn-run" data-tzm="topup"${off(tv.canRun)}>보충 실행</button></div>`;
+    if (!tv.running) {
+      body += (tv.error ? `<p class="tzm-band bad">${esc(tv.error)}</p>` : '')
+        + (tv.warn ? `<p class="tzm-band">${esc(tv.warn)}</p>` : '')
+        + (tv.message ? `<p>${esc(tv.message)}</p>` : '')
+        + topupPreviewHtml(tv.preview) + topupDoneHtml(tv.result);
+    }
+  }
+  return `<section class="hub-card tzm-topup"><h3>⑤ 보충 실행<small>1차 분배 뒤 덜 받은 사람만 모자란 만큼 다시 나눕니다. 오후 분배 전까지만 쓸 수 있습니다</small></h3>
+${failed}${tv.running ? topupProgressHtml(S, now) : ''}${body}
+</section>`;
 }
 
 /** ⚙ 화면에 보일 값: 고치는 중이면 그것, 아니면 설정 파일(빈 값은 기본값) */
@@ -447,7 +512,8 @@ function compute(S, { today = localDay(), now = Date.now(), manual = tzmManual(t
 /** 화면 전체 HTML(순수 — DOM 없이 그림). draw와 시험·미리 보기가 같이 쓴다 */
 export function pageHtml(S, opts) {
   const { v, busy } = compute(S, opts);
-  return { v, html: `<div class="tzm">${headHtml(S, v, busy)}${todayHtml(v)}${weightsHtml(v)}${adjustHtml(S, v, busy)}${peopleHtml(v, busy)}${actionsHtml(S, v, busy)}${resultHtml(S, v, busy)}${groupsHtml(S, busy)}${settingsHtml(S, busy)}</div>` };
+  const now = (opts && opts.now) || Date.now();
+  return { v, html: `<div class="tzm">${headHtml(S, v, busy)}${todayHtml(v)}${weightsHtml(v)}${adjustHtml(S, v, busy)}${peopleHtml(v, busy)}${actionsHtml(S, v, busy)}${resultHtml(S, v, busy)}${topupHtml(S, topupView(S, v.today, now), busy, now)}${groupsHtml(S, busy)}${settingsHtml(S, busy)}</div>` };
 }
 
 function draw(S) {
@@ -509,6 +575,11 @@ export function confirmText(mode, v, S) {
     return `앞선 순차 분배 실행은 응답을 받지 못해 실행됐는지 알 수 없습니다.\n④ 1-2 결과에서 오늘 분배가 나가지 않은 것을 확인하셨습니까?\n`
       + `이미 나갔다면 다시 실행해도 당일 최대 수량 한도까지만 더 나갑니다.\n같은 계획(${n}명, 총 ${sum}건)으로 순차 분배를 다시 실행합니다. 실제로 DB가 나갈 수 있습니다.`;
   }
+  if (mode === 'topup') {
+    const p = topupView(S, v.today).preview;
+    if (!p) return null;
+    return `남은 DB ${p.left}건으로 ${p.short.length}명에게 최대 ${p.totalMiss}개를 더 나눕니다. 오후 몫 DB를 씁니다.\n보충 중에는 CMS에서 순차분배를 누르지 마세요.\n진행하시겠습니까?`;
+  }
   if (mode === 'release') {
     const where = holdWhere(S.files.status);
     return `CMS 15-1 톡이즈 분배 보류를 풉니다.\n`
@@ -517,20 +588,20 @@ export function confirmText(mode, v, S) {
   return null;
 }
 
-async function sendRequest(S, mode, { force = false } = {}) {
+async function sendRequest(S, mode, { force = false, check = false } = {}) {
   const v = S.view;
   if (!S.root) { await reload(S); if (!S.root) { S.readErr = '공용폴더가 연결돼 있지 않습니다'; draw(S); return; } }
   // 쓰기 허용은 누름 바로 안에서 다른 기다림보다 먼저
   const okWrite = await fs.askWrite(S.root.handle);
   if (!okWrite) { S.readErr = '공용폴더 쓰기 허용이 필요합니다. [공용폴더 허용]을 눌러 주세요'; draw(S); return; }
   const acc = auth.current();
-  const req = tzmRequest(mode, v, { by: acc ? acc.id : '', at: Date.now(), force });
+  const req = tzmRequest(mode, v, { by: acc ? acc.id : '', at: Date.now(), force, check });
   try { await fs.writeText(S.root.handle, bridge(TZM_FILES.req), JSON.stringify(req)); }
   catch (e) { S.readErr = '요청 파일을 쓰지 못했습니다: ' + (e && e.message ? e.message : e); draw(S); return; }
-  const what = MODE_TEXT[mode] + (force ? '(다시 실행)' : '');
+  const what = check ? '덜 받은 사람 보기' : MODE_TEXT[mode] + (force ? '(다시 실행)' : '');
   const sum = mode === 'save' || mode === 'check' ? `${v.totals.people}명 ${v.totals.send}건 · 계획 ${v.planKey}` : mode === 'run' ? `계획 ${v.planKey}` : req.date;
   log(MENU, what, sum);
-  S.pending = { at: req.at, mode };
+  S.pending = { at: req.at, mode, check };
   S.readErr = '';
   draw(S);
   poll(S, req.at);
@@ -606,6 +677,13 @@ async function onClick(S, b) {
     return sendRequest(S, 'run', { force: true });
   }
   if (act === 'fetch12') return sendRequest(S, 'fetch12');
+  if (act === 'topup-check' || act === 'topup' || act === 'restore') {
+    const tv = topupView(S, v.today);
+    if (act === 'topup-check') { if (tv.canCheck) return sendRequest(S, 'topup', { check: true }); return; }
+    if (act === 'restore') { if (tv.canRestore) return sendRequest(S, 'restore'); return; }
+    if (!tv.canRun || !confirm(confirmText('topup', v, S))) return;
+    return sendRequest(S, 'topup');
+  }
   if (act === 'release') { if (!v.canRelease) return; if (!confirm(confirmText('release', v, S))) return; return sendRequest(S, 'release'); }
 }
 

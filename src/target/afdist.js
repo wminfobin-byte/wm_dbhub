@@ -553,8 +553,9 @@ function afTzAdjOf(bare,iso){
   return null;
 }
 // 신입 = 입사일부터 1개월이 지나지 않은 사람(입사 11/13 → 12/13까지)
-// 오후 톡이즈를 계약이 있을 때만 받는 사람(12-22 사용자·센터 요청: 조수호는 계약 나올 때까지 오후 신규 DB 제외) — 신입 50%(계약 없어도) 예외를 쓰지 않음
-const AF_TZ_CONTRACT_ONLY=['조수호'];
+// 오후 톡이즈를 계약이 있을 때만 받는 사람(12-22 사용자·센터 요청) — 신입 50%(계약 없어도) 예외를 쓰지 않음
+// 12-29 조수호 퇴사로 비움. 다시 필요하면 이름(괄호 센터 빼고)을 넣는다
+const AF_TZ_CONTRACT_ONLY=[];
 const afTzContractOnly=bare=>AF_TZ_CONTRACT_ONLY.some(n=>afNameKey(n)===afNameKey(afBare(bare)));
 function afIsNewbie(bare,baseISO){
   const d=afHire&&afHire.names[bare];if(!d)return false;
@@ -1521,7 +1522,7 @@ function afRenderResult(){
     h+=`<div class="af-tots">${P.cols.map((c,i)=>{const k=c.c+'|'+pk;const ov=k in afTotOv;return `<label class="af-tot"><span>${c.letter} ${afEsc(c.label)}</span><input class="pv-input tg-in" type="number" min="0" style="width:80px;text-align:right${ov?';border-color:#4361ee':''}" value="${P.colTot[i]}" onchange="afSetTot('${k}',this.value)"> 건${!ov&&i===P.infCol?' <span class="tg-src">← 실제 유입 DB</span>':''}${ov?` <button class="pv-btn tg-x" title="현황표 합계로" onclick="afSetTot('${k}','')">↺</button>`:''}</label>`;}).join('')}</div>`;
     if(pk==='tz'){
       const hs=afHol?Object.keys(afHol.names):[];
-      h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'} · ${AF_TZ_CONTRACT_ONLY.join('·')}은(는) 계약이 있을 때만 받습니다(센터 요청) · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'} · 근태 패널티: 전 영업일 결근은 1/n의 50%(신입·분배조정과 곱함)${afTzPrevOk()?` — 전 영업일 ${afFmtD(afTzPrev.prevDate)} 결근 ${(P.elig||[]).filter(p=>p.prevAbs).length}명`:' <b>— 오늘 톡이즈 오전 분배 데이터가 없어 전일 결근을 반영하지 못했습니다</b>'}</div>`;
+      h+=`<div class="tg-help">톡이즈 점수 = 어제(직전 영업일) 계약 + 오늘 오전 계약(신규·이전 DB 모두, IN 포함) + 1-2 고객관리 「신용정보 보류」, 합계 1건 이상이면 건수 비례. 신용정보 보류: 어제 ${afCrdY?afCrdY.n+'건':'<b>파일 없음</b>'} · 오늘 ${afCrdT?afCrdT.n+'건':'<b>파일 없음 — 오늘 1-2 고객관리를 끌어놓아 주세요</b>'}${afHol&&afHol.days.length?` · 휴일(${afHol.days.map(d=>d.slice(5)).join(', ')}) 근무 ${hs.length}명은 최소 1건으로 대상 포함`:''} · 신입(근태보고 입사일부터 1개월)은 계약이 있으면 1/n, 없어도 1/n의 50%${afHire?'':' <b>— 근태보고 입사일을 못 읽었습니다</b>'}${AF_TZ_CONTRACT_ONLY.length?` · ${AF_TZ_CONTRACT_ONLY.join('·')}은(는) 계약이 있을 때만 받습니다(센터 요청)`:''} · 톡이즈 오전 분배의 분배조정에 오늘이 기간 안인 사람은 1/n에 그 비율을 곱합니다(신입 50% 대신)${afTzAdj?` — 오늘 ${(P.elig||[]).filter(p=>p.adj!=null).length}명`:' <b>— 분배조정 설정 파일을 못 읽었습니다</b>'} · 근태 패널티: 전 영업일 결근은 1/n의 50%(신입·분배조정과 곱함)${afTzPrevOk()?` — 전 영업일 ${afFmtD(afTzPrev.prevDate)} 결근 ${(P.elig||[]).filter(p=>p.prevAbs).length}명`:' <b>— 오늘 톡이즈 오전 분배 데이터가 없어 전일 결근을 반영하지 못했습니다</b>'}</div>`;
       if(P.solo&&P.solo.n){const gv=P.solo.give.filter(x=>x.n),gs=gv.reduce((a,x)=>a+x.n,0),nm=afEsc(P.solo.names.join('·'));
         h+=P.solo.noPrev?`<div class="af-warn">⚠ 오늘 톡이즈 오전 분배 기록이 없어 틱톡 대상자를 모릅니다. 틱톡 ${P.solo.n}건은 다른 DB와 같이 나눕니다(15-14 「잔량」 로직으로 나감).</div>`
           :gv.length?`<div class="af-sum">틱톡(${nm}) <b>${P.solo.n}건</b> 중 <b>${gs}건</b>은 계약 있는 대상자에게 오후 수량까지 먼저: ${gv.map(x=>afEsc(afBare(x.name))+' '+x.n).join(' · ')}${P.solo.rest>0?` · 남는 ${P.solo.rest}건은 다른 사람에게(15-14 「잔량」 로직)`:''}</div>`

@@ -5,6 +5,7 @@
 //                      tzm_last_save = 그날 마지막 [CMS 저장] 상태(실행 버튼을 켤지 볼 때, 확인만 뒤에도 남게)
 // 부르는 감시 프로그램 파일: cms_auto/tz_morning.mjs(요청 고리 handleMorning), tz_morning_run.mjs(결과 파일)
 //   공용폴더 RAW\데일리 성과 메일 발송 자료\ tz_morning_data.json·tz_morning_confirm.json·cms_tzam_request.json·cms_tzam_status.json·tz_morning_result.json
+//     ·tz_morning_topup.json(보충 결과, tz_topup.mjs)·tz_afternoon_saved.json(오후 저장 기록)
 //   공용폴더 00 DB_분배\_자동백업\톡이즈_오전분배_설정.json
 import { tzmPlan, tzmSoloExtra, TZM_DEFAULTS, TZM_LOGIC, TZM_LOGIC_NAME, TZM_GROUPS } from './tzm-calc.mjs';
 
@@ -12,6 +13,7 @@ export const TZM_BRIDGE = '04_영업관리실 성과/09_WM_데일리 성과 RAW/
 export const TZM_FILES = {
   data: 'tz_morning_data.json', confirm: 'tz_morning_confirm.json', req: 'cms_tzam_request.json',
   status: 'cms_tzam_status.json', result: 'tz_morning_result.json',
+  topup: 'tz_morning_topup.json', afternoon: 'tz_afternoon_saved.json',
 };
 /** 감시 프로그램이 받은 1-2 원본(톡이즈_오전분배_1-2_YYMMDD.xlsx)이 있는 공용폴더 칸 */
 export const TZM_DIR12 = '04_영업관리실 성과/09_WM_데일리 성과 RAW/톡이즈 오전분배/';
@@ -27,7 +29,11 @@ export const TZM_LOGIC_ROWS = [
   { seq: TZM_LOGIC.m56, label: TZM_LOGIC_NAME.m56 },
 ];
 const GROUP_NAME = { 9: '톡이즈1', 10: '톡이즈2', 11: '톡이즈3', 20: '톡이즈4' };
-export const MODE_TEXT = { load: '불러오기', check: '확인만', save: 'CMS 저장', run: '순차 분배 실행', release: '보류 해제', fetch12: '1-2 다시 받기' };
+export const MODE_TEXT = { load: '불러오기', check: '확인만', save: 'CMS 저장', run: '순차 분배 실행', release: '보류 해제', fetch12: '1-2 다시 받기', topup: '보충 실행', restore: '보충 되돌리기' };
+/** 보충 실행 화면 글. 감시 프로그램 cms_auto/tz_topup.mjs TOPUP_TEXT와 같은 글(시험이 대조) */
+const TOPUP_AFTERNOON = '오후 분배를 저장해서 보충은 쓸 수 없습니다. 오후 분배가 덜 받은 사람을 따라잡습니다';
+const TOPUP_PENDING = '앞 보충을 되돌리지 못했습니다. [되돌리기 다시]를 눌러 주세요';
+const isTopupMode = m => m === 'topup' || m === 'restore';
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -374,6 +380,7 @@ export function tzmHoldMayRemain(st) {
  */
 export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {}) {
   if (!st || typeof st !== 'object' || !MODE_TEXT[st.mode]) return null;   // 모르는 mode(시험용 요청 등)는 보이지 않음
+  if (isTopupMode(st.mode)) return null;   // 보충·되돌리기는 ⑤ 카드(tzmTopupView)가 따로 보임
   const what = MODE_TEXT[st.mode] || st.mode;
   const out = { mode: st.mode, notToday: !!st.date && st.date !== today, running: st.state === 'running', tone: 'ok', title: '', lines: [], warn: [], codi: null, weights: null, unknown: false, at: st.updatedAt || null };
   if (out.notToday) out.lines.push(`오늘 작업 기록이 아닙니다(${st.date}).`);
@@ -431,9 +438,51 @@ export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {})
   return out;
 }
 
-/** 요청 본문. mode = load·check·save·run·release·fetch12, view = tzmView 결과 */
-export function tzmRequest(mode, view, { by = '', at = Date.now(), force = false } = {}) {
+/**
+ * ⑤ 보충 실행 카드 모델. status = cms_tzam_status.json, topup = tz_morning_topup.json, afternoon = tz_afternoon_saved.json,
+ * pending = 화면이 보내고 아직 답을 못 받은 요청({at, mode}) 또는 null
+ * → {blocked, running, restoreFailed, preview, result, error, message, warn, canCheck, canRun, canRestore}
+ */
+export function tzmTopupView({ status, topup, afternoon, today = localDay(), now = Date.now(), pending = null } = {}) {
+  const st = status && typeof status === 'object' ? status : null;
+  const res = topup && typeof topup === 'object' ? topup : null;
+  const mine = st && isTopupMode(st.mode) ? st : null;
+  const todays = mine && mine.date === today ? mine : null;
+  const todayRes = res && res.date === today && res.check !== true ? res : null;
+
+  const blocked = afternoon && afternoon.date === today ? TOPUP_AFTERNOON : '';
+  const running = busyOf(st, today, now) || (!!pending && (!st || st.reqAt !== pending.at || st.state === 'running'));
+  // 되돌리지 못한 것은 날짜와 상관없이 본다(R7). 쓰기 단계에서 감시 프로그램이 멈췄거나(오래된 running, 확인만은 read에서 끝남),
+  // 앞 보충 때문에 거절된 상태도 [되돌리기 다시]를 눌러야 풀린다
+  const died = !!mine && mine.state === 'running' && mine.step !== 'read' && !busyOf(mine, today, now);
+  const restoreFailed = !!(res && res.restoreFailed) || !!(mine && mine.restoreFailed) || died || !!(st && st.error === TOPUP_PENDING);
+
+  const checked = todays && todays.mode === 'topup' && todays.check && todays.state === 'done' ? todays : null;
+  const preview = checked ? {
+    short: (checked.short || []).map(p => ({ name: p.name, target: p.target, got: p.got, miss: p.miss })),
+    none: checked.none || [], left: checked.left ?? null, totalMiss: checked.totalMiss || 0,
+  } : null;
+  // 되돌리기 다시·손으로 정리만 적힌 결과 파일(outcome·after 없음)은 실행 결과로 보지 않는다
+  const ran = todayRes && (todayRes.outcome != null || todayRes.after != null) ? todayRes : null;
+  const after = ran ? ran.after || [] : [];
+  const result = ran ? { after, still: after.filter(a => a.miss > 0).map(a => ({ name: a.name, miss: a.miss })), outcome: ran.outcome ?? null } : null;
+
+  const open = !blocked && !running && !restoreFailed;
+  return {
+    blocked, running, restoreFailed, preview, result,
+    error: (todays && todays.state === 'error' ? todays.error : todayRes && todayRes.error) || '',
+    message: (todays && todays.state === 'done' && todays.message) || '',
+    warn: (todays && todays.warn) || '',   // 결과 파일에는 없고 상태에만 있음(보충 뒤 1-2 다시 받기 실패)
+    canCheck: open,
+    canRun: open && !!preview && preview.short.length > 0 && preview.left > 0,
+    canRestore: restoreFailed && !running,
+  };
+}
+
+/** 요청 본문. mode = load·check·save·run·release·fetch12·topup(check면 확인만)·restore, view = tzmView 결과 */
+export function tzmRequest(mode, view, { by = '', at = Date.now(), force = false, check = false } = {}) {
   const base = { mode, date: view.today, at, by };
+  if (mode === 'topup') return check ? { ...base, check: true } : base;
   if (mode === 'check' || mode === 'save') return { ...base, planKey: view.planKey, ...view.request };
   if (mode === 'run') return force ? { ...base, planKey: view.planKey, force: true } : { ...base, planKey: view.planKey };
   return base;
