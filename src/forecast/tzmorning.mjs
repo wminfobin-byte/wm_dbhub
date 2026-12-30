@@ -13,7 +13,7 @@ import {
   tzmView, tzmStatusView, tzmRequest, tzmManual, tzmSetSend, tzmClearSend, tzmSetSlack, tzmRememberSave, tzmLastSave,
   tzmResultView, tzmSettingsSave, tzmSettingsOf, tzmSortRows,
   TZM_BRIDGE, TZM_DIR12, TZM_FILES, TZM_SETTINGS_PATH, MODE_TEXT, localDay, hhmmOf, clockOf,
-  tzmAdjustView, tzmRatioText, tzmNameMatches, tzmTopupView,
+  tzmAdjustView, tzmRatioText, tzmNameMatches, tzmTopupView, TZM_STAGED_PENDING,
 } from '../lib/tzm-view.mjs';
 import { tzgParse, tzgRows, tzgRequest, tzgCurrent, TZG_FILES } from '../lib/tzm-groups.mjs';
 
@@ -334,7 +334,7 @@ function topupDoneHtml(r) {
 function topupHtml(S, tv, busy, now) {
   const off = on => (on && !busy && S.folder === 'ok' ? '' : ' disabled');
   const failed = tv.restoreFailed
-    ? `<p class="tzm-band bad">15-14를 아침 값으로 되돌리지 못했습니다. [되돌리기 다시]를 눌러 주세요. 오후 분배 전에 꼭 확인해 주세요</p>
+    ? `<p class="tzm-band bad">${tv.message === TZM_STAGED_PENDING ? esc(tv.message) : '15-14를 아침 값으로 되돌리지 못했습니다. [되돌리기 다시]를 눌러 주세요. 오후 분배 전에 꼭 확인해 주세요'}</p>
 <div class="tzm-btns"><button type="button" class="hub-btn tzm-btn-run" data-tzm="restore"${off(tv.canRestore)}>되돌리기 다시</button></div>`
     : '';
   let body = '';
@@ -345,7 +345,7 @@ function topupHtml(S, tv, busy, now) {
     if (!tv.running) {
       body += (tv.error ? `<p class="tzm-band bad">${esc(tv.error)}</p>` : '')
         + (tv.warn ? `<p class="tzm-band">${esc(tv.warn)}</p>` : '')
-        + (tv.message ? `<p>${esc(tv.message)}</p>` : '')
+        + (tv.message && tv.message !== TZM_STAGED_PENDING ? `<p>${esc(tv.message)}</p>` : '')
         + topupPreviewHtml(tv.preview) + topupDoneHtml(tv.result);
     }
   }
@@ -359,7 +359,7 @@ function draftOf(S) {
   if (S.draft) return S.draft;
   const cfg = tzmSettingsOf(S.files.settings), s = cfg.settings;
   return {
-    settings: { cap: s.cap, halfToday: s.halfToday, absentPrev: s.absentPrev, holdSlack: s.holdSlack, late: { ...s.late }, base: { hi: s.base.hi.slice(), lo: s.base.lo.slice() }, teams: s.teams.join(', ') },
+    settings: { cap: s.cap, halfToday: s.halfToday, absentPrev: s.absentPrev, holdSlack: s.holdSlack, late: { ...s.late }, base: { hi: s.base.hi.slice(), lo: s.base.lo.slice() }, teams: s.teams.join(', '), staged: s.staged },
     adjust: cfg.adjust.map(a => ({ name: a.name ?? '', start: a.start ?? '', end: a.end ?? '', ratio: a.ratio ?? '', reason: a.reason ?? '' })),
   };
 }
@@ -378,6 +378,7 @@ function settingsHtml(S, busy) {
 <div><label>상위 기준 비중(톡이즈1·2·3) ${[0, 1, 2].map(j => inp(`base.hi.${j}`, s.base.hi[j])).join('')}</label></div>
 <div><label>하위 기준 비중(톡이즈1·2·3) ${[0, 1, 2].map(j => inp(`base.lo.${j}`, s.base.lo[j])).join('')}</label></div>
 <div><label>근태 확정 팀 ${inp('teams', s.teams, 'tzm-txt')}</label><span class="hub-muted">쉼표로 나눠 주세요(예: 8, 9, 11, 18)</span></div>
+<div><label><input type="checkbox" data-set="staged"${s.staged ? ' checked' : ''}> 톡이즈 단계 분배(앞 로직을 먼저 나누고 코디별 가중치를 맞춤)</label></div>
 ${S.saveFrom !== 'adj' ? saveMsgHtml(S) : ''}
 <div class="tzm-btns"><button type="button" class="hub-btn" data-tzm="set-save" data-from="set"${busy || S.folder !== 'ok' ? ' disabled' : ''}>기준값 저장</button>${S.draft ? '<button type="button" class="hub-btn hub-btn-soft" data-tzm="set-undo">고친 것 버리기</button>' : ''}</div>
 </div></details></section>`;
@@ -782,7 +783,7 @@ function wire(S) {
     if (t.matches && t.matches('[data-tzg-text]')) { grpState(S).text = t.value; clearTimeout(S.grpT); S.grpT = setTimeout(() => drawKeepFocus(S), 300); return; }
     if (!t.matches || !t.matches('[data-set]')) return;
     S.draft = draftOf(S);
-    setPath(S.draft, t.dataset.set, t.value);
+    setPath(S.draft, t.dataset.set, t.type === 'checkbox' ? t.checked : t.value);
     S.setMsg = '';
     if (t.matches('[data-pick]')) { if (S.pick) S.pick.at = 0; pickOpen(S, t); }
   });

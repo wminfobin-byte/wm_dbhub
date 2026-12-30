@@ -33,6 +33,8 @@ export const MODE_TEXT = { load: '불러오기', check: '확인만', save: 'CMS 
 /** 보충 실행 화면 글. 감시 프로그램 cms_auto/tz_topup.mjs TOPUP_TEXT와 같은 글(시험이 대조) */
 const TOPUP_AFTERNOON = '오후 분배를 저장해서 보충은 쓸 수 없습니다. 오후 분배가 덜 받은 사람을 따라잡습니다';
 const TOPUP_PENDING = '앞 보충을 되돌리지 못했습니다. [되돌리기 다시]를 눌러 주세요';
+/** 감시 프로그램의 TOPUP_TEXT.stagedPending과 같은 글(오전 단계 분배를 되돌리지 못함) */
+export const TZM_STAGED_PENDING = '오전 단계 분배를 되돌리지 못했습니다. [되돌리기 다시]를 눌러 주세요';
 const isTopupMode = m => m === 'topup' || m === 'restore';
 
 const pad = n => String(n).padStart(2, '0');
@@ -102,6 +104,7 @@ export function tzmCleanSettings(s) {
     late: { ...TZM_DEFAULTS.late, ...late },
     base: { ...TZM_DEFAULTS.base, ...base },
     teams: teams.length ? teams : TZM_DEFAULTS.teams.slice(),
+    staged: src.staged !== false,
   };
 }
 /** 설정 파일 꼴({version, settings, adjust}) → {settings(깨끗), adjust(이름이 있는 줄만)} */
@@ -429,6 +432,7 @@ export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {})
     if (st.holdLeft) out.warn.push('15-1 보류가 아직 걸려 있을 수 있습니다. 확인한 뒤 [보류 해제]를 눌러 주세요');
     if (st.total != null) out.lines.push(`1-2 오늘 분배 ${st.total}건`);
     if (st.fetchError) out.warn.push(st.fetchError);
+    if (st.staged) stagedInto(out, st.staged);
   }
   if (st.mode === 'release') {
     if (st.release) out.lines.push(`유입일 ${st.from ?? '-'} ~ ${st.to ?? '-'} 보류 해제 ${st.release.released ?? '-'}건`);
@@ -436,6 +440,18 @@ export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {})
   }
   if (st.mode === 'fetch12' && st.state === 'done') out.lines.push(`1-2를 다시 받았습니다. 오늘 분배 ${st.total ?? '-'}건`);
   return out;
+}
+
+/**
+ * 실행 상태의 단계 분배(staged = {front:[{name, dis}], people, applied, restored, warn}) → 줄·경고·색.
+ * 되돌리지 못해 순차 분배를 안 한 때(applied false, restored false)는 오류 글이 이미 있어 줄을 넣지 않는다
+ */
+function stagedInto(out, sg) {
+  const sum = (Array.isArray(sg.front) ? sg.front : []).reduce((a, l) => a + (+l.dis || 0), 0);   // dis null = 거절·응답 없음
+  if (sg.applied) out.lines.push(`단계 분배: 앞 로직 ${sum}건 먼저 → 코디별 가중치 ${sg.people}명 → 순차 분배 → ${sg.restored ? '되돌림 끝' : '되돌리지 못함'}`);
+  else if (sg.restored !== false) out.lines.push(sum ? `단계 분배: 앞 로직 ${sum}건 먼저, 가중치는 그대로입니다` : '단계 분배: 앞 로직 0건이라 가중치를 바꾸지 않았습니다');
+  if (sg.warn && !out.warn.some(w => w.includes(sg.warn))) out.warn.push(sg.warn);   // 상태 warn에 이미 들어 있으면 한 번만
+  if (sg.restored === false) out.tone = 'bad';
 }
 
 /**
@@ -455,7 +471,8 @@ export function tzmTopupView({ status, topup, afternoon, today = localDay(), now
   // 되돌리지 못한 것은 날짜와 상관없이 본다(R7). 쓰기 단계에서 감시 프로그램이 멈췄거나(오래된 running, 확인만은 read에서 끝남),
   // 앞 보충 때문에 거절된 상태도 [되돌리기 다시]를 눌러야 풀린다
   const died = !!mine && mine.state === 'running' && mine.step !== 'read' && !busyOf(mine, today, now);
-  const restoreFailed = !!(res && res.restoreFailed) || !!(mine && mine.restoreFailed) || died || !!(st && st.error === TOPUP_PENDING);
+  const stagedFailed = !!(res && res.kind === 'staged' && res.restoreFailed) || !!(st && st.error === TZM_STAGED_PENDING);
+  const restoreFailed = stagedFailed || !!(res && res.restoreFailed) || !!(mine && mine.restoreFailed) || died || !!(st && st.error === TOPUP_PENDING);
 
   const checked = todays && todays.mode === 'topup' && todays.check && todays.state === 'done' ? todays : null;
   const preview = checked ? {
@@ -463,15 +480,15 @@ export function tzmTopupView({ status, topup, afternoon, today = localDay(), now
     none: checked.none || [], left: checked.left ?? null, totalMiss: checked.totalMiss || 0,
   } : null;
   // 되돌리기 다시·손으로 정리만 적힌 결과 파일(outcome·after 없음)은 실행 결과로 보지 않는다
-  const ran = todayRes && (todayRes.outcome != null || todayRes.after != null) ? todayRes : null;
+  const ran = todayRes && todayRes.kind !== 'staged' && (todayRes.outcome != null || todayRes.after != null) ? todayRes : null;
   const after = ran ? ran.after || [] : [];
   const result = ran ? { after, still: after.filter(a => a.miss > 0).map(a => ({ name: a.name, miss: a.miss })), outcome: ran.outcome ?? null } : null;
 
   const open = !blocked && !running && !restoreFailed;
   return {
     blocked, running, restoreFailed, preview, result,
-    error: (todays && todays.state === 'error' ? todays.error : todayRes && todayRes.error) || '',
-    message: (todays && todays.state === 'done' && todays.message) || '',
+    error: (todays && todays.state === 'error' ? (todays.error === TZM_STAGED_PENDING ? '' : todays.error) : todayRes && todayRes.error) || '',
+    message: stagedFailed ? TZM_STAGED_PENDING : (todays && todays.state === 'done' && todays.message) || '',
     warn: (todays && todays.warn) || '',   // 결과 파일에는 없고 상태에만 있음(보충 뒤 1-2 다시 받기 실패)
     canCheck: open,
     canRun: open && !!preview && preview.short.length > 0 && preview.left > 0,
@@ -570,7 +587,7 @@ export function tzmAdjustView({ adjust, rows, date }) {
 }
 /**
  * 화면에서 고친 기준값·분배조정 목록 → 설정 파일에 쓰기 전 검사. 빈 값(undefined·null·'')은 버리고 기본값 위에 얹는다.
- * settings = {cap, halfToday, absentPrev, holdSlack, late:{m10,m20,over20}, base:{hi:[3], lo:[3]}, teams: '8, 9, 11' 또는 목록}
+ * settings = {cap, halfToday, absentPrev, holdSlack, late:{m10,m20,over20}, base:{hi:[3], lo:[3]}, teams: '8, 9, 11' 또는 목록, staged(false만 끔)}
  * adjust = [{name, start, end, ratio, reason}] (모든 칸이 빈 줄은 버림)
  * → {ok, errors:[글], file:{version:1, settings, adjust, updatedAt, by}|null}
  */
@@ -627,7 +644,7 @@ export function tzmSettingsSave(settings, adjust, { by = '', now = Date.now() } 
     adj.push({ name, start, end, ratio, reason: String(r.reason == null ? '' : r.reason).trim() });
   });
   if (errors.length) return { ok: false, errors, file: null };
-  const clean = tzmCleanSettings({ ...out, late, base, teams });
+  const clean = tzmCleanSettings({ ...out, late, base, teams, staged: src.staged });
   return { ok: true, errors: [], file: { version: 1, settings: clean, adjust: adj, updatedAt: now, by } };
 }
 
