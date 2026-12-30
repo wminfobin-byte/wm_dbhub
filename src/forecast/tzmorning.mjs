@@ -359,7 +359,7 @@ function draftOf(S) {
   if (S.draft) return S.draft;
   const cfg = tzmSettingsOf(S.files.settings), s = cfg.settings;
   return {
-    settings: { cap: s.cap, halfToday: s.halfToday, absentPrev: s.absentPrev, holdSlack: s.holdSlack, late: { ...s.late }, base: { hi: s.base.hi.slice(), lo: s.base.lo.slice() }, teams: s.teams.join(', '), staged: s.staged },
+    settings: { cap: s.cap, halfToday: s.halfToday, absentPrev: s.absentPrev, holdSlack: s.holdSlack, late: { ...s.late }, base: { hi: s.base.hi.slice(), lo: s.base.lo.slice() }, teams: s.teams.join(', '), staged: s.staged, afternoonFit: s.afternoonFit },
     adjust: cfg.adjust.map(a => ({ name: a.name ?? '', start: a.start ?? '', end: a.end ?? '', ratio: a.ratio ?? '', reason: a.reason ?? '' })),
   };
 }
@@ -379,6 +379,7 @@ function settingsHtml(S, busy) {
 <div><label>하위 기준 비중(톡이즈1·2·3) ${[0, 1, 2].map(j => inp(`base.lo.${j}`, s.base.lo[j])).join('')}</label></div>
 <div><label>근태 확정 팀 ${inp('teams', s.teams, 'tzm-txt')}</label><span class="hub-muted">쉼표로 나눠 주세요(예: 8, 9, 11, 18)</span></div>
 <div><label><input type="checkbox" data-set="staged"${s.staged ? ' checked' : ''}> 톡이즈 단계 분배(앞 로직을 먼저 나누고 코디별 가중치를 맞춤)</label></div>
+<div><label><input type="checkbox" data-set="afternoonFit"${s.afternoonFit ? ' checked' : ''}> 톡이즈 오후 그룹 비중 맞추기(오후 순차 분배 전에 그룹 비중을 오후 계획에 맞춤)</label></div>
 ${S.saveFrom !== 'adj' ? saveMsgHtml(S) : ''}
 <div class="tzm-btns"><button type="button" class="hub-btn" data-tzm="set-save" data-from="set"${busy || S.folder !== 'ok' ? ' disabled' : ''}>기준값 저장</button>${S.draft ? '<button type="button" class="hub-btn hub-btn-soft" data-tzm="set-undo">고친 것 버리기</button>' : ''}</div>
 </div></details></section>`;

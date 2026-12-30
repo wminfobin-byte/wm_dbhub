@@ -105,6 +105,7 @@ export function tzmCleanSettings(s) {
     base: { ...TZM_DEFAULTS.base, ...base },
     teams: teams.length ? teams : TZM_DEFAULTS.teams.slice(),
     staged: src.staged !== false,
+    afternoonFit: src.afternoonFit !== false,
   };
 }
 /** 설정 파일 꼴({version, settings, adjust}) → {settings(깨끗), adjust(이름이 있는 줄만)} */
@@ -588,7 +589,7 @@ export function tzmAdjustView({ adjust, rows, date }) {
 }
 /**
  * 화면에서 고친 기준값·분배조정 목록 → 설정 파일에 쓰기 전 검사. 빈 값(undefined·null·'')은 버리고 기본값 위에 얹는다.
- * settings = {cap, halfToday, absentPrev, holdSlack, late:{m10,m20,over20}, base:{hi:[3], lo:[3]}, teams: '8, 9, 11' 또는 목록, staged(false만 끔)}
+ * settings = {cap, halfToday, absentPrev, holdSlack, late:{m10,m20,over20}, base:{hi:[3], lo:[3]}, teams: '8, 9, 11' 또는 목록, staged(false만 끔), afternoonFit(false만 끔)}
  * adjust = [{name, start, end, ratio, reason}] (모든 칸이 빈 줄은 버림)
  * → {ok, errors:[글], file:{version:1, settings, adjust, updatedAt, by}|null}
  */
@@ -645,7 +646,7 @@ export function tzmSettingsSave(settings, adjust, { by = '', now = Date.now() } 
     adj.push({ name, start, end, ratio, reason: String(r.reason == null ? '' : r.reason).trim() });
   });
   if (errors.length) return { ok: false, errors, file: null };
-  const clean = tzmCleanSettings({ ...out, late, base, teams, staged: src.staged });
+  const clean = tzmCleanSettings({ ...out, late, base, teams, staged: src.staged, afternoonFit: src.afternoonFit });
   return { ok: true, errors: [], file: { version: 1, settings: clean, adjust: adj, updatedAt: now, by } };
 }
 

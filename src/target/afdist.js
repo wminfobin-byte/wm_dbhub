@@ -907,6 +907,12 @@ function afTzCheckHtml(c){
   if(!c.short.length)return `<div class="af-sum">1-2 확인: 계획 ${c.plan}건 모두 나갔습니다(실제 ${c.actual}건)</div>`;
   return `<div class="af-warn">⚠ 1-2 확인: 계획 ${c.plan}건 중 ${c.actual}건 나감. 덜 받은 ${c.short.length}명 — ${c.short.map(x=>`${afEsc(afBare(x.name))} ${x.got}/${x.plan}`).join(' · ')} (중복 ${c.dup} · 불량 ${c.bad})</div>`;
 }
+// 오후 그룹 비중 맞추기 결과 한 줄. 못 맞췄으면 빨간 글, 그룹을 모르는 사람은 이름을 덧붙임
+function afTzFitHtml(f){
+  if(!f||!f.line)return '';
+  const unknown=(f.unknown||[]).length?` · 그룹 모름 ${f.unknown.map(afBare).join(', ')}`:'';
+  return `<div class="tg-help"${f.warn?' style="color:#dc2626"':''}>${afEsc(f.line+unknown)}</div>`;
+}
 let afTzPoll=0;
 // 보낸 요청이 끝나기 전에는 다시 보내지 않는다(12-23: 버튼이 두 번 눌려 7초 뒤 두 번째 실행 → 13건 더 나감). 값 = 보낸 시각, 0 = 없음
 let afTzBusy=0;
@@ -960,7 +966,7 @@ async function afTzRequest(mode){   // 0 확인만, 2 저장 + 순차 분배 실
         clearInterval(afTzPoll);afTzBusy=0;
         const recv=(st.recv||[]).map(r=>`${afEsc(r.name)} ${r.before??'-'}${r.got!=null&&r.got>(r.before||0)?`(받음 ${r.got})`:''}→<b>${r.to}</b>`).join(' · ');   // 받음 = 재분배 등으로 오전 한도보다 많이 받아 그 수에 더한 사람
         el.innerHTML=(st.error?`<div class="af-warn">⚠ ${afEsc(st.error)}</div>`:'')+(st.warn?`<div class="af-warn">⚠ ${afEsc(st.warn)}</div>`:'')+
-          `<div class="af-sum">${st.ran?'<b style="color:#16a34a">순차 분배 실행 완료</b>':st.saved?'<b>코디 관리 저장됨</b>':'확인 결과'} · 받는 사람 ${(st.recv||[]).length}명 · 0으로 바뀌는 사람 ${st.zeroed??'-'}명${st.cnt!=null?` · 분배수량 전체조회 ${st.cnt}`:''}${(st.solo||[]).map(l=>` · ${afEsc(l.logic)} 먼저 ${(l.give||[]).map(g=>`${afEsc(afBare(g.name))} ${g.got}건(계획 ${g.n})`).join(', ')}`).join('')}</div>${afTzCheckHtml(st.check)}<div class="tg-help">${recv}</div>`;
+          `<div class="af-sum">${st.ran?'<b style="color:#16a34a">순차 분배 실행 완료</b>':st.saved?'<b>코디 관리 저장됨</b>':'확인 결과'} · 받는 사람 ${(st.recv||[]).length}명 · 0으로 바뀌는 사람 ${st.zeroed??'-'}명${st.cnt!=null?` · 분배수량 전체조회 ${st.cnt}`:''}${(st.solo||[]).map(l=>` · ${afEsc(l.logic)} 먼저 ${(l.give||[]).map(g=>`${afEsc(afBare(g.name))} ${g.got}건(계획 ${g.n})`).join(', ')}`).join('')}</div>${afTzCheckHtml(st.check)}${afTzFitHtml(st.fit)}<div class="tg-help">${recv}</div>`;
       }catch(e){}
     },4000);
   }catch(e){afTzBusy=0;alert('요청 실패: '+e.message);}
