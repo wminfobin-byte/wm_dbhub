@@ -1,5 +1,5 @@
 // 이 파일이 하는 일: 신입 재콜 예약 규칙(순수, 12-23 사용자). 「재콜 분배 관리」에 신입 이름·상품·재콜 시작일·신규 DB 분배일(비워도 됨)을
-//   적어 두면, 밤 재콜 분배가 그날(분배일) 분배 직전에 1-3 사용자 관리 재콜그룹을 바꾼다.
+//   적어 두면, 재콜 분배가 그날(분배일, 10:00) 분배 직전에 1-3 사용자 관리 재콜그룹을 바꾼다.
 //   재콜 시작일부터는 신입 그룹(영어 4 · 제2외국어 8 · 톡이즈 9), 신규 DB 분배일부터는 기존 인원과 같은 그룹(영어 2 · 제2외국어 7 · 톡이즈 9).
 //   허브(src/forecast/recall*.mjs)와 감시 프로그램(cms_auto/recall_newbie.mjs)이 같이 부른다. 브라우저 API·파일 접근 없음.
 // 설정 모양: settings.newbies = [{ name:'(R_유성)최민선', prod:'english'|'second'|'talkis', recallFrom:'YYYY-MM-DD', dbFrom:'YYYY-MM-DD'|'' }]
@@ -65,7 +65,7 @@ export function nbStatus(e, st, today) {
   const done = x => `${md(x.D)} 분배 전 ${x.from || '없음'}→${x.to}그룹`;
   if (s.db) return `끝남 · ${done(s.db)}`;
   if (s.recall) return `재콜 중 · ${done(s.recall)}${DAY.test(e.dbFrom || '') ? ` · ${md(e.dbFrom)} 분배 전 ${g.db}그룹으로` : ' · 신규 DB 분배일을 적으면 그날 바꿈'}`;
-  if (DAY.test(today || '') && e.recallFrom <= today) return '바꿀 차례(밤 재콜 분배 직전에 바꿈)';
+  if (DAY.test(today || '') && e.recallFrom <= today) return '바꿀 차례(그날 재콜 분배 직전에 바꿈)';
   return `예정 · ${md(e.recallFrom)} 분배 전 ${g.recall}그룹으로`;
 }
 

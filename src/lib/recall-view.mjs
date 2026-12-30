@@ -52,13 +52,17 @@ export function unitLabel(key, settings) {
 }
 
 // ── 계획 ──
-/** 계획 파일(+상태) → 위쪽 제목과 상품별 줄. 분배일이 영업일이 아니거나 설정이 문제면 줄 없이 이유만 */
+/** 계획 파일(+상태) → 위쪽 제목과 상품별 줄. 설정이 문제면 줄 없이 이유만. D가 없는 옛 계획 파일은 「실행 없음」 */
 export function planView(plan, status, now, settings) {
   const p = isObj(plan) ? plan : null;
   if (!p) return { title: '계획 파일이 아직 없습니다', rows: [], note: '감시 프로그램이 계획을 쓰면 여기에 나옵니다.' };
-  if (!p.D) return { title: '오늘 밤 실행 없음', rows: [], note: p.why || `${dayLabel(p.day)} 영업일이 아닙니다.` };
   const today = kstDay(now);
-  const title = p.D === today ? `오늘 아침 07:00까지 ${dayLabel(p.D)} 분 실행` : `오늘 밤(${dayLabel(p.D)} 표기) 20:30 실행 예정`;
+  if (!p.D) return { title: p.day === today ? '오늘 실행 없음' : '다음 실행 없음', rows: [], note: p.why || `${dayLabel(p.day)} 영업일이 아닙니다.` };
+  // 매일 분배는 분배일 당일 10:00(18:00 전까지 따라잡기). 계획 파일은 오늘이 영업일이고 18시 전이면 오늘, 아니면 다음 영업일
+  const tomorrow = kstDay(msOf(now) + 86400e3);
+  const title = p.D === today ? `오늘 10:00 실행(${dayLabel(p.D)} 분, 18:00 전까지)`
+    : p.D === tomorrow ? `내일 10:00 실행 예정(${dayLabel(p.D)} 분)`
+    : `다음 영업일 ${dayLabel(p.D)} 10:00 실행 예정`;
   const errs = Array.isArray(p.errors) ? p.errors : [];
   const byProd = new Map();
   for (const u of Array.isArray(p.units) ? p.units : []) {
@@ -118,8 +122,8 @@ export function resultView(result, D, settings) {
 }
 
 // ── 멈춤 ──
-export const RERUN_RULE = '다시 하기는 분배일 전날 20:30부터 분배일 07:00 전까지, 톡이즈 분배가 끝난 뒤에만 됩니다.';
-/** 상태 파일 → 멈춤 글과 [분배됐음][다시 하기] 버튼을 켤지. 다시 하기는 분배일 전날 20:30 ~ 분배일 07:00, 톡이즈가 끝난 뒤에만 받아들여진다 */
+export const RERUN_RULE = '다시 하기는 분배일 10:00부터 18:00 전까지, 톡이즈 분배가 끝난 뒤에만 됩니다.';
+/** 상태 파일 → 멈춤 글과 [분배됐음][다시 하기] 버튼을 켤지. 다시 하기는 분배일 10:00 ~ 18:00, 톡이즈가 끝난 뒤에만 받아들여진다 */
 export function stoppedView(status, settings) {
   const st = isObj(status) ? status : {};
   const stopped = Array.isArray(st.stopped) ? st.stopped : [];

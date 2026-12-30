@@ -1,5 +1,5 @@
 // 이 파일이 하는 일: 「재콜 분배 관리」 메뉴 화면(설계 docs/superpowers/specs/2026-12-17-recall-unified-design.md 5-3, 12-17 사용자 요청으로 설정을 쉬운 말로).
-//   위에서부터 오늘 밤 계획 → 분배 결과(날짜 고르기, 「영어 | 제2외국어 | 톡이즈」 세 칸, 사람별 표, [그림 보기]) → 멈춘 것([분배됐음]·[안 됐음(다시 하게 표시)]·다시 하기)
+//   위에서부터 다음 실행 계획 → 분배 결과(날짜 고르기, 「영어 | 제2외국어 | 톡이즈」 세 칸, 사람별 표, [그림 보기]) → 멈춘 것([분배됐음]·[안 됐음(다시 하게 표시)]·다시 하기)
 //   → 설정(무엇을 하시겠습니까? 할 일 네 가지 + 지금 설정 카드, src/forecast/recall-settings.mjs) → 변경 기록.
 //   글·표·검사는 화면 모델(src/lib/recall-view.mjs·recall-edit.mjs)이 만들고, 여기서는 공용폴더 파일을 읽어 그리고 요청 파일·설정 파일을 쓴다.
 //   CMS에는 이 화면이 직접 가지 않는다. 요청 파일을 두면 감시 프로그램(cms-recall)이 받아 처리하고 상태 파일 request에 결과를 적는다.
@@ -211,7 +211,7 @@ function stoppedHtml(S, now) {
     const L = S.lastReq;
     const what = L.action === 'rerun' ? `${prodLabel(S, L.product)} 다시 하기` : `${REQ_WORD[L.how] || ''} 표시`;
     last = L.ok
-      ? `<p class="rcl-band ok">${esc(what)} 요청을 처리했습니다${L.why ? `: ${esc(L.why)}` : ''}.${L.action === 'resolve' ? ' 그날 밤 남은 분배는 07:00 전까지 감시 프로그램이 다시 돕니다.' : ''}</p>`
+      ? `<p class="rcl-band ok">${esc(what)} 요청을 처리했습니다${L.why ? `: ${esc(L.why)}` : ''}.${L.action === 'resolve' ? ' 남은 분배는 분배 시간 안이면(매일 분배는 분배일 18:00 전, 헬프콜은 표기일 07:00 전) 감시 프로그램이 다시 돕니다.' : ''}</p>`
       : `<p class="rcl-band bad">감시 프로그램이 ${esc(what)} 요청을 받지 않았습니다: ${esc(L.why || '이유 없음')}</p>`;
   }
   const running = st && st.state === 'running' ? `<p class="rcl-tag">지금 실행 중${st.product ? `(${esc(prodLabel(S, st.product))})` : ''}</p>` : '';
@@ -385,7 +385,7 @@ async function commit(S, next, baseRev) {
     log(MENU, '설정 저장', `rev ${res.body.rev} · ${logLines.slice(0, 3).join(' / ')}${logLines.length > 3 ? ` 외 ${logLines.length - 3}칸` : ''}`);
     S.files.settings = res.body; S.setKind = 'file'; S.setWhy = '';
     S.draft = null; S.task = null; S.editCard = null; S.chipIn = {}; S.nbIn = {}; S.nbEdit = {}; S.nbErr = '';
-    S.saveMsg = `설정을 저장했습니다(rev ${res.body.rev}). 그날 밤 실행부터 씁니다.`;
+    S.saveMsg = `설정을 저장했습니다(rev ${res.body.rev}). 다음 실행부터 씁니다.`;
     return true;
   } finally {
     S.sending = false;

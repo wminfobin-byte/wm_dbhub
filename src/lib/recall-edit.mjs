@@ -133,11 +133,13 @@ export function fromOfBack(plan, back) {
   const b = isObj(plan) && Array.isArray(plan.bizDays) ? plan.bizDays : [];
   return Number.isInteger(back) && back >= 1 && back <= b.length ? b[b.length - back] : null;
 }
-/** 초록 날짜 표: '오늘 밤 → 12/11 분배분'(07시 전이면 '오늘 아침까지'). 계획이 없으면 '' */
+/** 초록 날짜 표: '오늘 10:00 → 12/11 분배분'. 계획 분배일이 내일이면 '내일 10:00', 그 뒤(주말·공휴일 건너뜀)면 '1/4 10:00'. 계획이 없으면 '' */
 export function dateTag(plan, back, now = Date.now()) {
   const f = fromOfBack(plan, back);
   if (!f) return '';
-  return `${plan.D === kstDay(now) ? '오늘 아침까지' : '오늘 밤'} → ${md(f)} 분배분`;
+  const ms = now instanceof Date ? now.getTime() : +now;
+  const when = plan.D === kstDay(ms) ? '오늘' : plan.D === kstDay(ms + 86400e3) ? '내일' : md(plan.D);
+  return `${when} 10:00 → ${md(f)} 분배분`;
 }
 
 // ── 카드 글 ──
@@ -161,7 +163,7 @@ export const callSentence = prod => ((prod.callStates || []).length ? `상담상
 const listDiff = (a, b) => ({ add: (b || []).filter(x => !(a || []).includes(x)), del: (a || []).filter(x => !(b || []).includes(x)) });
 const codeWord = { in: '회수 코드', ex: '회수 제외 코드', '': '빈칸' };
 
-/** 두 설정 사이 바뀐 것을 사람이 읽는 문장으로. ctx = { plan, now } (날짜·「오늘 밤부터」 줄) */
+/** 두 설정 사이 바뀐 것을 사람이 읽는 문장으로. ctx = { plan, now } (날짜·「다음 실행부터」 줄) */
 export function describeChanges(before, after, ctx = {}) {
   const out = [], done = new Set();
   const B = before || {}, A = after || {};
@@ -205,7 +207,7 @@ export function describeChanges(before, after, ctx = {}) {
     const a = A.products[p], b = (B.products || {})[p] || {}, name = prodName(A, p);
     if (a.dry !== b.dry) {
       out.push(a.dry === false
-        ? `${name}: 시험 → 실제 분배. 그날 밤부터 감시 프로그램이 실제로 분배하니 손으로 분배하면 안 됩니다. 이 PC 감시 프로그램 쪽 허락(unitsLive)도 있어야 실제로 분배됩니다.`
+        ? `${name}: 시험 → 실제 분배. 다음 실행부터 감시 프로그램이 실제로 분배하니 손으로 분배하면 안 됩니다. 이 PC 감시 프로그램 쪽 허락(unitsLive)도 있어야 실제로 분배됩니다.`
         : `${name}: 실제 → 시험. 조회만 하고 분배하지 않습니다. 그날부터는 손으로 분배해 주세요.`);
       done.add(`products.${p}.dry`);
     }
@@ -213,7 +215,7 @@ export function describeChanges(before, after, ctx = {}) {
       const o = ((b.stages || [])[i]) || {}, sl = `${name} ${s.label || s.id}`;
       if (o.back !== s.back) {
         const tag = ctx.plan ? fromOfBack(ctx.plan, s.back) : null;
-        out.push(`${sl}: ${o.back ?? '?'}영업일 전 → ${s.back}영업일 전에 나간 DB를 회수합니다${tag ? `(오늘 밤이면 ${md(tag)} 분배분)` : ''}.`);
+        out.push(`${sl}: ${o.back ?? '?'}영업일 전 → ${s.back}영업일 전에 나간 DB를 회수합니다${tag ? `(다음 실행은 ${md(tag)} 분배분)` : ''}.`);
       }
       if (o.times !== s.times) out.push(`${sl}: 재콜 분배 ${o.times ?? '?'}회 → ${s.times}회인 DB를 회수합니다.`);
       if (o.newbieExtra !== s.newbieExtra) out.push(`${sl}: 신입이 먼저 받는 건수 ${o.newbieExtra ?? 0}건 → ${s.newbieExtra}건.`);

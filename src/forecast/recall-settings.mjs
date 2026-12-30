@@ -197,12 +197,12 @@ export function settingsSectionHtml(S, env) {
     : '';
   const msg = S.saveMsg ? `<p class="rcl-band ok">${esc(S.saveMsg)}</p>` : '';
   const errs = (S.saveErrs || []).length ? `<ul class="rcl-errs">${S.saveErrs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
-  return `<section class="hub-card rcl-set"><h3>설정<small>밤 20:30에 감시 프로그램이 이 설정대로 다음 영업일 재콜을 분배합니다</small></h3>
+  return `<section class="hub-card rcl-set"><h3>설정<small>영업일 10:00에 감시 프로그램이 이 설정대로 그날 재콜을 분배합니다</small></h3>
 ${missing}${ro}<p>${who}</p>${msg}${errs}
 ${env.editable ? taskBoxHtml(S) + taskPanelHtml(S, env) : ''}
 <p class="rcl-label">지금 설정</p>
 <div class="rcl-cards">${cards}</div>
-<p class="hub-muted">저장한 설정은 그날 밤 실행부터 씁니다. 설정이 바뀐 날은 18:00에 바뀐 것과 오늘 밤 계획을 DM으로 미리 알립니다.</p>
+<p class="hub-muted">저장한 설정은 다음 실행부터 씁니다. 설정이 바뀌면 다음 분배일 09:00에 바뀐 것과 그날 10:00 계획을 DM으로 미리 알립니다.</p>
 </section>`;
 }
 
@@ -236,6 +236,6 @@ export function newbieSectionHtml(S, env) {
     : (env.editable && S.draft ? '<p class="hub-muted">위 설정 카드를 고치는 중에는 신입 예약을 바꿀 수 없습니다. 저장하거나 취소한 뒤 바꿔 주세요.</p>' : '');
   const err = S.nbErr ? `<ul class="rcl-errs"><li>${esc(S.nbErr)}</li></ul>` : '';
   return `<section class="hub-card"><h3>신입 재콜 예약<small>재콜 시작일부터 영어 4 · 제2외국어 8 · 톡이즈 9그룹, 신규 DB 분배일부터 영어 2 · 제2외국어 7 · 톡이즈 9그룹</small></h3>
-<p class="hub-muted">그날 밤 재콜 분배 직전에 감시 프로그램이 1-3 사용자 관리의 재콜그룹을 바꾸고 결과를 DM으로 알립니다. 신규 DB 분배일부터는 기존 인원과 같은 그룹이라 같은 수량으로 분배됩니다.</p>
+<p class="hub-muted">분배일 10:00 재콜 분배 직전에 감시 프로그램이 1-3 사용자 관리의 재콜그룹을 바꾸고 결과를 DM으로 알립니다. 신규 DB 분배일부터는 기존 인원과 같은 그룹이라 같은 수량으로 분배됩니다.</p>
 ${table}${err}${add}</section>`;
 }

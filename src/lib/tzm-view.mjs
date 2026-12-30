@@ -429,7 +429,8 @@ export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {})
     if (st.runAt) out.lines.push(`실행 요청 ${hhmmOf(st.runAt)}`);
     for (const l of Array.isArray(st.solo) ? st.solo : []) out.lines.push(`「${l.logic}」 먼저 ${l.dis ?? '-'}건: ${(l.give || []).map(g => `${g.name} ${g.got ?? '-'}건(계획 ${g.n})`).join(', ')}`);
     if (st.release) out.lines.push(`보류 해제 ${st.release.released ?? '-'}건`);
-    if (st.holdLeft) out.warn.push('15-1 보류가 아직 걸려 있을 수 있습니다. 확인한 뒤 [보류 해제]를 눌러 주세요');
+    // 앞 로직만 나가고 멈춘 때는 오류 글이 다음에 할 일을 말하므로 [보류 해제] 안내를 붙이지 않는다(다시 실행하면 풀림)
+    if (st.holdLeft) out.warn.push('15-1 보류가 아직 걸려 있을 수 있습니다' + (String(st.error ?? '').startsWith('앞 로직만 나갔습니다') ? '' : '. 확인한 뒤 [보류 해제]를 눌러 주세요'));
     if (st.total != null) out.lines.push(`1-2 오늘 분배 ${st.total}건`);
     if (st.fetchError) out.warn.push(st.fetchError);
     if (st.staged) stagedInto(out, st.staged);
@@ -449,7 +450,7 @@ export function tzmStatusView(st, { today = localDay(), planHoldN = null } = {})
 function stagedInto(out, sg) {
   const sum = (Array.isArray(sg.front) ? sg.front : []).reduce((a, l) => a + (+l.dis || 0), 0);   // dis null = 거절·응답 없음
   if (sg.applied) out.lines.push(`단계 분배: 앞 로직 ${sum}건 먼저 → 코디별 가중치 ${sg.people}명 → 순차 분배 → ${sg.restored ? '되돌림 끝' : '되돌리지 못함'}`);
-  else if (sg.restored !== false) out.lines.push(sum ? `단계 분배: 앞 로직 ${sum}건 먼저, 가중치는 그대로입니다` : '단계 분배: 앞 로직 0건이라 가중치를 바꾸지 않았습니다');
+  else if (sg.restored !== false && !(sg.warn && !sg.front?.length)) out.lines.push(sum ? `단계 분배: 앞 로직 ${sum}건 먼저, 가중치는 그대로입니다` : '단계 분배: 앞 로직 0건이라 가중치를 바꾸지 않았습니다');
   if (sg.warn && !out.warn.some(w => w.includes(sg.warn))) out.warn.push(sg.warn);   // 상태 warn에 이미 들어 있으면 한 번만
   if (sg.restored === false) out.tone = 'bad';
 }
