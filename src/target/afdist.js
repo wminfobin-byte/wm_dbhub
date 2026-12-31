@@ -119,8 +119,10 @@ const AF_DEFAULT_ROLES={w:'A, W',n:'B',h:'C, H'}, AF_DEFAULT_OPTS={hPer:10,base:
 //   요청(코드별 「1인 n개 · 총 n개」)을 넣은 코드는 그 수량만 받고 나머지는 영어 쪽(W·H·N)으로. 1인만 넣으면 총 = 1인 × 출근 인원
 //   (오후에 없는 사람은 빠지고, 오전 반차·오전 결근은 0.5명. 1인 개수도 그 사람은 절반)
 //   2026-12-29 사용자: LG 그램(gram) 추가. 예전 기본값 그대로 저장된 화면은 새 기본값으로 바꿔 읽는다(사용자가 고친 값은 그대로)
-const AF_DEFAULT_DEDI={center:'성남',codes:'galaxyB, ultra, gram'};
-const AF_OLD_DEDI_CODES=['galaxyB, ultra'];
+//   2026-12-31 사용자: gram → gram2. CMS에서 「gram」으로 찾으면 instagram 코드까지 걸려(12/31 오전 tw 더위크가 성남으로 감) CMS 검색과 같은 단어로.
+//     LG 그램 코드는 모두 gram26이라 gram2에 걸리고 instagram 코드에는 gram2가 없음(12/26~12/30 고객관리 매체코드로 확인)
+const AF_DEFAULT_DEDI={center:'성남',codes:'galaxyB, ultra, gram2'};
+const AF_OLD_DEDI_CODES=['galaxyB, ultra','galaxyB, ultra, gram'];
 function afDedi(){let g={};try{g=JSON.parse(localStorage.getItem('af_dedi')||'{}')||{};}catch(e){}if(AF_OLD_DEDI_CODES.includes(g.codes))delete g.codes;const d=Object.assign({},AF_DEFAULT_DEDI,g);
   d.words=String(d.codes||'').split(/[,\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);d.center=String(d.center||'').trim();return d;}
 function afSetDedi(k,v){let g={};try{g=JSON.parse(localStorage.getItem('af_dedi')||'{}')||{};}catch(e){}g[k]=String(v||'').trim();try{localStorage.setItem('af_dedi',JSON.stringify(g));}catch(e){}afRenderResult();}
@@ -1403,7 +1405,7 @@ function afRender(){afRenderSrc();afRenderResult();afRenderEx();afRenderMedia();
 
 // ── 갤럭시북·애플워치·LG 그램 계열 수량(2026-12-21 사용자, 그램은 12-29): 지금 15-1 목록에서 매체코드 단어별 계열 건수 → 공유용 글 ──
 //  [지금 15-1에서 세기] = 감시 프로그램(cms_auto/inflow_fetch.mjs runMediaSeries)이 15-1 목록만 읽는다(신규DB 가져오기 안 누름, 오후 계산 자료 안 바꿈)
-const AF_MEDIA=[{w:'galaxyb',label:'갤럭시북'},{w:'ultra',label:'애플워치'},{w:'gram',label:'LG 그램'}];
+const AF_MEDIA=[{w:'galaxyb',label:'갤럭시북'},{w:'ultra',label:'애플워치'},{w:'gram2',label:'LG 그램'}];
 const AF_MEDIA_EXCLUDE=['brand'];   // 매체코드에 brand가 든 줄은 세지 않는다(2026-12-29 사용자)
 const AF_MEDIA_COL='s';   // 계열 칸: 's' = 15-1 「계열」, 'ml' = 「ML계열」
 let afMedia={res:null,busy:false,msg:''};
@@ -1426,10 +1428,10 @@ function afMediaCutText(res){
 function afRenderMedia(){
   const el=afEl('afMedia');if(!el)return;
   const r=afMedia.res,txt=afMediaText(r),hm=r?new Date(r.at).toTimeString().slice(0,5):'';
-  el.innerHTML=`<div class="pv-head"><div class="tg-h2">갤럭시북·애플워치·LG 그램 계열 수량 <span class="tg-src">(15-1 매체코드 galaxyB·ultra·gram, brand 코드 뺌)</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pv-btn pv-dark" onclick="afMediaFetch()"${afMedia.busy?' disabled':''}>${afMedia.busy?'세는 중…':'지금 15-1에서 세기'}</button>${txt?'<button class="pv-btn" onclick="afMediaCopy()">복사</button>':''}</div></div>`
+  el.innerHTML=`<div class="pv-head"><div class="tg-h2">갤럭시북·애플워치·LG 그램 계열 수량 <span class="tg-src">(15-1 매체코드 galaxyB·ultra·gram2, brand 코드 뺌)</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pv-btn pv-dark" onclick="afMediaFetch()"${afMedia.busy?' disabled':''}>${afMedia.busy?'세는 중…':'지금 15-1에서 세기'}</button>${txt?'<button class="pv-btn" onclick="afMediaCopy()">복사</button>':''}</div></div>`
     +(afMedia.msg?`<div class="${/^⚠/.test(afMedia.msg)?'af-warn':'tg-help'}">${afEsc(afMedia.msg)}</div>`:'')
     +(txt?`<div class="tg-help">${hm} 15-1 기준(목록 ${r.total}줄)${afMediaCutText(r)}</div><textarea class="pv-input" readonly style="width:100%;height:220px;padding:8px 10px;box-sizing:border-box;font-family:inherit">${afEsc(txt)}</textarea>`
-      :'<div class="tg-help">버튼을 누르면 지금 15-1 목록에서 galaxyB(갤럭시북)·ultra(애플워치)·gram(LG 그램)을 계열별로 세어(매체코드에 brand가 든 줄은 빼고, gram은 instagram 코드에 걸리지 않게 셈) 붙여 넣을 글을 만듭니다. 신규DB 가져오기는 누르지 않고, 위 오후 수량 계산에도 영향이 없습니다.</div>');
+      :'<div class="tg-help">버튼을 누르면 지금 15-1 목록에서 galaxyB(갤럭시북)·ultra(애플워치)·gram2(LG 그램)를 계열별로 세어(매체코드에 brand가 든 줄은 빼고, instagram 코드에는 걸리지 않게 셈) 붙여 넣을 글을 만듭니다. 신규DB 가져오기는 누르지 않고, 위 오후 수량 계산에도 영향이 없습니다.</div>');
 }
 async function afMediaFetch(){
   if(afMedia.busy)return;
